@@ -1,8 +1,428 @@
 {
- "generated": "2026-11-29T08:58:46Z",
+ "generated": "2026-11-30T10:07:23Z",
  "windowDays": 7,
  "sections": {
   "world": [
+   {
+    "title": "Kim Jong Un to visit China, says state media",
+    "link": "https://www.bbc.co.uk/news/articles/c6zjrp3lk84zo",
+    "source": "BBC News",
+    "date": "2026-11-30T09:53:36Z"
+   },
+   {
+    "title": "Three questions facing Nvidia's Jensen Huang as he appears before Congress",
+    "link": "https://www.bbc.co.uk/news/articles/c6174w90yr4eo",
+    "source": "BBC News",
+    "date": "2026-11-30T09:52:04Z"
+   },
+   {
+    "title": "What was the Arsenal vs Man City handball controversy in the Premier League?",
+    "link": "https://www.aljazeera.com/sports/2026/11/30/what-was-the-arsenal-vs-man-city-handball-controversy-in-the-premier-league",
+    "source": "Al Jazeera",
+    "date": "2026-11-30T09:23:59Z"
+   },
+   {
+    "title": "Record-breaking dos Santos, Russell named World Athletes of the Year",
+    "link": "https://www.aljazeera.com/sports/2026/11/30/record-breaking-dos-santos-russell-named-world-athletes-of-the-year",
+    "source": "Al Jazeera",
+    "date": "2026-11-30T09:20:14Z"
+   },
+   {
+    "title": "Myanmar military strikes kill dozens in Rakhine and Kayah States, residents say",
+    "link": "https://www.thehindu.com/news/international/myanmar-military-strikes-kill-dozens-in-rakhine-and-kayah-states-residents-say/article71759937.ece",
+    "source": "The Hindu",
+    "date": "2026-11-30T09:19:30Z"
+   },
+   {
+    "title": "Myanmar bus carrying students and teachers crashes into ravine, killing at least 24",
+    "link": "https://www.thehindu.com/news/international/myanmar-bus-carrying-students-and-teachers-crashes-into-ravine-killing-at-least-24/article71760031.ece",
+    "source": "The Hindu",
+    "date": "2026-11-30T09:19:05Z"
+   },
+   {
+    "title": "Israel probes alleged attacks on foreign journalists in West Bank",
+    "link": "https://www.thehindu.com/news/international/israel-probes-alleged-attacks-on-foreign-journalists-in-west-bank/article71759906.ece",
+    "source": "The Hindu",
+    "date": "2026-11-30T09:13:29Z"
+   },
+   {
+    "title": "Why is N Korea's Kim Jong Un going to China?",
+    "link": "https://www.bbc.co.uk/news/videos/cqy0eywzln33o",
+    "source": "BBC News",
+    "date": "2026-11-30T09:12:54Z"
+   },
+   {
+    "title": "Trump hails Sanchez’s defeat as world reacts to Spain’s shift to the right",
+    "link": "https://www.aljazeera.com/news/2026/11/30/trump-hails-sanchezs-defeat-as-world-reacts-to-spains-shift-to-the-right",
+    "source": "Al Jazeera",
+    "date": "2026-11-30T09:05:50Z"
+   },
+   {
+    "title": "Spain’s far right is triumphant, but the left is not defeated",
+    "link": "https://www.aljazeera.com/opinions/2026/11/30/spains-far-right-is-triumphant-but-the-left-is-not-defeated",
+    "source": "Al Jazeera",
+    "date": "2026-11-30T08:58:01Z"
+   },
+   {
+    "title": "Can Shehbaz Sharif’s Moscow visit help Pakistan balance its competing ties?",
+    "link": "https://www.aljazeera.com/news-analysis/2026/11/30/can-shehbaz-sharifs-moscow-visit-help-pakistan-balance-its-competing-ties",
+    "source": "Al Jazeera",
+    "date": "2026-11-30T08:44:22Z"
+   },
+   {
+    "title": "Duterte victims who run Philippine cafe hope for justice",
+    "link": "https://www.aljazeera.com/video/newsfeed/2026/11/30/duterte-victims-who-run-philippine-cafe-hope-for-justice",
+    "source": "Al Jazeera",
+    "date": "2026-11-30T08:07:58Z"
+   },
+   {
+    "title": "Brazil legend Neymar passes 500 career goals",
+    "link": "https://www.bbc.co.uk/sport/football/articles/ckge35g3945yo",
+    "source": "BBC News",
+    "date": "2026-11-30T08:07:46Z"
+   },
+   {
+    "title": "Incumbent, eternal runner-up, young gun: Gambia's presidential candidates",
+    "link": "https://www.thehindu.com/news/international/incumbent-eternal-runner-up-young-gun-gambias-presidential-candidates/article71760065.ece",
+    "source": "The Hindu",
+    "date": "2026-11-30T08:07:41Z"
+   },
+   {
+    "title": "Flop or fly? How did rugby union's Nations Championship fare in debut year?",
+    "link": "https://www.bbc.co.uk/sport/rugby-union/articles/cw8dvrq9q032o",
+    "source": "BBC News",
+    "date": "2026-11-30T07:52:13Z"
+   },
+   {
+    "title": "Pakistan’s first astronaut returns to Earth after historic space mission",
+    "link": "https://www.aljazeera.com/news/2026/11/30/pakistans-first-astronaut-returns-to-earth-after-historic-space-mission",
+    "source": "Al Jazeera",
+    "date": "2026-11-30T07:51:28Z"
+   },
+   {
+    "title": "Musetti guides Italy past Alcaraz’s Spain to fourth straight Davis Cup win",
+    "link": "https://www.aljazeera.com/sports/2026/11/30/musetti-guides-italy-past-alcarazs-spain-to-fourth-straight-davis-cup-win",
+    "source": "Al Jazeera",
+    "date": "2026-11-30T07:25:09Z"
+   },
+   {
+    "title": "Indonesia’s Prabowo claims former police chief wanted to ‘kill’ him",
+    "link": "https://www.aljazeera.com/news/2026/11/30/indonesias-prabowo-claims-former-police-chief-wanted-to-kill-him",
+    "source": "Al Jazeera",
+    "date": "2026-11-30T07:19:10Z"
+   },
+   {
+    "title": "China’s Xi Jinping to host North Korea’s Kim Jong Un on state visit",
+    "link": "https://www.thehindu.com/news/international/north-koreas-kim-jong-un-to-visit-china-at-the-invitation-of-president-xi-jinping/article71759599.ece",
+    "source": "The Hindu",
+    "date": "2026-11-30T07:15:33Z"
+   },
+   {
+    "title": "Chile arrests 14 French athletes for allegedly desecrating archaeological site",
+    "link": "https://www.bbc.co.uk/news/articles/cwe9kdjzex99o",
+    "source": "BBC News",
+    "date": "2026-11-30T06:29:34Z"
+   },
+   {
+    "title": "Sandpapergate: Can ball-tracking stats tell us what happened and when?",
+    "link": "https://www.bbc.co.uk/sport/cricket/articles/cx5y1e4v68l5o",
+    "source": "BBC News",
+    "date": "2026-11-30T06:28:29Z"
+   },
+   {
+    "title": "Bangladesh must not let political violence take over",
+    "link": "https://www.aljazeera.com/opinions/2026/11/30/bangladesh-must-not-let-political-violence-take-over",
+    "source": "Al Jazeera",
+    "date": "2026-11-30T06:21:23Z"
+   },
+   {
+    "title": "Spain's far right eyeing role in power for first time in 51 years",
+    "link": "https://www.bbc.co.uk/news/videos/c65y190jx9gqo",
+    "source": "BBC News",
+    "date": "2026-11-30T06:03:19Z"
+   },
+   {
+    "title": "Spain election exposes deep divisions over Sanchez’s legacy",
+    "link": "https://www.aljazeera.com/video/newsfeed/2026/11/30/spain-election-exposes-deep-divisions-over-sanchezs-legacy",
+    "source": "Al Jazeera",
+    "date": "2026-11-30T05:47:11Z"
+   },
+   {
+    "title": "'I'm not going back - I nearly lost my life': Survivors tell of deadly Canary Islands crossings",
+    "link": "https://www.bbc.co.uk/news/articles/cm792ldwj01do",
+    "source": "BBC News",
+    "date": "2026-11-30T05:46:03Z"
+   },
+   {
+    "title": "Spain's conservative leader Feijoo mum on coalition plans after election win",
+    "link": "https://www.thehindu.com/news/international/spains-conservative-leader-feijoo-mum-on-coalition-plans-after-election-win/article71759638.ece",
+    "source": "The Hindu",
+    "date": "2026-11-30T05:45:39Z"
+   },
+   {
+    "title": "Running out of road: The rise and fall of Spain’s Pedro Sanchez",
+    "link": "https://www.aljazeera.com/news/2026/11/30/running-out-of-road-the-rise-and-fall-of-spains-pedro-sanchez",
+    "source": "Al Jazeera",
+    "date": "2026-11-30T05:42:53Z"
+   },
+   {
+    "title": "Yemen president to continue military operations ‘until Houthis defeated’",
+    "link": "https://www.aljazeera.com/news/2026/11/30/yemen-president-to-continue-military-operations-until-houthis-defeated",
+    "source": "Al Jazeera",
+    "date": "2026-11-30T05:41:56Z"
+   },
+   {
+    "title": "How did the leftist government fall in Spain? | Explained",
+    "link": "https://www.thehindu.com/news/international/how-did-the-leftist-government-fall-in-spain-explained/article71759625.ece",
+    "source": "The Hindu",
+    "date": "2026-11-30T05:37:22Z"
+   },
+   {
+    "title": "Gerrymandering: Meaning, history, and usage in politics",
+    "link": "https://www.thehindu.com/news/international/gerrymandering-meaning-explained-parliament-delimitation-politics-definition-usage-america-political-definition/article70872921.ece",
+    "source": "The Hindu",
+    "date": "2026-11-30T05:27:19Z"
+   },
+   {
+    "title": "Spain's conservatives celebrate win, but can they reach deal to govern with Vox?",
+    "link": "https://www.bbc.co.uk/news/articles/cwp9d7yn5rygo",
+    "source": "BBC News",
+    "date": "2026-11-30T05:19:34Z"
+   },
+   {
+    "title": "PNG leader says he closed Taiwan office to win China’s UN backing",
+    "link": "https://www.aljazeera.com/news/2026/11/30/png-leader-says-he-closed-taiwan-office-to-win-chinas-un-backing",
+    "source": "Al Jazeera",
+    "date": "2026-11-30T04:47:46Z"
+   },
+   {
+    "title": "Spain election results: Europe loses its loudest left-wing leader as Pedro Sanchez defeated",
+    "link": "https://www.thehindu.com/news/international/spain-election-results-pedro-sanchez-defeated-europe-loses-its-loudest-left-wing-leader-as/article71758886.ece",
+    "source": "The Hindu",
+    "date": "2026-11-30T04:38:23Z"
+   },
+   {
+    "title": "Spain swings to the right, handing Vox kingmaker role",
+    "link": "https://www.aljazeera.com/news/2026/11/30/spain-swings-right-as-vox-comes-within-reach-of-power",
+    "source": "Al Jazeera",
+    "date": "2026-11-30T04:34:32Z"
+   },
+   {
+    "title": "Iran’s ‘two-day proposal’ to open Strait of Hormuz on table, Araghchi says",
+    "link": "https://www.aljazeera.com/news/2026/11/30/irans-two-day-proposal-to-open-strait-of-hormuz-on-table-araghchi-says",
+    "source": "Al Jazeera",
+    "date": "2026-11-30T03:57:40Z"
+   },
+   {
+    "title": "Indonesians demand justice after teen dies in alleged bullying attack",
+    "link": "https://www.aljazeera.com/video/newsfeed/2026/11/30/indonesians-demand-justice-after-teen-dies-in-alleged-bullying-attack",
+    "source": "Al Jazeera",
+    "date": "2026-11-30T03:56:57Z"
+   },
+   {
+    "title": "Robot dogs join the fight against Haitian gangs",
+    "link": "https://www.aljazeera.com/video/newsfeed/2026/11/30/robot-dogs-join-the-fight-against-haitian-gangs",
+    "source": "Al Jazeera",
+    "date": "2026-11-30T03:42:48Z"
+   },
+   {
+    "title": "Saudi intercepts missiles as Houthis claim attacks on Riyadh airport, energy sites",
+    "link": "https://www.thehindu.com/news/international/saudi-intercepts-missiles-as-houthis-claim-attacks-on-riyadh-airport-energy-sites/article71755751.ece",
+    "source": "The Hindu",
+    "date": "2026-11-30T03:28:29Z"
+   },
+   {
+    "title": "Saudi coalition, Houthis trade strikes after evacuation warnings",
+    "link": "https://www.thehindu.com/news/international/saudi-coalition-houthis-trade-strikes-after-evacuation-warnings/article71758870.ece",
+    "source": "The Hindu",
+    "date": "2026-11-30T03:27:49Z"
+   },
+   {
+    "title": "White House downplays security risk of Jensen Huang's affair as Nvidia CEO heads to Capitol Hill",
+    "link": "https://www.thehindu.com/news/international/white-house-downplays-security-risk-of-jensen-huangs-affair-as-nvidia-ceo-heads-to-capitol-hill/article71759597.ece",
+    "source": "The Hindu",
+    "date": "2026-11-30T03:09:45Z"
+   },
+   {
+    "title": "Blaze at Hong Kong warehouse triggers probe and inspections",
+    "link": "https://www.bbc.co.uk/news/articles/cwe9kdn0g3mro",
+    "source": "BBC News",
+    "date": "2026-11-30T03:06:39Z"
+   },
+   {
+    "title": "Israel to seek death penalty for Palestinian in first case under new law",
+    "link": "https://www.aljazeera.com/news/2026/11/30/israel-to-seek-death-penalty-for-palestinian-in-first-case-under-new-law",
+    "source": "Al Jazeera",
+    "date": "2026-11-30T02:04:11Z"
+   },
+   {
+    "title": "What you need to know about Rodrigo Duterte’s historic ICC trial",
+    "link": "https://www.bbc.co.uk/news/videos/ckz74pv3q38no",
+    "source": "BBC News",
+    "date": "2026-11-30T02:00:50Z"
+   },
+   {
+    "title": "ICE agent drags man out of shop, sprays people trying to intervene",
+    "link": "https://www.aljazeera.com/video/newsfeed/2026/11/30/ice-agent-drags-man-out-of-shop-sprays-people-trying-to-intervene",
+    "source": "Al Jazeera",
+    "date": "2026-11-30T01:55:24Z"
+   },
+   {
+    "title": "Spain’s Feijoo claims election victory, calls for ‘decisive change’",
+    "link": "https://www.aljazeera.com/video/newsfeed/2026/11/30/spains-feijoo-claims-election-victory-calls-for-decisive",
+    "source": "Al Jazeera",
+    "date": "2026-11-30T01:39:59Z"
+   },
+   {
+    "title": "Spain vote in an election dominated by housing issues and potential far-right gains",
+    "link": "https://www.thehindu.com/news/international/spain-vote-in-an-election-dominated-by-housing-issues-and-potential-far-right-gains/article71757302.ece",
+    "source": "The Hindu",
+    "date": "2026-11-30T01:27:40Z"
+   },
+   {
+    "title": "Hundreds of Myanmar nationalists protest UN court’s genocide ruling",
+    "link": "https://www.aljazeera.com/news/2026/11/30/hundreds-of-myanmar-nationalists-protest-un-courts-genocide-ruling",
+    "source": "Al Jazeera",
+    "date": "2026-11-30T00:47:55Z"
+   },
+   {
+    "title": "Why Argentina’s Congress passed gambling restrictions after years of delay",
+    "link": "https://www.aljazeera.com/news/2026/11/30/why-argentinas-congress-passed-gambling-restrictions-after-years-of-delay",
+    "source": "Al Jazeera",
+    "date": "2026-11-30T00:29:00Z"
+   },
+   {
+    "title": "Spain’s far-right Vox leader celebrates Sanchez defeat",
+    "link": "https://www.aljazeera.com/video/newsfeed/2026/11/30/spains-far-right-vox-leader-celebrates-sanchez-defeat",
+    "source": "Al Jazeera",
+    "date": "2026-11-30T00:14:34Z"
+   },
+   {
+    "title": "How Gambian women turn plastic waste into livelihoods",
+    "link": "https://www.aljazeera.com/news/2026/11/30/how-gambian-women-turn-plastic-waste-into-livelihoods",
+    "source": "Al Jazeera",
+    "date": "2026-11-30T00:11:05Z"
+   },
+   {
+    "title": "Musetti leads Italy to fourth straight Davis Cup",
+    "link": "https://www.bbc.co.uk/sport/tennis/articles/c6174941dke1o",
+    "source": "BBC News",
+    "date": "2026-11-29T23:53:23Z"
+   },
+   {
+    "title": "India’s economy is good; I'm a big Modi fan: Trump",
+    "link": "https://www.thehindu.com/news/national/indias-economy-is-good-im-a-big-modi-fan-trump/article71758897.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T23:30:30Z"
+   },
+   {
+    "title": "BBQ restaurants are a sign of new wealth in North Korea - but where is the money from?",
+    "link": "https://www.bbc.co.uk/news/articles/c64gn0lkvzq9o",
+    "source": "BBC News",
+    "date": "2026-11-29T23:19:35Z"
+   },
+   {
+    "title": "Pakistan PM Sharif calls for reforms, unity to turn country's diplomatic gains into economic progress",
+    "link": "https://www.thehindu.com/news/international/pakistan-pm-sharif-calls-for-reforms-unity-to-turn-countrys-diplomatic-gains-into-economic-progress/article71758884.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T22:51:15Z"
+   },
+   {
+    "title": "Former Bangladesh Minister arrested amid fresh unrest during Awami League lockdown",
+    "link": "https://www.thehindu.com/news/international/former-bangladesh-minister-arrested-amid-fresh-unrest-during-awami-league-lockdown/article71758736.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T21:29:54Z"
+   },
+   {
+    "title": "Houthis say they targeted Saudi gas facilities and port of Jeddah",
+    "link": "https://www.bbc.co.uk/news/articles/cmx2rd4glgy0o",
+    "source": "BBC News",
+    "date": "2026-11-29T21:25:49Z"
+   },
+   {
+    "title": "Israel approves ‘pilot’ deployment of international stabilisation force in Gaza",
+    "link": "https://www.thehindu.com/news/international/israel-approves-pilot-deployment-of-international-stabilisation-force-in-gaza/article71758721.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T21:10:13Z"
+   },
+   {
+    "title": "Harry Styles fan injured after falling from balcony at concert",
+    "link": "https://www.bbc.co.uk/news/articles/c6174pld80rko",
+    "source": "BBC News",
+    "date": "2026-11-29T21:00:57Z"
+   },
+   {
+    "title": "About 2,000 migrants arrive in Crete by boat since Friday, Greek officials say",
+    "link": "https://www.bbc.co.uk/news/articles/c60rk0kgxklzo",
+    "source": "BBC News",
+    "date": "2026-11-29T17:36:28Z"
+   },
+   {
+    "title": "Bangladeshis would have suffered ‘kicks from Pakistani military boots’ without independence: Hasina",
+    "link": "https://www.thehindu.com/news/international/bangladeshis-would-have-suffered-kicks-from-pakistani-military-boots-without-independence-hasina/article71758464.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T17:10:29Z"
+   },
+   {
+    "title": "Iran's supreme leader orders Intelligence Ministry overhaul",
+    "link": "https://www.thehindu.com/news/international/irans-supreme-leader-orders-intelligence-ministry-overhaul/article71758455.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T17:03:49Z"
+   },
+   {
+    "title": "Israel's Eisenkot downplays unity government option after meeting Netanyahu",
+    "link": "https://www.thehindu.com/news/international/israels-eisenkot-downplays-unity-government-option-after-meeting-netanyahu/article71758398.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T16:50:11Z"
+   },
+   {
+    "title": "Myanmar opposition groups report more than 70 killed in military airstrikes",
+    "link": "https://www.thehindu.com/news/international/myanmar-opposition-groups-report-more-than-70-killed-in-military-airstrikes/article71758312.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T16:20:42Z"
+   },
+   {
+    "title": "Drone attacks kill 14 civilians in Sudan's West Kordofan",
+    "link": "https://www.thehindu.com/news/international/drone-attacks-kill-14-civilians-in-sudans-west-kordofan/article71758316.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T16:13:57Z"
+   },
+   {
+    "title": "Attacks kill at least 4 in Ukraine, Russia as Moscow says it downed over 1,000 drones",
+    "link": "https://www.thehindu.com/news/international/attacks-kill-at-least-4-in-ukraine-russia-as-moscow-says-it-downed-over-1000-drones/article71758318.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T15:59:04Z"
+   },
+   {
+    "title": "Israeli leadership rivals discuss differences but no more talks planned, reports say",
+    "link": "https://www.bbc.co.uk/news/articles/c862pnqlx73wo",
+    "source": "BBC News",
+    "date": "2026-11-29T14:47:03Z"
+   },
+   {
+    "title": "Switzerland votes to ease strict arms export rules",
+    "link": "https://www.bbc.co.uk/news/articles/cm93r0zgwnreo",
+    "source": "BBC News",
+    "date": "2026-11-29T14:09:46Z"
+   },
+   {
+    "title": "11 coal mine workers abducted and killed by militants in Pakistan's Balochistan",
+    "link": "https://www.thehindu.com/news/international/coal-mine-workers-abducted-and-killed-by-militants-in-pakistans-balochistan/article71757843.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T14:03:33Z"
+   },
+   {
+    "title": "The Beach Boys co-founder Mike Love dies aged 85",
+    "link": "https://www.bbc.co.uk/news/articles/cw0k6n23453jo",
+    "source": "BBC News",
+    "date": "2026-11-29T10:50:34Z"
+   },
+   {
+    "title": "Awami League activist killed in fresh violence in Bangladesh",
+    "link": "https://www.thehindu.com/news/international/awami-league-activist-killed-in-fresh-violence-in-bangladesh/article71757223.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T09:06:14Z"
+   },
    {
     "title": "Pakistan troops sent to Saudi Arabia to bolster defence ties",
     "link": "https://www.thehindu.com/news/international/pakistan-troops-sent-to-saudi-arabia-to-bolster-defence-ties/article71757182.ece",
@@ -10,16 +430,16 @@
     "date": "2026-11-29T08:50:25Z"
    },
    {
-    "title": "Awami League activist killed in fresh violence in Bangladesh",
-    "link": "https://www.thehindu.com/news/international/awami-league-activist-killed-in-fresh-violence-in-bangladesh/article71757223.ece",
-    "source": "The Hindu",
-    "date": "2026-11-29T08:47:59Z"
-   },
-   {
     "title": "Mexico and Canada women’s football teams qualify for World Cup, LA Olympics",
     "link": "https://www.aljazeera.com/sports/2026/11/29/mexico-and-canada-womens-football-teams-qualify-for-world-cup-la-olympics",
     "source": "Al Jazeera",
     "date": "2026-11-29T08:45:43Z"
+   },
+   {
+    "title": "Why Spain's election is so important",
+    "link": "https://www.bbc.co.uk/news/videos/cke8905v712no",
+    "source": "BBC News",
+    "date": "2026-11-29T08:41:47Z"
    },
    {
     "title": "IFFI 2026 | Turkish filmmaker Faysal Soysal dedicates IFFI Gandhi Medal for ‘Rahma’ to Palestinians; Israeli diplomat objects",
@@ -130,12 +550,6 @@
     "date": "2026-11-29T05:44:12Z"
    },
    {
-    "title": "Gerrymandering: Meaning, history, and usage in politics",
-    "link": "https://www.thehindu.com/news/international/gerrymandering-meaning-explained-parliament-delimitation-politics-definition-usage-america-political-definition/article70872921.ece",
-    "source": "The Hindu",
-    "date": "2026-11-29T05:26:29Z"
-   },
-   {
     "title": "Spain votes as far right eyes first government role in half a century",
     "link": "https://www.aljazeera.com/news/2026/11/29/spain-votes-as-far-right-eyes-first-government-role-in-half-a-century",
     "source": "Al Jazeera",
@@ -238,6 +652,12 @@
     "date": "2026-11-29T01:08:17Z"
    },
    {
+    "title": "Can Kenya's rising political star turn popularity into a presidential bid?",
+    "link": "https://www.bbc.co.uk/news/articles/cj20v5wg3ezno",
+    "source": "BBC News",
+    "date": "2026-11-29T00:58:01Z"
+   },
+   {
     "title": "Can the US regain influence in the Sahel?",
     "link": "https://www.aljazeera.com/news/2026/11/29/can-the-us-regain-influence-in-the-sahel",
     "source": "Al Jazeera",
@@ -302,434 +722,506 @@
     "link": "https://www.thehindu.com/news/international/eisenkot-netanyahu-to-hold-coalition-talks-on-nov-29-after-rotating-pm-offer/article71755762.ece",
     "source": "The Hindu",
     "date": "2026-11-28T22:14:07Z"
-   },
-   {
-    "title": "At least 10 killed in explosion at school in eastern Afghanistan; over 100 injured",
-    "link": "https://www.thehindu.com/news/international/several-students-reportedly-killed-wounded-in-explosion-at-a-middle-school-in-eastern-afghanistan/article71753929.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T22:08:50Z"
-   },
-   {
-    "title": "Costa Rica bars UN Special Rapporteur from entering country for award",
-    "link": "https://www.bbc.co.uk/news/articles/c6wy4wkkd97no",
-    "source": "BBC News",
-    "date": "2026-11-28T20:57:51Z"
-   },
-   {
-    "title": "Saudi intercepts missiles as Houthis claim attacks on Riyadh airport, energy sites",
-    "link": "https://www.thehindu.com/news/international/saudi-intercepts-missiles-as-houthis-claim-attacks-on-riyadh-airport-energy-sites/article71755751.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T20:56:07Z"
-   },
-   {
-    "title": "Macy's Thanksgiving Day Parade returns for 100th year after historic postponement",
-    "link": "https://www.bbc.co.uk/news/articles/cm62pnnv5q4po",
-    "source": "BBC News",
-    "date": "2026-11-28T19:54:16Z"
-   },
-   {
-    "title": "At least 10 killed in explosion at school in eastern Afghanistan; over 100 injured",
-    "link": "https://www.thehindu.com/news/international/explosion-at-school-in-eastern-afghanistan-kunar-death-toll-injuries/article71755715.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T19:31:34Z"
-   },
-   {
-    "title": "At risk of losing power, Netanyahu makes long-shot unity appeal to rival Eisenkot",
-    "link": "https://www.thehindu.com/news/international/at-risk-of-losing-power-netanyahu-makes-long-shot-unity-appeal-to-rival-eisenkot/article71755606.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T18:01:55Z"
-   },
-   {
-    "title": "Argentina's bid to stop Falklands oil drilling rejected",
-    "link": "https://www.bbc.co.uk/news/articles/c84gnq3qq9rno",
-    "source": "BBC News",
-    "date": "2026-11-28T18:01:05Z"
-   },
-   {
-    "title": "Somali pirates hijack UAE ship from Yemen, say security officials",
-    "link": "https://www.thehindu.com/news/international/somali-pirates-hijack-uae-ship-from-yemen-say-security-officials/article71755549.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T17:13:05Z"
-   },
-   {
-    "title": "Taipei mayor re-elected in tight race",
-    "link": "https://www.thehindu.com/news/international/taipei-mayor-re-elected-in-tight-race/article71755528.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T17:09:06Z"
-   },
-   {
-    "title": "Airstrike on Myanmar wedding venue kills around 20, say witnesses",
-    "link": "https://www.thehindu.com/news/international/airstrike-on-myanmar-wedding-venue-kills-around-20-say-witnesses/article71755393.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T16:54:11Z"
-   },
-   {
-    "title": "Dozens killed in Myanmar military strikes on wedding venue and school",
-    "link": "https://www.bbc.co.uk/news/articles/cm752q30q5leo",
-    "source": "BBC News",
-    "date": "2026-11-28T16:53:20Z"
-   },
-   {
-    "title": "Sri Lanka appoints parliamentary panel to study 1983 anti-Tamil riots",
-    "link": "https://www.thehindu.com/news/international/sri-lanka-appoints-parliamentary-panel-to-study-1983-anti-tamil-riots/article71755349.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T16:39:19Z"
-   },
-   {
-    "title": "At least nine reported killed across Ukraine, while Russia downs near-record number of drones",
-    "link": "https://www.thehindu.com/news/international/at-least-nine-reported-killed-across-ukraine-while-russia-downs-near-record-number-of-drones/article71755315.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T16:31:39Z"
-   },
-   {
-    "title": "A clinic is offering to reassess ADHD and autism diagnoses - and hundreds of people are interested",
-    "link": "https://www.bbc.co.uk/news/articles/cr9309nyg2vno",
-    "source": "BBC News",
-    "date": "2026-11-28T16:18:58Z"
-   },
-   {
-    "title": "Bangladesh deploys border guards across seven districts amid political unrest, says report",
-    "link": "https://www.thehindu.com/news/international/bangladesh-deploys-border-guards-across-seven-districts-amid-political-unrest-says-report/article71755287.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T16:18:51Z"
-   },
-   {
-    "title": "Afghanistan explosion kills 10 students and injures more than 100, official says",
-    "link": "https://www.bbc.co.uk/news/articles/ckp80jyz6dl8o",
-    "source": "BBC News",
-    "date": "2026-11-28T14:10:01Z"
-   },
-   {
-    "title": "Israeli strike kills two Doctors Without Borders staff in Gaza",
-    "link": "https://www.thehindu.com/news/international/israeli-strike-kills-two-doctors-without-borders-staff-in-gaza/article71754241.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T11:41:39Z"
-   },
-   {
-    "title": "OpenAI counter-sues Apple over alleged theft of trade secrets",
-    "link": "https://www.bbc.co.uk/news/articles/cm15ekqvlezeo",
-    "source": "BBC News",
-    "date": "2026-11-28T11:35:34Z"
-   },
-   {
-    "title": "Two staff killed in Israeli strike on Gaza medical clinic, MSF says",
-    "link": "https://www.bbc.co.uk/news/articles/cm5y10yydln3o",
-    "source": "BBC News",
-    "date": "2026-11-28T10:34:58Z"
-   },
-   {
-    "title": "Sudanese launch clean-up drive as rubbish overwhelms Khartoum streets",
-    "link": "https://www.aljazeera.com/news/2026/11/28/sudanese-launch-clean-up-drive-as-garbage-overwhelms-khartoum-streets",
-    "source": "Al Jazeera",
-    "date": "2026-11-28T08:24:03Z"
-   },
-   {
-    "title": "UN’s Albanese leaves Costa Rica airport after constitutional court verdict",
-    "link": "https://www.aljazeera.com/news/2026/11/28/uns-albanese-leaves-costa-rica-airport-after-constitutional-court-verdict",
-    "source": "Al Jazeera",
-    "date": "2026-11-28T08:05:18Z"
-   },
-   {
-    "title": "Cheers, tears as Maria Machado seeks ideas for Venezuela reform",
-    "link": "https://www.thehindu.com/news/international/cheers-tears-as-maria-machado-seeks-ideas-for-venezuela-reform/article71753627.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T07:46:53Z"
-   },
-   {
-    "title": "At least six students killed in blast beside school in Afghanistan’s Kunar",
-    "link": "https://www.aljazeera.com/news/2026/11/28/students-killed-injured-in-school-explosion-in-afghanistans-kunar-region",
-    "source": "Al Jazeera",
-    "date": "2026-11-28T07:42:09Z"
-   },
-   {
-    "title": "Saudi Arabia, Houthis trade attacks on rival capitals",
-    "link": "https://www.thehindu.com/news/international/saudi-arabia-houthis-trade-attacks-on-rival-capitals/article71753601.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T07:35:52Z"
-   },
-   {
-    "title": "Australian wrestler Bronson Reed dies aged 38, WWE says",
-    "link": "https://www.bbc.co.uk/news/articles/cvwy08g70ldko",
-    "source": "BBC News",
-    "date": "2026-11-28T07:31:14Z"
-   },
-   {
-    "title": "Uganda starts mRNA Ebola vaccine trial in first for Africa",
-    "link": "https://www.aljazeera.com/news/2026/11/28/uganda-starts-mrna-ebola-vaccine-trial-in-first-for-africa",
-    "source": "Al Jazeera",
-    "date": "2026-11-28T07:22:17Z"
-   },
-   {
-    "title": "How Israel is fast-tracking data centres in bid to become ‘AI superpower’",
-    "link": "https://www.aljazeera.com/news/2026/11/28/how-israel-is-fast-tracking-data-centres-in-bid-to-become-ai-superpower",
-    "source": "Al Jazeera",
-    "date": "2026-11-28T07:21:22Z"
-   },
-   {
-    "title": "Zelenskyy urges U.S. to pressure Russia and questions Trump referring Putin as ‘friend’",
-    "link": "https://www.thehindu.com/news/international/zelenskyy-urges-us-to-pressure-russia-and-questions-trump-referring-putin-as-friend/article71753434.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T07:20:26Z"
-   },
-   {
-    "title": "Trump’s tariffs have become America’s new normal",
-    "link": "https://www.aljazeera.com/opinions/2026/11/28/trumps-tariffs-have-become-americas-new-normal",
-    "source": "Al Jazeera",
-    "date": "2026-11-28T06:57:19Z"
-   },
-   {
-    "title": "Is stubble burning in Punjab affecting Sri Lanka’s air quality?",
-    "link": "https://www.thehindu.com/sci-tech/science/is-stubble-burning-in-punjab-affecting-sri-lankas-air-quality/article71750848.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T06:45:00Z"
-   },
-   {
-    "title": "Elon Musk can afford a little MAGA amnesia",
-    "link": "https://www.aljazeera.com/opinions/2026/11/28/elon-musk-can-afford-a-little-maga-amnesia",
-    "source": "Al Jazeera",
-    "date": "2026-11-28T06:25:24Z"
-   },
-   {
-    "title": "Kenya cult leader found guilty of manslaughter of 123 followers asked to starve to meet Jesus",
-    "link": "https://www.thehindu.com/news/international/kenya-cult-leader-found-guilty-of-manslaughter-of-123-followers-asked-to-starve-to-meet-jesus/article71753625.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T05:25:36Z"
-   },
-   {
-    "title": "Hamas says Israel tried to kill chief’s son in Gaza",
-    "link": "https://www.thehindu.com/news/international/hamas-says-israel-tried-to-kill-chiefs-son-in-gaza/article71752540.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T05:25:04Z"
-   },
-   {
-    "title": "Global fashion brands shift orders from Bangladesh to India amid unrest",
-    "link": "https://www.thehindu.com/business/global-fashion-brands-shift-orders-from-bangladesh-to-india-amid-unrest/article71752292.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T05:19:35Z"
-   },
-   {
-    "title": "Behind India’s IIT dream: Student suicides and gaps in support",
-    "link": "https://www.aljazeera.com/video/newsfeed/2026/11/28/behind-indias-iit-dream-student-suicides-and-gaps-in-support",
-    "source": "Al Jazeera",
-    "date": "2026-11-28T04:59:50Z"
-   },
-   {
-    "title": "El Nino-linked deluges flood cities in Peru, Ecuador",
-    "link": "https://www.aljazeera.com/news/2026/11/28/el-nino-linked-deluges-flood-cities-in-peru-ecuador",
-    "source": "Al Jazeera",
-    "date": "2026-11-28T04:57:32Z"
-   },
-   {
-    "title": "UN chief frontrunner urged to speak out over Albanese detention",
-    "link": "https://www.aljazeera.com/news/2026/11/28/un-chief-frontrunner-urged-to-speak-out-over-albanese-detention-2",
-    "source": "Al Jazeera",
-    "date": "2026-11-28T04:46:16Z"
-   },
-   {
-    "title": "Taiwan votes in local elections as China sends warplanes, lambastes Taipei candidate",
-    "link": "https://www.thehindu.com/news/international/taiwan-votes-in-key-local-elections-as-china-looks-on/article71753506.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T04:31:57Z"
-   },
-   {
-    "title": "‘Last local militant’: India declares victory but Kashmir’s rebels adapt",
-    "link": "https://www.aljazeera.com/news/2026/11/28/last-local-militant-india-declares-victory-but-kashmirs-rebels-adapt",
-    "source": "Al Jazeera",
-    "date": "2026-11-28T04:30:16Z"
-   },
-   {
-    "title": "Eight killed in Peruvian military helicopter crash",
-    "link": "https://www.bbc.co.uk/news/articles/cwp9d85mlp88o",
-    "source": "BBC News",
-    "date": "2026-11-28T04:19:16Z"
-   },
-   {
-    "title": "Putin unveils new nuclear submarine",
-    "link": "https://www.thehindu.com/news/international/putin-unveils-new-nuclear-submarine/article71753555.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T04:14:12Z"
-   },
-   {
-    "title": "Turkish officials 'destroyed' pro-opposition TV channel, owner tells BBC",
-    "link": "https://www.bbc.co.uk/news/articles/cq36gk151xkdo",
-    "source": "BBC News",
-    "date": "2026-11-28T04:13:45Z"
-   },
-   {
-    "title": "The split-second teamwork behind an F1 pit stop",
-    "link": "https://www.aljazeera.com/video/newsfeed/2026/11/28/the-split-second-teamwork-behind-an-f1-pit-stop",
-    "source": "Al Jazeera",
-    "date": "2026-11-28T04:01:24Z"
-   },
-   {
-    "title": "Israeli ‘direct hit ‘on Doctors Without Borders Gaza clinic kills 2 staff",
-    "link": "https://www.aljazeera.com/news/2026/11/28/israeli-strike-on-doctors-without-borders-clinic-in-gaza-kills-two-staff",
-    "source": "Al Jazeera",
-    "date": "2026-11-28T03:45:58Z"
-   },
-   {
-    "title": "Parts of US clean up after Thanksgiving storm lashes East Coast",
-    "link": "https://www.aljazeera.com/news/2026/11/28/parts-of-us-clean-up-after-thanksgiving-storm-lashes-east-coast",
-    "source": "Al Jazeera",
-    "date": "2026-11-28T03:00:00Z"
-   },
-   {
-    "title": "Bulgarians demand action by French after Marseille match violence",
-    "link": "https://www.aljazeera.com/video/newsfeed/2026/11/28/bulgarians-demand-action-by-french-after-marseille-match-violence",
-    "source": "Al Jazeera",
-    "date": "2026-11-28T02:30:27Z"
-   },
-   {
-    "title": "Hunted beyond borders: Allegations of Tanzanian repression in Kenya",
-    "link": "https://www.aljazeera.com/news/2026/11/28/hunted-beyond-borders-allegations-of-tanzanian-repression-in-kenya",
-    "source": "Al Jazeera",
-    "date": "2026-11-28T02:08:11Z"
-   },
-   {
-    "title": "Taiwan votes in local elections to choose mayors, other leaders",
-    "link": "https://www.aljazeera.com/news/2026/11/28/taiwan-votes-in-local-elections-to-choose-mayors-other-leaders",
-    "source": "Al Jazeera",
-    "date": "2026-11-28T02:05:27Z"
-   },
-   {
-    "title": "Israel kills two MSF staff in targeted strike on Gaza clinic",
-    "link": "https://www.aljazeera.com/video/newsfeed/2026/11/28/israel-kills-two-msf-staff-in-targeted-strike-on-gaza-clinic",
-    "source": "Al Jazeera",
-    "date": "2026-11-28T01:55:03Z"
-   },
-   {
-    "title": "Nigeria's acting legend who was loved across Africa and beyond",
-    "link": "https://www.bbc.co.uk/news/articles/cm3vg3lkrk03o",
-    "source": "BBC News",
-    "date": "2026-11-28T01:20:35Z"
-   },
-   {
-    "title": "Thousands of Puerto Ricans join ‘Day of National Outrage’ protest",
-    "link": "https://www.aljazeera.com/news/2026/11/28/thousands-of-puerto-ricans-join-day-of-national-outrage-protest",
-    "source": "Al Jazeera",
-    "date": "2026-11-28T01:00:00Z"
-   },
-   {
-    "title": "'Poison seller' Kenneth Law apologises in court to the families of his victims",
-    "link": "https://www.bbc.co.uk/news/articles/cmx2898wq2qjo",
-    "source": "BBC News",
-    "date": "2026-11-28T00:56:55Z"
-   },
-   {
-    "title": "The Indian 'Tamasha queen' whose fans paid for a show that never happened",
-    "link": "https://www.bbc.co.uk/news/articles/cj20q9pw0116o",
-    "source": "BBC News",
-    "date": "2026-11-28T00:50:11Z"
-   },
-   {
-    "title": "Francesca Albanese seeks apology from Costa Rica after entry ban",
-    "link": "https://www.aljazeera.com/video/newsfeed/2026/11/28/francesca-albanese-seeks-apology-from-costa-rica-after-entry-ban",
-    "source": "Al Jazeera",
-    "date": "2026-11-28T00:12:20Z"
-   },
-   {
-    "title": "Iran war live: Italy says drone in deadly Kuwait attack was made in Iran",
-    "link": "https://www.aljazeera.com/news/liveblog/2026/11/28/iran-war-live-italy-says-drone-in-deadly-kuwait-attack-was-made-in-iran",
-    "source": "Al Jazeera",
-    "date": "2026-11-28T00:00:00Z"
-   },
-   {
-    "title": "At least eight found dead on migrant boat off Spain’s Canary Islands",
-    "link": "https://www.aljazeera.com/news/2026/11/27/at-least-eight-found-dead-on-migrant-boat-off-spains-canary-islands",
-    "source": "Al Jazeera",
-    "date": "2026-11-27T23:57:03Z"
-   },
-   {
-    "title": "US disables ship attempting to breach Iran blockade",
-    "link": "https://www.aljazeera.com/video/newsfeed/2026/11/27/us-disables-ship-attempting-to-breach-iran-blockade",
-    "source": "Al Jazeera",
-    "date": "2026-11-27T23:55:16Z"
-   },
-   {
-    "title": "Will Taiwan vote to revive nuclear power – and why does that matter for AI?",
-    "link": "https://www.aljazeera.com/news/2026/11/27/will-taiwan-vote-to-revive-nuclear-power-and-why-does-that-matter-for-ai",
-    "source": "Al Jazeera",
-    "date": "2026-11-27T23:09:04Z"
-   },
-   {
-    "title": "Behind China's spectacular rise, voices who defied it say they are being drowned out",
-    "link": "https://www.bbc.co.uk/news/articles/cme3d4y094x7o",
-    "source": "BBC News",
-    "date": "2026-11-27T23:02:35Z"
-   },
-   {
-    "title": "Makkah alliance countries review regional security situation, condemn Houthi attacks on Saudi Arabia",
-    "link": "https://www.thehindu.com/news/international/makkah-alliance-countries-review-regional-security-situation-condemn-houthi-attacks-on-saudi-arabia/article71752547.ece",
-    "source": "The Hindu",
-    "date": "2026-11-27T22:36:35Z"
-   },
-   {
-    "title": "Kenyan cult leader guilty of manslaughter more than 123 starvation deaths",
-    "link": "https://www.aljazeera.com/news/2026/11/27/kenyan-cult-leader-guilty-of-manslaughter-more-than-123-starvation-deaths",
-    "source": "Al Jazeera",
-    "date": "2026-11-27T22:33:17Z"
-   },
-   {
-    "title": "Spanish PM and rivals rally supporters in final pitch for votes",
-    "link": "https://www.bbc.co.uk/news/articles/c8wy5p4gdnwvo",
-    "source": "BBC News",
-    "date": "2026-11-27T21:55:53Z"
-   },
-   {
-    "title": "'We couldn't give up that easily': Marching bands scramble to cover costs after Thanksgiving parade rearranged",
-    "link": "https://www.bbc.co.uk/news/articles/ckd71ypy9e8eo",
-    "source": "BBC News",
-    "date": "2026-11-27T20:06:31Z"
-   },
-   {
-    "title": "U.S. disables ship trying to leave Iran, as Tehran vows to confront blockade",
-    "link": "https://www.thehindu.com/news/international/us-military-says-it-disabled-commercial-ship-trying-to-run-iran-blockade/article71752214.ece",
-    "source": "The Hindu",
-    "date": "2026-11-27T19:35:02Z"
-   },
-   {
-    "title": "Weary of war but with no sign of backing down, Kyiv faces another punishing winter",
-    "link": "https://www.bbc.co.uk/news/articles/c3pw4yrr8kz9o",
-    "source": "BBC News",
-    "date": "2026-11-27T18:42:50Z"
-   },
-   {
-    "title": "Zelensky criticises 'strange' Trump-Putin friendship in BBC interview",
-    "link": "https://www.bbc.co.uk/news/articles/c820q9wgrpyyo",
-    "source": "BBC News",
-    "date": "2026-11-27T18:00:40Z"
-   },
-   {
-    "title": "Chinese Military tests new Taiwan landing tactics in coastal drills",
-    "link": "https://www.thehindu.com/news/international/chinese-military-tests-new-taiwan-landing-tactics-in-coastal-drills/article71752063.ece",
-    "source": "The Hindu",
-    "date": "2026-11-27T17:55:08Z"
-   },
-   {
-    "title": "Saudi strike kills 11 in Yemen, reports Houthi media",
-    "link": "https://www.thehindu.com/news/international/saudi-strike-kills-11-in-yemen-reports-houthi-media/article71752134.ece",
-    "source": "The Hindu",
-    "date": "2026-11-27T17:52:06Z"
-   },
-   {
-    "title": "NATO jets scrambled after drone enters Latvian airspace",
-    "link": "https://www.thehindu.com/news/international/nato-jets-scrambled-after-drone-enters-latvian-airspace/article71752112.ece",
-    "source": "The Hindu",
-    "date": "2026-11-27T17:44:44Z"
-   },
-   {
-    "title": "Kenyan doomsday cult leader convicted over further 123 deaths",
-    "link": "https://www.bbc.co.uk/news/articles/cmy49de4xx1zo",
-    "source": "BBC News",
-    "date": "2026-11-27T17:19:31Z"
    }
   ],
   "ap": [
+   {
+    "title": "Bus carrying voters back to Hyderabad rams lorry near Tuni; 15 injured",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/bus-carrying-voters-back-to-hyderabad-rams-lorry-near-tuni-15-injured/article71759762.ece",
+    "source": "The Hindu",
+    "date": "2026-11-30T09:58:12Z"
+   },
+   {
+    "title": "Tamil Nadu: Pawan Kalyan Performs Head Tonsuring at Tiruttani Temple",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/tamil-nadu-pawan-kalyan-performs-head-tonsuring-at-tiruttani-temple-2009362",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-30T09:24:00Z"
+   },
+   {
+    "title": "School Bus Loses Control, Hits Power Transformer in Kakinada",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/school-bus-loses-control-hits-power-transformer-in-kakinada-2009354",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-30T08:46:15Z"
+   },
+   {
+    "title": "AP High Court Stays Order for Fresh Elections to Krishna Milk Union Director Posts",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/ap-high-court-stays-order-for-fresh-elections-to-krishna-milk-union-director-posts-2009345",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-30T08:04:04Z"
+   },
+   {
+    "title": "Naidu urges political parties to support women’s reservation, delimitation Bills",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/naidu-urges-political-parties-to-support-womens-reservation-delimitation-bills/article71759622.ece",
+    "source": "The Hindu",
+    "date": "2026-11-30T07:43:10Z"
+   },
+   {
+    "title": "Andhra Pradesh SSC Exams From March 15 to 31",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/ap-ssc-exam-schedule-released-exams-from-march-15-to-31-2009326",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-30T07:11:02Z"
+   },
+   {
+    "title": "Rayapati Sambasiva Rao's Death a Huge Loss to Guntur: Chandrababu Naidu",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/rayapati-sambasiva-raos-death-a-huge-loss-to-guntur-chandrababu-naidu-2009296",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-30T05:33:21Z"
+   },
+   {
+    "title": "33% Reservation for Women in LS Pride of Nation: Naidu",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/33-reservation-for-women-in-ls-pride-of-nation-naidu-2009291",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-30T05:16:05Z"
+   },
+   {
+    "title": "87,000 Devotees Visited Tirumala; 15 Compartments Occupied",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/87000-devotees-visited-tirumala-15-compartments-occupied-2009287",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-30T05:11:00Z"
+   },
+   {
+    "title": "Tirupati: Government to Take Over Buggamatham Lands, Demolish Illegal Structures",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/tirupati-government-to-take-over-buggamatham-lands-demolish-illegal-structures-2009282",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-30T04:19:53Z"
+   },
+   {
+    "title": "AP Municipal Polls Results Live: TDP Leads in Mangalagiri-Tadepalli",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/ap-municipal-elections-2026-results-live-counting-begins-at-8-am-at-118-centres-2009275",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-30T03:41:17Z"
+   },
+   {
+    "title": "NTR District: Tiger Enters Agricultural Fields Near Shivapuram Village in Jaggayyapeta",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/ntr-district-tiger-enters-agricultural-fields-near-shivapuram-village-in-jaggayyapeta-2009271",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-30T03:19:41Z"
+   },
+   {
+    "title": "Kakinada: 15 Injured as Hyderabad-Bound Private Bus Rams into Parked Lorry Near Tuni",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/kakinada-15-injured-as-hyderabad-bound-private-bus-rams-into-parked-lorry-near-tuni-2009269",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-30T03:04:26Z"
+   },
+   {
+    "title": "Naidu Urges Parties to Support Women’s Reservation, Delimitation Bills",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/chandrababu-naidu-urges-parties-to-support-womens-reservation-delimitation-bills-2009266",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-30T02:24:04Z"
+   },
+   {
+    "title": "25 Teachers Face Notices For Skipping Poll Duties",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/25-teachers-face-notices-for-skipping-poll-duties-2009244",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T19:42:41Z"
+   },
+   {
+    "title": "40 Migrant Workers Miss Vote Due To Bus Puncture",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/40-migrant-workers-miss-vote-due-to-bus-puncture-2009242",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T19:18:59Z"
+   },
+   {
+    "title": "Air2Water Machine To Be On Display At Vijayawada Summit From Dec. 2",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/air2water-machine-to-be-on-display-at-vijayawada-summit-from-dec-2-2009239",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T19:10:22Z"
+   },
+   {
+    "title": "INS Vikramaditya Anchored Off Vizag Ahead Of Navy Day",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/ins-vikramaditya-anchored-off-vizag-ahead-of-navy-day-2009237",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T19:03:55Z"
+   },
+   {
+    "title": "Polling Disruptions, Attacks Mar GP Second Phase Polls In Tirupati district",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/polling-disruptions-attacks-mar-gp-second-phase-polls-in-tirupati-district-2009236",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T18:59:11Z"
+   },
+   {
+    "title": "Vizag India-Sri Lanka ODI Tickets On Sale From Today",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/vizag-india-sri-lanka-odi-tickets-on-sale-from-today-2009233",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T18:47:08Z"
+   },
+   {
+    "title": "Lokesh Questions Congress Stand On Delimitation, Cites 2008 Exercise",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/lokesh-questions-congress-stand-on-delimitation-cites-2008-exercise-2009229",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T18:24:23Z"
+   },
+   {
+    "title": "110-Year-Old Woman Voter Draws CM’s Attention",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/110-year-old-woman-voter-draws-cms-attention-2009224",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T18:11:18Z"
+   },
+   {
+    "title": "Nellore District’s Civic Bodies’ Vote Counting Today",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/nellore-districts-civic-bodies-vote-counting-today-2009222",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T18:06:20Z"
+   },
+   {
+    "title": "800 attend Vanabhojanam festival at Hare Krishna Vaikuntham",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/800-attend-vanabhojanam-festival-at-hare-krishna-vaikuntham/article71757994.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T18:01:24Z"
+   },
+   {
+    "title": "All Set for Counting of Votes in Civic Polls",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/all-set-for-counting-of-votes-in-civic-polls-2009220",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T18:01:17Z"
+   },
+   {
+    "title": "TTD Organises Karthika Vanabhojanam At Tirumala",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/ttd-organises-karthika-vanabhojanam-at-tirumala-2009215",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T17:57:10Z"
+   },
+   {
+    "title": "474-Year-Old British Bedford School To Set Up Second International Campus In Amaravati",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/474-year-old-british-bedford-school-to-set-up-second-international-campus-in-amaravati-2009212",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T17:53:16Z"
+   },
+   {
+    "title": "AP Records 80.10% Turnout In Second Phase Of Panchayat Polls",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/ap-records-8010-turnout-in-second-phase-of-panchayat-polls-2009207",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T17:45:48Z"
+   },
+   {
+    "title": "Telugu Desam Complains To SEC Over YSRC Violence In Panchayat Polls",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/telugu-desam-complains-to-sec-over-ysrc-violence-in-panchayat-polls-2009199",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T17:39:59Z"
+   },
+   {
+    "title": "Call To Judges To Deliver Judgments Without Fear Or Favour",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/call-to-judges-to-deliver-judgments-without-fear-or-favour-2009197",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T17:35:24Z"
+   },
+   {
+    "title": "KVPS Seeks Probe Into Dismissal Of Five Toll Plaza Staff",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/kvps-seeks-probe-into-dismissal-of-five-toll-plaza-staff-2009192",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T17:28:11Z"
+   },
+   {
+    "title": "Pawan visits Tiruttani, Tirumala today; Cadres Asked Not To Follow Him",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/pawan-visits-tiruttani-tirumala-today-cadres-asked-not-to-follow-him-2009191",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T17:28:04Z"
+   },
+   {
+    "title": "Poll-Linked Tension In Yellanur",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/poll-linked-tension-in-yellanur-2009190",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T17:27:42Z"
+   },
+   {
+    "title": "Rigging Allegations Mar Panchayat Polls In Prakasam",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/rigging-allegations-mar-panchayat-polls-in-prakasam-2009189",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T17:27:16Z"
+   },
+   {
+    "title": "Heavy Rush At Durga Temple On Karthika Sunday",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/heavy-rush-at-durga-temple-on-karthika-sunday-2009188",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T17:23:54Z"
+   },
+   {
+    "title": "DGP Orders Probe Into 37 Incidents During Panchayat Polls",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/dgp-orders-probe-into-37-incidents-during-panchayat-polls-2009187",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T17:19:24Z"
+   },
+   {
+    "title": "Eluru Collector reviews security at strong room",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/eluru-collector-reviews-security-at-strong-room/article71758102.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T17:19:04Z"
+   },
+   {
+    "title": "Cyclothon held to raise awareness about lung cancer in Vijayawada",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/cyclothon-held-to-raise-awareness-about-lung-cancer-in-vijayawada/article71758063.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T17:18:15Z"
+   },
+   {
+    "title": "Migrant Worker’s Body Brought From Israel to Native Village",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/migrant-workers-body-brought-from-israel-to-native-village-2009182",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T17:00:09Z"
+   },
+   {
+    "title": "PM To Attend 61st National Police Conference In Tirupati",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/pm-to-attend-61st-national-police-conference-in-tirupati-2009177",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T16:49:06Z"
+   },
+   {
+    "title": "Kadapa registers 77.66% polling in second phase of gram panchayat elections",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/kadapa-registers-7766-polling-in-second-phase-of-gram-panchayat-elections/article71758208.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T16:13:50Z"
+   },
+   {
+    "title": "Indrakeeladri Temple Tops in Devotees’ Satisfaction for Fifth Time This Year",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/indrakeeladri-temple-tops-in-devotees-satisfaction-for-fifth-time-this-year-2009164",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T16:10:47Z"
+   },
+   {
+    "title": "Sanjeevani Must Not Weaken Healthcare System: Praja Arogya Vedika",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/sanjeevani-must-not-weaken-healthcare-system-praja-arogya-vedika-2009161",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T16:06:08Z"
+   },
+   {
+    "title": "AI-Powered Learning Platform Launched in Nellore",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/ai-powered-learning-platform-launched-in-nellore-2009159",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T16:05:49Z"
+   },
+   {
+    "title": "Nearly 11,000 run Vizag Marathon",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/nearly-11000-run-vizag-marathon/article71758059.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T16:04:09Z"
+   },
+   {
+    "title": "PGRS Suspended in Guntur Till Model Code of Conduct Ends",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/pgrs-suspended-in-guntur-till-model-code-of-conduct-ends-2009157",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T15:59:54Z"
+   },
+   {
+    "title": "BRS, TRS Activists Stage Stir At Palnadu Project Site",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/brs-trs-activists-stage-stir-at-palnadu-project-site-2009156",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T15:50:38Z"
+   },
+   {
+    "title": "Over 2,000 Gram Panchayats in AP Still Without LED Streetlights",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/over-2000-gram-panchayats-in-ap-still-without-led-streetlights-2009155",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T15:48:09Z"
+   },
+   {
+    "title": "Vizag Marathon Draws 11,000 Participants, Gains International Recognition",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/vizag-marathon-draws-11000-participants-gains-international-recognition-2009153",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T15:43:01Z"
+   },
+   {
+    "title": "Vigilance team seizes 69,838 kg of rice, books case against Instamart warehouse for violations",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/vigilance-team-seizes-69838-kg-of-rice-books-case-against-instamart-warehouse-for-violations/article71757749.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T15:33:12Z"
+   },
+   {
+    "title": "Gram panchayat polls: 81.65% polling registered in Nellore district; minor skirmishes reported in Prakasam",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/gram-panchayat-polls-8165-polling-registered-in-nellore-district-minor-skirmishes-reported-in-prakasam/article71757821.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T15:27:09Z"
+   },
+   {
+    "title": "24 States in Race for Three Ayurveda Institutes; AP Pitches Tirupati",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/24-states-in-race-for-three-ayurveda-institutes-ap-pitches-tirupati-2009147",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T15:18:59Z"
+   },
+   {
+    "title": "APSSDC to hold job fair in Gajuwaka on November 30",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/apssdc-to-hold-job-fair-in-gajuwaka-on-november-30/article71757805.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T15:16:07Z"
+   },
+   {
+    "title": "Panchayat election: NTR district records 86.06% voter turnout during second phase of polling",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/panchayat-election-ntr-district-records-8606-voter-turnout-during-second-phase-of-polling/article71758046.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T15:01:56Z"
+   },
+   {
+    "title": "Andhra Pradesh records 74.85% turnout in second phase of panchayat polls",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/andhra-pradesh-records-7485-turnout-in-second-phase-of-panchayat-polls/article71757949.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T14:58:09Z"
+   },
+   {
+    "title": "SC judge urges judicial officers to uphold conscience and deliver impartial justice",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/sc-judge-urges-judicial-officers-to-uphold-conscience-and-deliver-impartial-justice/article71757766.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T14:58:04Z"
+   },
+   {
+    "title": "Tirupati district registers 79.14% voter turnout in second phase of gram panchayat polls",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/tirupati-district-registers-7914-voter-turnout-in-second-phase-of-gram-panchayat-polls/article71757988.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T14:57:05Z"
+   },
+   {
+    "title": "Make Rushikonda Palace a science museum: SFI, DYFI",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/make-rushikonda-palace-a-science-museum-sfi-dyfi/article71757890.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T14:56:59Z"
+   },
+   {
+    "title": "Second phase of Gram Panchayat elections peaceful, says DGP",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/second-phase-of-gram-panchayat-elections-peaceful-says-dgp/article71757839.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T14:52:13Z"
+   },
+   {
+    "title": "Govt. urged to cut local taxes on diesel to align prices with neighbouring states",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/govt-urged-to-cut-local-taxes-on-diesel-to-align-prices-with-neighbouring-states/article71757517.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T14:50:43Z"
+   },
+   {
+    "title": "Shallow fog, thunderstorms activity in Andhra Pradesh likely till December 3",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/shallow-fog-thunderstorms-activity-in-andhra-pradesh-likely-till-december-3/article71757863.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T14:46:54Z"
+   },
+   {
+    "title": "Delimitation: southern States must not be penalised for responsible population control measures, says A.P. Congress leader",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/delimitation-southern-states-must-not-be-penalised-for-responsible-population-control-measures-says-ap-congress-leader/article71757919.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T14:46:28Z"
+   },
+   {
+    "title": "Mortal remains of migrant worker who died in Israel brought to Konaseema",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/mortal-remains-of-migrant-worker-who-died-in-israel-brought-to-konaseema/article71757572.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T14:42:01Z"
+   },
+   {
+    "title": "More funds sought from VMRDA for development of Nellimarla",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/more-funds-sought-from-vmrda-for-development-of-nellimarla/article71757526.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T14:32:10Z"
+   },
+   {
+    "title": "Bedford School to set up its second international campus at Amaravati in Andhra Pradesh",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/bedford-school-to-set-up-its-second-international-campus-at-amaravati-in-andhra-pradesh/article71757632.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T14:30:40Z"
+   },
+   {
+    "title": "Praja Arogya Vedika welcomes Sanjeevani scheme, calls for safeguarding public healthcare system",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/praja-arogya-vedika-welcomes-sanjeevani-scheme-calls-for-safeguarding-public-healthcare-system/article71757507.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T14:26:22Z"
+   },
+   {
+    "title": "31 Sarpanches elected unanimously West Godavari, Gram Panchayat elections peaceful in Godavari region",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/31-sarpanches-elected-unanimously-west-godavari-gram-panchayat-elections-peaceful-in-godavari-region/article71757667.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T14:23:33Z"
+   },
+   {
+    "title": "Push for youngsters to read biographies of Mahatma Gandhi, Abdul Kalam",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/push-for-youngsters-to-read-biographies-of-mahatma-gandhi-abdul-kalam/article71757601.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T14:23:16Z"
+   },
+   {
+    "title": "Durga Temple officials inspect dilapidated historic Pasupateswara Swamy shrine atop Indrakeeladri",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/durga-temple-officials-inspect-dilapidated-historic-pasupateswara-swamy-shrine-atop-indrakeeladri/article71757326.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T14:11:12Z"
+   },
+   {
+    "title": "Panchayat elections: NTR district records 77.85% voter turnout during second phase of polling",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/panchayat-elections-ntr-district-records-7785-voter-turnout-during-second-phase-of-polling/article71757286.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T13:48:04Z"
+   },
+   {
+    "title": "Phase Two of panchayat polls end peacefully with over 80% voter turnout in three districts",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/phase-two-panchayat-polls-end-peacefully-with-over-80-voter-turnout-in-three-districts/article71757656.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T13:38:22Z"
+   },
+   {
+    "title": "Vadaanya Talent Test 2026 to be held in Sri Sathya Sai, Anantapur districts on December 27",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/vadaanya-talent-test-2026-to-be-held-in-sri-sathya-sai-anantapur-districts-on-december-27/article71754533.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T13:14:00Z"
+   },
+   {
+    "title": "UTF calls out political intimidation of teachers on election duty",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/utf-calls-out-political-intimidation-of-teachers-on-election-duty/article71757501.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T13:13:58Z"
+   },
+   {
+    "title": "Four killed as container truck crushes car at Tanguturu toll plaza",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/several-killed-in-a-ghastly-road-accident-in-prakasam/article71756816.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T12:49:38Z"
+   },
+   {
+    "title": "Former MP Rayapati Sambasiva Rao dies at 83",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/former-mp-rayapati-sambasiva-rao-dies-at-83/article71757315.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T12:37:17Z"
+   },
+   {
+    "title": "Polling peaceful across Andhra Pradesh, says State Election Commissioner",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/polling-peaceful-across-andhra-pradesh-says-state-election-commissioner/article71757033.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T12:29:31Z"
+   },
+   {
+    "title": "Why is Congress opposing delimitation now, asks Lokesh",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/why-is-congress-opposing-delimitation-now-asks-lokesh/article71757319.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T12:22:37Z"
+   },
+   {
+    "title": "Counting arrangements in place for 23 A.P. ULBs on November 30",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/counting-arrangements-in-place-for-23-ap-ulbs-on-november-30/article71757488.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T12:10:15Z"
+   },
+   {
+    "title": "CM Chandrababu Naidu asks NDA MPs from Andhra to reach Delhi for key Bills",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/cm-chandrababu-naidu-asks-nda-mps-from-andhra-to-reach-delhi-for-key-bills/article71757330.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T11:41:03Z"
+   },
+   {
+    "title": "Naidu Tells NDA MPs to Be in Delhi as Key Bills Near Parliament",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/naidu-urges-nda-alliance-mps-to-be-available-in-new-delhi-2009094",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T10:44:45Z"
+   },
+   {
+    "title": "Guntur: Former MP Rayapati No More",
+    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/guntur-former-mp-rayapati-no-more-2009078",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T09:48:25Z"
+   },
    {
     "title": "Prakasam: Polling Station Vandalised During Panchayat Elections, Voting Halted",
     "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/ap-panchayat-elections-tension-in-tallur-after-polling-station-vandalism-clash-2009021",
     "source": "Deccan Chronicle",
     "date": "2026-11-29T06:12:42Z"
+   },
+   {
+    "title": "Naidu lauds Grammy-winning choir Chanticleer’s rendition of Annamacharya’s ‘Brahmam Okkate’ at Swiss festival",
+    "link": "https://www.thehindu.com/news/national/andhra-pradesh/naidu-lauds-grammy-winning-choir-chanticleers-rendition-of-annamacharyas-brahmam-okkate-at-swiss-festival/article71754816.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T06:03:54Z"
    },
    {
     "title": "Anantapur: Six Injured in Clash Between TDP and YSRCP Leaders",
@@ -762,12 +1254,6 @@
     "date": "2026-11-29T04:04:58Z"
    },
    {
-    "title": "Four killed in a ghastly road accident in Prakasam",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/several-killed-in-a-ghastly-road-accident-in-prakasam/article71756816.ece",
-    "source": "The Hindu",
-    "date": "2026-11-29T03:36:46Z"
-   },
-   {
     "title": "Naidu Praises Grammy-Winning American Choir for Performing Brahmam Okkate",
     "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/naidu-praises-grammy-winning-american-choir-for-performing-brahmam-okkate-2009000",
     "source": "Deccan Chronicle",
@@ -778,506 +1264,500 @@
     "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/ap-panchayat-polls-live-results-2026-second-phase-voting-begins-2008998",
     "source": "Deccan Chronicle",
     "date": "2026-11-29T02:34:13Z"
-   },
-   {
-    "title": "Naidu Condoles Death of Four in Prakasam Road Accident",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/prakasam-four-die-in-accident-while-travelling-from-bengaluru-to-cast-votes-in-ap-panchayat-polls-2008995",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-29T02:00:45Z"
-   },
-   {
-    "title": "AP Neta’s Natter",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/ap-netas-natter-2008972",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T19:25:01Z"
-   },
-   {
-    "title": "Niti Aayog Member Reviews Implementation Of Welfare Schemes In AP",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/niti-aayog-member-reviews-implementation-of-welfare-schemes-in-ap-2008971",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T19:14:38Z"
-   },
-   {
-    "title": "Naidu Plans Legal AI Stack Rollout By February",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/naidu-plans-legal-ai-stack-rollout-by-february-2008970",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T19:13:00Z"
-   },
-   {
-    "title": "Interstate Burglar With 94 Cases Arrested; Gold Worth Rs 92 Lakh Seized",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/interstate-burglar-with-94-cases-arrested-gold-worth-rs-92-lakh-seized-2008967",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T19:03:10Z"
-   },
-   {
-    "title": "13 Cattle Perish in Fire at Dairy Farm",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/13-cattle-perish-in-fire-at-dairy-farm-2008966",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T19:01:26Z"
-   },
-   {
-    "title": "22-Year-Old Woman Wins Sarpanch Election by 22 Votes",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/22-year-old-woman-wins-sarpanch-election-by-22-votes-2008965",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T18:58:12Z"
-   },
-   {
-    "title": "Rift Surfaces In Ruling Alliance In Speaker Ayyanna Patrudu’s Constituency",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/rift-surfaces-in-ruling-alliance-in-speaker-ayyanna-patrudus-constituency-2008964",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T18:56:58Z"
-   },
-   {
-    "title": "International Skill India Centre to Come Up at Rajamahendravaram",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/international-skill-india-centre-to-come-up-at-rajamahendravaram-2008963",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T18:55:32Z"
-   },
-   {
-    "title": "AP Distributes Rs 75 Lakh To 18 Surrendered Maoists",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/ap-distributes-rs-75-lakh-to-18-surrendered-maoists-2008962",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T18:53:56Z"
-   },
-   {
-    "title": "AP Government Rebuts YSRC Claims on Amaravati Construction Costs",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/ap-government-rebuts-ysrc-claims-on-amaravati-construction-costs-2008961",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T18:53:24Z"
-   },
-   {
-    "title": "Mayor Asks Officials To Resolve Civic, Public Health Issues Promptly",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/mayor-asks-officials-to-resolve-civic-public-health-issues-promptly-2008959",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T18:49:29Z"
-   },
-   {
-    "title": "Click a Pothole, Mana Mitra Gets It Fixed",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/click-a-pothole-mana-mitra-gets-it-fixed-2008958",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T18:48:31Z"
-   },
-   {
-    "title": "36,485 Police Personnel Deployed for Second Phase of Panchayat Polls",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/36485-police-personnel-deployed-for-second-phase-of-panchayat-polls-2008956",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T18:45:22Z"
-   },
-   {
-    "title": "NDSA Team Inspects Polavaram Project",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/ndsa-team-inspects-polavaram-project-2008955",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T18:42:55Z"
-   },
-   {
-    "title": "AI stack to streamline legal governance, litigation management in Andhra Pradesh, says CM Naidu",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/ai-stack-to-streamline-legal-governance-litigation-management-in-andhra-pradesh-says-cm-naidu/article71754370.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T18:40:33Z"
-   },
-   {
-    "title": "Lokesh Showcases Orvakal as Industrial Hub, Welcomes BPCL Refinery",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/lokesh-showcases-orvakal-as-industrial-hub-welcomes-bpcl-refinery-2008953",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T18:39:54Z"
-   },
-   {
-    "title": "AP Chambers welcomes MSME, investment protection Bills",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/ap-chambers-welcomes-msme-investment-protection-bills-2008952",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T18:38:36Z"
-   },
-   {
-    "title": "NDSA team inspects safety at Polavaram project",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/ndsa-team-inspects-safety-at-polavaram-project/article71755086.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T18:37:40Z"
-   },
-   {
-    "title": "Input subsidies must reach farmers affected by drought and cyclones without delay, says Andhra Pradesh CM",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/input-subsidies-must-reach-farmers-affected-by-drought-and-cyclones-without-delay-says-andhra-pradesh-cm/article71754715.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T18:36:15Z"
-   },
-   {
-    "title": "AP to Hold Second Phase of Gram Panchayat Polls Today From 7 AM to 1 PM",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/ap-to-hold-second-phase-of-gram-panchayat-polls-today-from-7-am-to-1-pm-2008949",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T18:35:11Z"
-   },
-   {
-    "title": "800 Pensioners Receive Digital Life Certificates at Vijayawada Camp",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/800-pensioners-receive-digital-life-certificates-at-vijayawada-camp-2008947",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T18:32:32Z"
-   },
-   {
-    "title": "83.5 lakh people to vote in second phase of panchayat polls in Andhra Pradesh today",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/835-lakh-people-to-vote-in-second-phase-of-panchayat-polls-in-andhra-pradesh-today/article71754216.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T18:32:06Z"
-   },
-   {
-    "title": "Auto drivers stage protest seeking financial aid",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/auto-drivers-stage-protest-seeking-financial-aid/article71754352.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T18:31:32Z"
-   },
-   {
-    "title": "Digital services have made India a global leader in telecom, says CGCA official",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/digital-services-have-made-india-a-global-leader-in-telecom-says-cgca-official/article71754936.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T18:29:33Z"
-   },
-   {
-    "title": "Mercury Falls to Single Digits in ASR Agency",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/mercury-falls-to-single-digits-in-asr-agency-2008944",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T18:29:16Z"
-   },
-   {
-    "title": "Bauhinia Blooms Add Colour to Amaravati’s Seed Access Road",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/bauhinia-blooms-add-colour-to-amaravatis-seed-access-road-2008942",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T18:25:57Z"
-   },
-   {
-    "title": "Man held for theft; 654 g gold, ₹9.50 lakh cash recovered",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/man-held-for-theft-654-g-gold-950-lakh-cash-recovered/article71755069.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T18:24:56Z"
-   },
-   {
-    "title": "1,468 polling stations set up for second phase of polls in NTR district",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/1468-polling-stations-set-up-for-second-phase-of-polls-in-ntr-district/article71754196.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T18:24:48Z"
-   },
-   {
-    "title": "Six arrested in Ongole gold dacoity case",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/six-arrested-in-ongole-gold-dacoity-case/article71755433.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T18:16:37Z"
-   },
-   {
-    "title": "Chithra recalls encouragement extended by Telugu music lovers",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/chithra-recalls-encouragement-extended-by-telugu-music-lovers/article71754619.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T18:13:52Z"
-   },
-   {
-    "title": "Petrol Bunk Worker Critically Injured After Car Drags Him Along Road",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/petrol-bunk-worker-critically-injured-after-car-drags-him-along-road-2008931",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T18:09:36Z"
-   },
-   {
-    "title": "Lokesh Asks Party Leaders To Ensure Victory Of Alliance Candidates",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/lokesh-asks-party-leaders-to-ensure-victory-of-alliance-candidates-2008922",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T17:52:51Z"
-   },
-   {
-    "title": "Heavy Betting On Alliance, YSRC Candidates In KMC Election",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/heavy-betting-on-alliance-ysrc-candidates-in-kmc-election-2008917",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T17:41:06Z"
-   },
-   {
-    "title": "School Bus Overturns on Kailasagiri Ghat Road in Vizag, Five Injured",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/school-bus-overturns-on-kailasagiri-ghat-road-in-vizag-five-injured-2008914",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T17:35:59Z"
-   },
-   {
-    "title": "SC Dismisses Bihar BJP MLA’s Plea",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/sc-dismisses-bihar-bjp-mlas-plea-2008911",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T17:30:25Z"
-   },
-   {
-    "title": "Gun at Private School in Kadapa Shakes Up Principal, Staff",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/gun-at-private-school-in-kadapa-shakes-up-principal-staff-2008908",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T17:21:52Z"
-   },
-   {
-    "title": "Jagan Questions Rs 29,340 Per Sq. Ft. Cost Of AP Secretariat Construction",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/jagan-questions-rs-29340-per-sq-ft-cost-of-ap-secretariat-construction-2008906",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T17:16:18Z"
-   },
-   {
-    "title": "AP Rooftop Solar Energy To Cut Annual Carbon Emissions By 27,143 Tonnes",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/ap-rooftop-solar-energy-to-cut-annual-carbon-emissions-by-27143-tonnes-2008905",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T17:11:59Z"
-   },
-   {
-    "title": "Naidu Seeks Support for Women’s Quota, Delimitation Bills",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/naidu-seeks-support-for-womens-quota-delimitation-bills-2008902",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T17:05:42Z"
-   },
-   {
-    "title": "From Bullets To Ballot: Former Maoist In Fray For Sarpanch Post",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/from-bullets-to-ballot-former-maoist-in-fray-for-sarpanch-post-2008901",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T17:04:21Z"
-   },
-   {
-    "title": "Elaborate Arrangements for Second Phase of Panchayat Polls in Four Districts",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/elaborate-arrangements-for-second-phase-of-panchayat-polls-in-four-districts-2008893",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T16:43:50Z"
-   },
-   {
-    "title": "All set for second phase panchayat polls across South A.P.",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/all-set-for-second-phase-panchayat-polls-across-south-ap/article71755237.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T16:41:22Z"
-   },
-   {
-    "title": "Motorists Urged To Exercise Caution During Foggy Winter Conditions",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/motorists-urged-to-exercise-caution-during-foggy-winter-conditions-2008891",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T16:40:15Z"
-   },
-   {
-    "title": "Kakani Alleges Police-Ruling Alliance Nexus in Panchayat Polls",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/kakani-alleges-police-ruling-alliance-nexus-in-panchayat-polls-2008890",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T16:36:57Z"
-   },
-   {
-    "title": "Krishna Collector suspends nine officials over poll duty absences",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/krishna-collector-suspends-nine-officials-over-poll-duty-absences/article71754560.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T16:13:42Z"
-   },
-   {
-    "title": "ISRO Successfully Tests Gas Generator For High-Thrust LOX-Methane Engine",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/isro-successfully-tests-gas-generator-for-high-thrust-lox-methane-engine-2008882",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T16:10:06Z"
-   },
-   {
-    "title": "Kakinada Mayor’s Post Is Coveted, but Is Believed to Be Jinxed",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/kakinada-mayors-post-is-coveted-but-is-believed-to-be-jinxed-2008881",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T16:08:34Z"
-   },
-   {
-    "title": "District courts should be empowered to enforce fundamental rights: Supreme Court judge",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/district-courts-should-be-empowered-to-enforce-fundamental-rights-supreme-court-judge/article71754627.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T16:00:43Z"
-   },
-   {
-    "title": "TTD Directs Sale of Quality Turmeric and Kumkum for Application on Footpath Steps",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/ttd-directs-sale-of-quality-turmeric-and-kumkum-for-application-on-footpath-steps-2008879",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T15:56:47Z"
-   },
-   {
-    "title": "60 Grams Of Lost Gold Jewellery Recovered And Returned To Devotee",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/60-grams-of-lost-gold-jewellery-recovered-and-returned-to-devotee-2008878",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T15:56:25Z"
-   },
-   {
-    "title": "Officials seize rice stocks worth ₹1.37 crore, book six cases in Nellore raids",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/officials-seize-rice-stocks-worth-137-crore-book-six-cases-in-nellore-raids/article71755033.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T15:54:30Z"
-   },
-   {
-    "title": "Andhra Pradesh DGP hands over ₹74 lakh financial aid to surrendered Maoists",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/andhra-pradesh-dgp-hands-over-74-lakh-financial-aid-to-surrendered-maoists/article71753858.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T15:44:49Z"
-   },
-   {
-    "title": "Prakasam district officials pledge support to infant with congenital heart conditions",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/prakasam-district-officials-pledge-support-to-infant-with-congenital-heart-conditions/article71754930.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T15:42:56Z"
-   },
-   {
-    "title": "Massive Investments Coming to Andhra Pradesh: Minister TG Bharath",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/massive-investments-coming-to-andhra-pradesh-minister-tg-bharath-2008873",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T15:33:33Z"
-   },
-   {
-    "title": "Teachers’ federation extends support to students injured in Raptadu school incident",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/teachers-federation-extends-support-to-students-injured-in-raptadu-school-incident/article71754458.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T15:25:46Z"
-   },
-   {
-    "title": "Jai Raj Ispat’s second phase to bring ₹3,378 crore investment to Kurnool",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/jai-raj-ispats-second-phase-to-bring-3378-crore-investment-to-kurnool/article71754672.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T15:17:19Z"
-   },
-   {
-    "title": "BSF jawan’s body laid to rest with State honours in native village",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/bsf-jawans-body-laid-to-rest-with-state-honours-in-native-village/article71754820.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T15:15:16Z"
-   },
-   {
-    "title": "Naidu lauds Grammy-winning choir Chanticleer’s rendition of Annamacharya’s ‘Brahmam Okkate’ at Swiss festival",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/naidu-lauds-grammy-winning-choir-chanticleers-rendition-of-annamacharyas-brahmam-okkate-at-swiss-festival/article71754816.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T15:06:33Z"
-   },
-   {
-    "title": "Tech focus key to quick placements, says Prajna Semiconductors VP",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/tech-focus-key-to-quick-placements-says-prajna-semiconductors-vp/article71754549.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T15:05:13Z"
-   },
-   {
-    "title": "Security beefed up as 547 gram panchayats set for phase two polls in three Rayalaseema districts",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/security-beefed-up-as-547-gram-panchayats-set-for-phase-two-polls-in-three-rayalaseema-districts/article71754459.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T15:02:55Z"
-   },
-   {
-    "title": "Ensure victory of NDA-backed candidates in second phase of panchayat polls, Lokesh tells TDP leaders",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/ensure-victory-of-nda-backed-candidates-in-second-phase-of-panchayat-polls-lokesh-tells-tdp-leaders/article71754581.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T14:54:52Z"
-   },
-   {
-    "title": "Krishna district native’s organs donated after brain death",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/krishna-district-natives-organs-donated-after-brain-death/article71754419.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T14:39:49Z"
-   },
-   {
-    "title": "Union government’s focus on quantum technologies will benefit engineering students, says NSTL scientist",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/union-governments-focus-on-quantum-technologies-will-benefit-engineering-students-says-nstl-scientist/article71754577.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T14:22:49Z"
-   },
-   {
-    "title": "A.P. secures release of three improved teak clones after five decades of research",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/ap-secures-release-of-three-improved-teak-clones-after-five-decades-of-research/article71754071.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T14:19:09Z"
-   },
-   {
-    "title": "Madanapalle youth injured in police firing after resisting arrest in Bengaluru",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/madanapalle-youth-injured-in-police-firing-after-resisting-arrest-in-bengaluru/article71754363.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T14:10:42Z"
-   },
-   {
-    "title": "16th-Century Inscription Found on South Wall of First Prakaram at Tirumala Temple",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/16th-century-inscription-found-on-south-wall-of-first-prakaram-at-tirumala-temple-2008859",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T14:10:36Z"
-   },
-   {
-    "title": "NDA-backed candidates will win over 90% of panchayat seats in second and third phase, says MSME Minister",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/nda-backed-candidates-will-win-over-90-of-panchayat-seats-in-second-and-third-phase-says-msme-minister/article71753836.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T14:04:43Z"
-   },
-   {
-    "title": "MY Bharat representative proposes youth-focused ideas at pre-Budget consultation meet",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/my-bharat-representative-proposes-youth-focused-ideas-at-pre-budget-consultation-meet/article71753855.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T13:41:53Z"
-   },
-   {
-    "title": "Tourism industry proposes comprehensive development plan for Amaravati",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/tourism-industry-proposes-comprehensive-development-plan-for-amaravati/article71754182.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T13:26:24Z"
-   },
-   {
-    "title": "Film ‘Aalochana’ releases across Andhra Pradesh, Telangana",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/film-aalochana-releases-across-andhra-pradesh-telangana/article71746819.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T13:25:46Z"
-   },
-   {
-    "title": "Doctors urged to update medical knowledge for better paediatric care",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/doctors-urged-to-update-medical-knowledge-for-better-paediatric-care/article71753806.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T13:22:51Z"
-   },
-   {
-    "title": "Naidu Asks Officials to Use Disaster Funds for Cyclone Relief",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/naidu-directs-officials-to-utilise-disaster-management-funds-to-provide-relief-to-people-affected-by-drought-cyclones-2008850",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T13:18:28Z"
-   },
-   {
-    "title": "Teachers’ body seeks restoration of 40% quota in Junior Lecturer posts",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/teachers-body-seeks-restoration-of-40-quota-in-junior-lecturer-posts/article71753772.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T13:12:15Z"
-   },
-   {
-    "title": "Crackdown over illegal rice trade intensifies across three Rayalaseema districts",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/crackdown-over-illegal-rice-trade-intensifies-across-three-rayalaseema-districts/article71754323.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T13:02:12Z"
-   },
-   {
-    "title": "APCC urges Telugu MPs to defy party whips on delimitation Bill",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/apcc-urges-telugu-mps-to-defy-party-whips-on-delimitation-bill/article71754208.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T13:02:09Z"
-   },
-   {
-    "title": "Bar Council calls for mass Preamble recitation across A.P. courts on December 1",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/bar-council-calls-for-mass-preamble-recitation-across-ap-courts-on-december-1/article71751510.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T12:54:17Z"
-   },
-   {
-    "title": "Pawan Kalyan expresses grief over livestock deaths in Kakinada district",
-    "link": "https://www.thehindu.com/news/national/andhra-pradesh/pawan-kalyan-expresses-grief-over-livestock-deaths-in-kakinada-district/article71754172.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T12:48:11Z"
-   },
-   {
-    "title": "BPCL Approves Rs 1.27 Lakh Cr Petrochemical Complex at Ramayapatnam",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/bpcl-approves-rs-127-lakh-crore-integrated-refinery-petrochemical-complex-at-ramayapatnam-port-2008833",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T11:40:21Z"
-   },
-   {
-    "title": "Judiciary, Tech Key To Ensuring Timely Justice: AP CM Naidu",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/ap-cm-chandrababus-speech-highlights-at131st-anniversary-of-rajahmundry-bar-association-2008825",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T11:06:36Z"
-   },
-   {
-    "title": "Vizag: School Bus Turns Turtle At Kailasagiri",
-    "link": "https://www.deccanchronicle.com/southern-states/andhra-pradesh/vizag-school-bus-plunges-into-valley-at-kailasagiri-2008821",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T10:53:43Z"
    }
   ],
   "ts": [
+   {
+    "title": "₹8.55-crore benami banking racket unearthed in Telangana’s Adilabad; accounts opened on workers’ names",
+    "link": "https://www.thehindu.com/news/national/telangana/855-crore-benami-banking-racket-unearthed-in-telanganas-adilabad-accounts-opened-on-workers-names/article71760223.ece",
+    "source": "The Hindu",
+    "date": "2026-11-30T09:53:13Z"
+   },
+   {
+    "title": "Telangana shivers at 9.0°C on November 29; cold temperatures may persist for two days",
+    "link": "https://www.thehindu.com/news/national/telangana/dry-winds-clear-sky-make-telangana-shiver-at-90c-cold-temperatures-may-persist-for-two-days/article71760304.ece",
+    "source": "The Hindu",
+    "date": "2026-11-30T09:42:09Z"
+   },
+   {
+    "title": "B. Ajith Reddy takes charge as MD of Hyderabad Metro Rail Ltd.",
+    "link": "https://www.thehindu.com/news/cities/Hyderabad/b-ajith-reddy-takes-charge-as-md-of-hyderabad-metro-rail-ltd/article71757550.ece",
+    "source": "The Hindu",
+    "date": "2026-11-30T09:09:28Z"
+   },
+   {
+    "title": "Central Team to Assess El Niño Drought Impact in Telangana",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/central-team-assesses-el-nio-drought-impact-in-telangana-2009358",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-30T09:01:45Z"
+   },
+   {
+    "title": "Sumathi Reviews CCS Operations, Directs Intensified Crime Prevention Measures",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/sumathi-reviews-ccs-operations-directs-intensified-crime-prevention-measures-2009343",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-30T07:54:23Z"
+   },
+   {
+    "title": "Uttam Kumar Invites Union Ministers to Invest Telangana Global Summit 2026",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/uttam-kumar-invites-union-ministers-to-invest-telangana-global-summit-2026-2009342",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-30T07:50:55Z"
+   },
+   {
+    "title": "Sajjanar Urges Motorists to Avoid Travelling During Dense Fog",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/sajjanar-urges-motorists-to-avoid-travelling-during-dense-fog-2009332",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-30T07:37:32Z"
+   },
+   {
+    "title": "Santosh Rao Appears Before ED in Formula E-Race Case",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/santosh-rao-appears-before-ed-in-formula-e-race-case-2009331",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-30T07:28:50Z"
+   },
+   {
+    "title": "Ponnam Expresses Shock over Fatal Khammam RTC Bus Accident",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/ponnam-expresses-shock-over-fatal-khammam-rtc-bus-accident-2009325",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-30T07:09:34Z"
+   },
+   {
+    "title": "Rajanna Sircilla: Woman Dies of Electrocution, Boy Injured",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/rajanna-sircilla-woman-dies-of-electrocution-boy-injured-2009321",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-30T06:57:54Z"
+   },
+   {
+    "title": "Telangana records 13.8 lakh pledges against child marriage across 6,450 villages",
+    "link": "https://www.thehindu.com/news/national/telangana/telangana-records-138-lakh-pledges-against-child-marriage-across-6450-villages/article71759943.ece",
+    "source": "The Hindu",
+    "date": "2026-11-30T06:42:02Z"
+   },
+   {
+    "title": "MMC Official Consumes Alcohol at Kapra Ward Office While on Duty",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/mmc-official-consumes-alcohol-at-kapra-ward-office-while-on-duty-2009312",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-30T06:31:27Z"
+   },
+   {
+    "title": "Hyderabad-Vijayawada Highway: Car Overturns Near Pathangi Toll Plaza",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/hyderabad-vijayawada-highway-car-overturns-near-pathangi-toll-plaza-2009304",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-30T06:03:17Z"
+   },
+   {
+    "title": "Revanth Reddy Urges MPs to Fight Delimitation Injustice",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/revanth-reddy-urges-mps-to-fight-delimitation-injustice-2009297",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-30T05:47:58Z"
+   },
+   {
+    "title": "Shah Thanks Stalin, Pawar, KCR and Jagan for Backing Delimitation Bill",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/amit-shah-thanks-kcr-for-supporting-womens-reservation-bill-2009293",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-30T05:22:19Z"
+   },
+   {
+    "title": "Producer Swapna Dutt: A few big Telugu films cumulatively have a ₹5,000-crore box office potential in 2027",
+    "link": "https://www.thehindu.com/entertainment/movies/producer-swapna-dutt-a-few-big-telugu-films-cumulatively-have-a-5000-crore-box-office-potential-in-2027/article71758224.ece",
+    "source": "The Hindu",
+    "date": "2026-11-30T05:10:40Z"
+   },
+   {
+    "title": "Rangareddy: One Killed, Four Injured in Car-Lorry Collision Near Chevella",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/rangareddy-one-killed-four-injured-in-car-lorry-collision-near-chevella-2009285",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-30T04:40:07Z"
+   },
+   {
+    "title": "Car Catches Fire on Gachibowli–Shamshabad ORR Route",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/car-catches-fire-on-gachibowlishamshabad-orr-route-2009262",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-30T02:08:03Z"
+   },
+   {
+    "title": "90.44% Turnout For SI Prelims Across Telangana; Aadhaar Facial Auth Used For First Time",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/9044-turnout-for-si-prelims-across-telangana-aadhaar-facial-auth-used-for-first-time-2009245",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T19:48:53Z"
+   },
+   {
+    "title": "Creating more blue collared jobs a focus amid AI rise: Labour Minister Vivek Venkataswamy",
+    "link": "https://www.thehindu.com/news/national/telangana/creating-more-blue-collared-jobs-a-focus-amid-ai-rise-labour-minister-vivek-venkataswamy/article71758459.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T19:33:45Z"
+   },
+   {
+    "title": "Ponguleti Promises Quality Education In Govt. Schools",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/ponguleti-promises-quality-education-in-govt-schools-2009241",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T19:16:29Z"
+   },
+   {
+    "title": "Revanth Joins I.N.D.I.A. Bloc Delegation To Persuade Stalin",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/revanth-joins-india-bloc-delegation-to-persuade-stalin-2009240",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T19:13:33Z"
+   },
+   {
+    "title": "Met and Namaz",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/met-and-namaz-2009238",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T19:04:06Z"
+   },
+   {
+    "title": "Son Skips Mother’s Funeral, Faces Villagers’ Ire",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/son-skips-mothers-funeral-faces-villagers-ire-2009232",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T18:43:24Z"
+   },
+   {
+    "title": "Telangana should strive to become country’s first drug-free State, says Governor Shiv Pratap Shukla",
+    "link": "https://www.thehindu.com/news/national/telangana/telangana-should-strive-to-become-countrys-first-drug-free-state-says-governor-shiv-pratap-shukla/article71757954.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T18:40:53Z"
+   },
+   {
+    "title": "Grammy-Winning Team Takes Brahmamokkate Global",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/grammy-winning-team-takes-brahmamokkate-global-2009231",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T18:37:22Z"
+   },
+   {
+    "title": "NRR Says Delimitation Will Boost Representation",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/nrr-says-delimitation-will-boost-representation-2009228",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T18:19:55Z"
+   },
+   {
+    "title": "KTR Calls Congress ‘Villain’ In Telangana’s Story",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/ktr-calls-congress-villain-in-telanganas-story-2009226",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T18:11:53Z"
+   },
+   {
+    "title": "NRR Backs Delimitation, Urges Support For Women’s Quota",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/nrr-backs-delimitation-urges-support-for-womens-quota-2009225",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T18:11:49Z"
+   },
+   {
+    "title": "Harish Accuses Government Of Neglecting Farmers",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/harish-accuses-government-of-neglecting-farmers-2009223",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T18:07:55Z"
+   },
+   {
+    "title": "Sania Mirza To Join Telangana Investment Summit",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/sania-mirza-to-join-telangana-investment-summit-2009221",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T18:03:50Z"
+   },
+   {
+    "title": "Hyderabad Engagements",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/hyderabad-engagements-2009219",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T18:01:11Z"
+   },
+   {
+    "title": "First-Generation learner From Garbage Collectors’ Family In Hyderabad Wins Global Youth leadership Award",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/first-generation-learner-from-garbage-collectors-family-in-hyderabad-wins-global-youth-leadership-award-2009217",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T17:59:32Z"
+   },
+   {
+    "title": "Watershed Work Helps Telangana Village Withstand Dry Spell",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/watershed-work-helps-telangana-village-withstand-dry-spell-2009214",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T17:57:00Z"
+   },
+   {
+    "title": "TG BJP to Launch ‘Sevadhoot Abhiyan’ From Dec. 1 as Part of Public Outreach Programme",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/tg-bjp-to-launch-sevadhoot-abhiyan-from-dec-1-as-part-of-public-outreach-programme-2009213",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T17:55:32Z"
+   },
+   {
+    "title": "Miyapur Police Arrest Oasis Fertility Embryologist, Niece of Absconding Sadguru Director in Egg Donation Racket",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/miyapur-police-arrest-oasis-fertility-embryologist-niece-of-absconding-sadguru-director-in-egg-donation-racket-2009210",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T17:50:19Z"
+   },
+   {
+    "title": "Hyderabad’s 2.5-Billion-Year-Old Rocks Take Centre Stage At Khajaguda Hills Walk",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/hyderabads-25-billion-year-old-rocks-take-centre-stage-at-khajaguda-hills-walk-2009209",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T17:48:29Z"
+   },
+   {
+    "title": "Waqf Board Approves Sale Of 1,250 Acres To TGIIC, Draws Criticism",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/waqf-board-approves-sale-of-1250-acres-to-tgiic-draws-criticism-2009205",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T17:44:55Z"
+   },
+   {
+    "title": "Over 30 Volunteers Clean Up Historic Stepwell at Chitragupta Temple in Uppuguda",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/over-30-volunteers-clean-up-historic-stepwell-at-chitragupta-temple-in-uppuguda-2009204",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T17:43:09Z"
+   },
+   {
+    "title": "Welfare Schemes: DCCs Likely to Get Nominated Post of Implementation Panel Chairman",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/welfare-schemes-dccs-likely-to-get-nominated-post-of-implementation-panel-chairman-2009203",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T17:42:20Z"
+   },
+   {
+    "title": "Sugar Restriction In First 1,000 Days May Lower Cancer Risk In Adulthood",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/sugar-restriction-in-first-1000-days-may-lower-cancer-risk-in-adulthood-2009202",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T17:42:02Z"
+   },
+   {
+    "title": "Nasha Mukt Bharat Cycle Rally Draws Massive Response in Hyderabad",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/nasha-mukt-bharat-cycle-rally-draws-massive-response-in-hyderabad-2009201",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T17:41:04Z"
+   },
+   {
+    "title": "US-Based Doctor Alleges 287 Grams Jewellery Theft, Driver Detained",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/us-based-doctor-alleges-287-grams-jewellery-theft-driver-detained-2009200",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T17:40:30Z"
+   },
+   {
+    "title": "Delimitation To Correct Imbalances: NRR",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/delimitation-to-correct-imbalances-nrr-2009198",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T17:36:39Z"
+   },
+   {
+    "title": "KTR Says Sonia's Memoir Skips Telangana, Expects Regret For Agitation Deaths",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/ktr-says-sonias-memoir-skips-telangana-expects-regret-for-agitation-deaths-2009196",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T17:34:26Z"
+   },
+   {
+    "title": "KTR Backs Proposed Delimitation Bill",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/ktr-backs-proposed-delimitation-bill-2009194",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T17:31:31Z"
+   },
+   {
+    "title": "The Hindu Huddle explores Telangana’s growth ambitions, AI readiness and global aspirations",
+    "link": "https://www.thehindu.com/news/national/telangana/the-hindu-huddle-explores-telanganas-growth-ambitions-ai-readiness-and-global-aspirations/article71758371.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T17:18:48Z"
+   },
+   {
+    "title": "SI Preliminary Exam Passes Off Peacefully",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/si-preliminary-exam-passes-off-peacefully-2009186",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T17:15:18Z"
+   },
+   {
+    "title": "Counselling Helps Save Troubled Marriages",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/counselling-helps-save-troubled-marriages-2009184",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T17:09:38Z"
+   },
+   {
+    "title": "The Hindu Huddle highlights: 'Experiential learning is going to be a game-changer', says Prof. V. Balakista Reddy",
+    "link": "https://www.thehindu.com/news/national/telangana/telangana-debut-edition-the-hindu-huddle-live-updates-november-29/article71756883.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T17:05:16Z"
+   },
+   {
+    "title": "Delimitation Will Increase Representation Of Women, Scs, Sts: Bjp State President",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/delimitation-will-increase-representation-of-women-scs-sts-bjp-state-president-2009181",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T16:57:38Z"
+   },
+   {
+    "title": "Telangana Youth Save Child From Drowning In Puducherry",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/telangana-youth-save-child-from-drowning-in-puducherry-2009180",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T16:57:21Z"
+   },
+   {
+    "title": "Uttam Vows To Resolve Gurdwara Land Issues",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/uttam-vows-to-resolve-gurdwara-land-issues-2009179",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T16:55:14Z"
+   },
+   {
+    "title": "BRS Will Remove Rajiv Gandhi Statue from Secretariat, Install Telangana Thalli Statue: KTR",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/brs-will-remove-rajiv-gandhi-statue-from-secretariat-install-telangana-thalli-statue-ktr-2009178",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T16:49:16Z"
+   },
+   {
+    "title": "Karachi Bakery Opens Outlet at Kompally",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/karachi-bakery-opens-outlet-at-kompally-2009175",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T16:46:02Z"
+   },
+   {
+    "title": "Four Ministers To Visit Warangal, Jangaon Districts Today",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/four-ministers-to-visit-warangal-jangaon-districts-today-2009174",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T16:40:33Z"
+   },
+   {
+    "title": "People Face Delay in Water Supply, Spark Scarcity Fears",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/el-nio-impact-deepens-hyderabads-water-woes-2009171",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T16:37:48Z"
+   },
+   {
+    "title": "Telangana to set up incubation and innovation hubs in all 33 districts: Sridhar Babu",
+    "link": "https://www.thehindu.com/news/national/telangana/telangana-to-set-up-incubation-and-innovation-hubs-in-all-33-districts-sridhar-babu/article71758367.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T16:30:10Z"
+   },
+   {
+    "title": "Bandi Sanjay hits back at KTR, accuses BRS of betraying people during its tenure",
+    "link": "https://www.thehindu.com/news/national/telangana/bandi-sanjay-hits-back-at-ktr-accuses-brs-of-betraying-people-during-its-tenure/article71758306.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T16:23:21Z"
+   },
+   {
+    "title": "E.V. Narasimha Reddy Takes Charge as HMDA Commissioner, B. Ajith Reddy as HMRL MD",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/ev-narasimha-reddy-takes-charge-as-hmda-commissioner-b-ajith-reddy-as-hmrl-md-2009169",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T16:20:43Z"
+   },
+   {
+    "title": "Harish Rao Accuses Congress Of Creating Drought By Not Providing Water To Farmers",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/harish-rao-accuses-congress-of-creating-drought-by-not-providing-water-to-farmers-2009168",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T16:16:40Z"
+   },
+   {
+    "title": "13,765 Candidates Appear For SI Preliminary Written Examination In Nalgonda",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/13765-candidates-appear-for-si-preliminary-written-examination-in-nalgonda-2009162",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T16:06:52Z"
+   },
+   {
+    "title": "Telangana’s advantage is investment stability, safety, skilled workforce and moderate climate: Uttam Kumar Reddy",
+    "link": "https://www.thehindu.com/news/national/telangana/telanganas-advantage-is-investment-stability-safety-skilled-workforce-and-moderate-climate-uttam-kumar-reddy/article71758258.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T15:44:16Z"
+   },
+   {
+    "title": "CPI(M) Demands Rs 10,000 for Unemployed Graduates",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/cpim-demands-rs-10000-for-unemployed-graduates-2009150",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T15:30:42Z"
+   },
+   {
+    "title": "Warangal Sarpanch To Raise El Nino Challenges At Global Summit",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/warangal-sarpanch-to-raise-el-nino-challenges-at-global-summit-2009149",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T15:26:11Z"
+   },
+   {
+    "title": "Deeksha Diwas: KTR slams Congress, says KCR to return as Telangana CM in 500 days",
+    "link": "https://www.thehindu.com/news/national/telangana/deeksha-diwas-ktr-slams-congress-says-kcr-to-return-as-telangana-cm-in-500-days/article71758061.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T15:24:08Z"
+   },
+   {
+    "title": "Over 1 Lakh Devotees Throng Yadagirigutta Temple",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/over-1-lakh-devotees-throng-yadagirigutta-temple-2009146",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T15:17:50Z"
+   },
+   {
+    "title": "Khammam Forest Team Tracks Tiger’s Movement",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/khammam-forest-team-tracks-tigers-movement-2009145",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T15:13:56Z"
+   },
+   {
+    "title": "Congress fears BJP government’s attempts to tinker with constituencies ‘alarming sign for democracy’",
+    "link": "https://www.thehindu.com/news/national/telangana/congress-fears-bjp-governments-attempts-to-tinker-with-constituencies-alarming-sign-for-democracy/article71757309.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T15:00:52Z"
+   },
+   {
+    "title": "₹487-Crore Trail Puts Sadguru Unit Under Lens",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/malkajgiri-police-arrest-cfo-accountant-in-illegal-oocyte-donation-and-women-trafficking-case-2009138",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T14:53:18Z"
+   },
+   {
+    "title": "IT employee, two others arrested in Shillong-Hyderabad ganja trafficking racket",
+    "link": "https://www.thehindu.com/news/national/telangana/it-employee-two-others-arrested-in-shillong-hyderabad-ganja-trafficking-racket/article71757528.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T14:09:43Z"
+   },
+   {
+    "title": "Developers seek ₹90-lakh affordable housing cap, waiver of land conversion charges",
+    "link": "https://www.thehindu.com/news/cities/Hyderabad/developers-seek-90-lakh-affordable-housing-cap-waiver-of-land-conversion-charges/article71757576.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T14:08:00Z"
+   },
+   {
+    "title": "Over 1,100 motorists caught for drunk driving in Hyderabad region",
+    "link": "https://www.thehindu.com/news/national/telangana/over-1100-motorists-caught-for-drunk-driving-in-hyderabad-region/article71757518.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T13:49:34Z"
+   },
+   {
+    "title": "Experts push for accountable leadership, professional expertise, and transparent funding to turn Hyderabad into a global city by 2034",
+    "link": "https://www.thehindu.com/news/national/telangana/experts-push-for-accountable-leadership-professional-expertise-and-transparent-funding-to-turn-hyderabad-into-a-global-city-by-2034/article71757392.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T13:46:09Z"
+   },
+   {
+    "title": "Oocyte racket: Three more arrested in Hyderabad, including Oasis Fertility embryologist",
+    "link": "https://www.thehindu.com/news/national/telangana/oocyte-racket-three-more-arrested-in-hyderabad-including-oasis-fertility-embryologist/article71757539.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T13:24:44Z"
+   },
+   {
+    "title": "Telangana pursuing twin track strategy, poised for transformative phase of economic growth: Uttam",
+    "link": "https://www.thehindu.com/news/national/telangana/telangana-pursuing-twin-track-strategy-poised-for-transformative-phase-of-economic-growth-uttam/article71757216.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T10:42:50Z"
+   },
+   {
+    "title": "KTR welcomes delimitation, asks reasons for Congress party opposition",
+    "link": "https://www.thehindu.com/news/national/telangana/ktr-welcomes-delimitation-asks-reasons-for-congress-party-opposition/article71757193.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T10:35:35Z"
+   },
+   {
+    "title": "Hyderabad: US-Based Doctor Reports Gold Theft from SBI Locker, Caretaker Detained",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/hyderabad-us-based-doctor-reports-gold-theft-from-sbi-locker-caretaker-detained-2009083",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T09:55:10Z"
+   },
+   {
+    "title": "18th Poultry India Expo 2026 Concludes on a Grand Note, Attracts 60,000 Visitors",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/18th-poultry-india-expo-2026-concludes-on-a-grand-note-attracts-60000-visitors-2009076",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T09:44:58Z"
+   },
+   {
+    "title": "Uttam describes The Hindu Huddle as premier platform for intellectual exchange",
+    "link": "https://www.thehindu.com/news/national/telangana/uttam-describes-the-hindu-huddle-as-premier-platform-for-intellectual-exchange/article71757225.ece",
+    "source": "The Hindu",
+    "date": "2026-11-29T09:41:36Z"
+   },
+   {
+    "title": "Husband Carries Injured Wife on His Back to SI Exam Centre in Khammam",
+    "link": "https://www.deccanchronicle.com/southern-states/telangana/husband-carries-injured-wife-on-his-back-to-si-exam-centre-in-khammam-2009074",
+    "source": "Deccan Chronicle",
+    "date": "2026-11-29T09:40:53Z"
+   },
    {
     "title": "Jadcherla: Woman Dies in Chain Collision Involving Lorry, Car and Bike",
     "link": "https://www.deccanchronicle.com/southern-states/telangana/jadcherla-woman-dies-in-chain-collision-involving-lorry-car-and-bike-2009065",
     "source": "Deccan Chronicle",
     "date": "2026-11-29T08:36:59Z"
-   },
-   {
-    "title": "The Hindu Huddle LIVE: Uttam Kumar Reddy alleges delimitation Bill threatens social justice, questions use of 2011 Census",
-    "link": "https://www.thehindu.com/news/national/telangana/telangana-debut-edition-the-hindu-huddle-live-updates-november-29/article71756883.ece",
-    "source": "The Hindu",
-    "date": "2026-11-29T08:36:28Z"
    },
    {
     "title": "Big Victory for South India: BRS' KTR Backs Proposed Delimitation Bill",
@@ -1326,489 +1806,69 @@
     "link": "https://www.thehindu.com/news/national/telangana/yadadri-bhuvanagiri-targets-to-be-zero-fatality-district-identifies-17-accident-black-spots/article71754961.ece",
     "source": "The Hindu",
     "date": "2026-11-29T04:28:32Z"
-   },
-   {
-    "title": "Mahesh Babu Meets CM Revanth Reddy at MCHRD",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/mahesh-babu-meets-cm-revanth-reddy-at-mchrd-2009005",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-29T03:49:49Z"
-   },
-   {
-    "title": "LIVE: Venue for Delimitation politics shifts to Chennai",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/revanth-reddy-arrives-in-delhi-over-centres-delimitation-proposal-2009004",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-29T03:32:35Z"
-   },
-   {
-    "title": "BJP Hails Women’s Quota, Delimitation Reforms",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/bjp-hails-womens-quota-delimitation-reforms-2008982",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T19:58:23Z"
-   },
-   {
-    "title": "Mega Medical Camp Brings Corporate Healthcare To Remote Tribal Areas",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/mega-medical-camp-brings-corporate-healthcare-to-remote-tribal-areas-2008976",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T19:39:54Z"
-   },
-   {
-    "title": "Brinda Karat Accuses Centre Of Planning To Hand Over Forest Wealth To Adani, Ambani",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/brinda-karat-accuses-centre-of-planning-to-hand-over-forest-wealth-to-adani-ambani-2008975",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T19:35:17Z"
-   },
-   {
-    "title": "Akarmaa Foundation Holds Stepwell Exhibition At KBR Park",
-    "link": "https://www.deccanchronicle.com/akarmaa-foundation-holds-stepwell-exhibition-at-kbr-park",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T19:05:14Z"
-   },
-   {
-    "title": "Future City CP Dr. Tarun Joshi, IPS, Inspects Nandigama Police Station; Reviews Key Areas of Policing",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/future-city-cp-dr-tarun-joshi-ips-inspects-nandigama-police-station-reviews-key-areas-of-policing-2008968",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T19:04:18Z"
-   },
-   {
-    "title": "Telangana Wins Second Prize For ‘Digital Vala’ At South India National Inclusive Theatre Festival",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/telangana-wins-second-prize-for-digital-vala-at-south-india-national-inclusive-theatre-festival-2008960",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T18:50:41Z"
-   },
-   {
-    "title": "UoH Reviews Complaint Against Professor",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/uoh-reviews-complaint-against-professor-2008957",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T18:45:58Z"
-   },
-   {
-    "title": "War Memorials To Pave Way For Elevated Corridor",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/war-memorials-to-pave-way-for-elevated-corridor-2008954",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T18:42:50Z"
-   },
-   {
-    "title": "Late Paddy Planting Hits Farmers Under Kadam Ayacut",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/late-paddy-planting-hits-farmers-under-kadam-ayacut-2008951",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T18:37:06Z"
-   },
-   {
-    "title": "Nov. 29 Has Its Place In Telangana Statehood Agitation: Gangula",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/nov-29-has-its-place-in-telangana-statehood-agitation-gangula-2008950",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T18:36:20Z"
-   },
-   {
-    "title": "Owaisi Opposes WAQF Board Meeting, Says It Violates Law",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/owaisi-opposes-waqf-board-meeting-says-it-violates-law-2008946",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T18:32:00Z"
-   },
-   {
-    "title": "MoUs Boost Telangana-Taiwan Academic Ties",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/mous-boost-telangana-taiwan-academic-ties-2008945",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T18:30:42Z"
-   },
-   {
-    "title": "Uttam Warns Delimitation Could Weaken Democracy",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/uttam-warns-delimitation-could-weaken-democracy-2008943",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T18:27:18Z"
-   },
-   {
-    "title": "Met and Namaz",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/met-and-namaz-2008941",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T18:25:47Z"
-   },
-   {
-    "title": "Telangana HC Finds Bichukunda SI Guilty of Dereliction of Duty, Orders Probe Transfer in Attack Case Against Congress Councillor",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/telangana-hc-finds-bichukunda-si-guilty-of-dereliction-of-duty-orders-probe-transfer-in-attack-case-against-congress-councillor-2008940",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T18:24:14Z"
-   },
-   {
-    "title": "2 Sadguru Healthcare Executives Held In Egg Racket",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/2-sadguru-healthcare-executives-held-in-egg-racket-2008939",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T18:23:05Z"
-   },
-   {
-    "title": "Six arrested for conspiring to murder former Hyderabad Deputy Mayor Baba Fasiuddin",
-    "link": "https://www.thehindu.com/news/national/telangana/six-arrested-for-conspiring-to-murder-former-hyderabad-deputy-mayor-baba-fasiuddin/article71755525.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T18:18:48Z"
-   },
-   {
-    "title": "Telangana Readies 11 New Investment Policies Ahead Of Summit",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/telangana-readies-11-new-investment-policies-ahead-of-summit-2008937",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T18:17:38Z"
-   },
-   {
-    "title": "Strategic Autonomy Lets India Balance Ties with Major Powers, Protect National Interests: Delhi LG Sandhu at EFLU",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/strategic-autonomy-lets-india-balance-ties-with-major-powers-protect-national-interests-delhi-lg-sandhu-at-eflu-2008936",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T18:17:27Z"
-   },
-   {
-    "title": "Revanth Reddy Leaves for Delhi to Lead Congress CMs’ Joint Offensive Against Centre’s Delimitation Bill",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/revanth-reddy-leaves-for-delhi-to-lead-congress-cms-joint-offensive-against-centres-delimitation-bill-2008934",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T18:12:37Z"
-   },
-   {
-    "title": "SCB Rejects NOC For Mudfort Sports Complex",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/scb-rejects-noc-for-mudfort-sports-complex-2008933",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T18:12:32Z"
-   },
-   {
-    "title": "Lecture Recalls Art Historian Dr. Haripriya Rangarajan’s Legacy, Examines Colonial Gaze in Heritage Studies",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/lecture-recalls-art-historian-dr-haripriya-rangarajans-legacy-examines-colonial-gaze-in-heritage-studies-2008932",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T18:12:09Z"
-   },
-   {
-    "title": "BRS To Organise Deeksha Divas Meeting In Karimnagar",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/brs-to-organise-deeksha-divas-meeting-in-karimnagar-2008929",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T18:03:25Z"
-   },
-   {
-    "title": "HMWSSB Plans Additional 21 MGD Water Supply From Osman Sagar",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/hmwssb-plans-additional-21-mgd-water-supply-from-osman-sagar-2008928",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T18:00:25Z"
-   },
-   {
-    "title": "T-Works Signs Two MoUs To Deepen Telangana-Taiwan Education, Research Ties",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/t-works-signs-two-mous-to-deepen-telangana-taiwan-education-research-ties-2008927",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T17:58:52Z"
-   },
-   {
-    "title": "Commissioner Of H&FW Begins Issuing Show-Cause Notices To Staff Over Unauthorised Absence",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/commissioner-of-hfw-begins-issuing-show-cause-notices-to-staff-over-unauthorised-absence-2008925",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T17:57:22Z"
-   },
-   {
-    "title": "Arjitha Sevas Suspended At Kondagattu Temple",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/arjitha-sevas-suspended-at-kondagattu-temple-2008924",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T17:56:27Z"
-   },
-   {
-    "title": "Adilabad RIMS Doctor Sacked Over Medical Negligence Following Pregnant Woman’s Death",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/adilabad-rims-doctor-sacked-over-medical-negligence-following-pregnant-womans-death-2008923",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T17:54:34Z"
-   },
-   {
-    "title": "President Murmu To Arrive In Hyderabad In December For Winter Sojourn",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/president-murmu-to-arrive-in-hyderabad-in-december-for-winter-sojourn-2008921",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T17:50:28Z"
-   },
-   {
-    "title": "St Andrews Sweeps Brass Band Titles, Borabanda Schools Win Pipe Band Honours At Telangana State Contest",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/st-andrews-sweeps-brass-band-titles-borabanda-schools-win-pipe-band-honours-at-telangana-state-contest-2008919",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T17:48:13Z"
-   },
-   {
-    "title": "BRS Seeks Rectification Of Graduate Voter Rolls",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/brs-seeks-rectification-of-graduate-voter-rolls-2008918",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T17:42:59Z"
-   },
-   {
-    "title": "Only Six of 237 STPs in Hyderabad Meet Pollution Control Norms",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/only-six-of-237-stps-in-hyderabad-meet-pollution-control-norms-2008916",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T17:40:17Z"
-   },
-   {
-    "title": "DGP Warns Against Attacks On Police, Orders Crackdown On Drugs",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/dgp-warns-against-attacks-on-police-orders-crackdown-on-drugs-2008913",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T17:34:36Z"
-   },
-   {
-    "title": "10% of IT Staff Must Use Public Transport, Says Sridhar Babu",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/10-of-it-staff-must-use-public-transport-says-sridhar-babu-2008912",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T17:31:15Z"
-   },
-   {
-    "title": "Land Acquisition Begins for RRR South Corridor",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/land-acquisition-begins-for-rrr-south-corridor-2008909",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T17:27:34Z"
-   },
-   {
-    "title": "Adilabad Industrialist Arrested For Cheating Workers",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/adilabad-industrialist-arrested-for-cheating-workers-2008907",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T17:20:19Z"
-   },
-   {
-    "title": "Telangana Waqf Board’s First Meeting in Two Years Adjourned Over Lack of Quorum, Legal Ambiguity",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/telangana-waqf-boards-first-meeting-in-two-years-adjourned-over-lack-of-quorum-legal-ambiguity-2008904",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T17:11:43Z"
-   },
-   {
-    "title": "INTUC To Hold 34th Plenary Session In New Delhi From Dec 1; Kharge, Rahul To Inaugurate",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/intuc-to-hold-34th-plenary-session-in-new-delhi-from-dec-1-kharge-rahul-to-inaugurate-2008903",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T17:08:32Z"
-   },
-   {
-    "title": "RERA to oversee construction of Indiramma Towers: Ponguleti",
-    "link": "https://www.thehindu.com/news/national/telangana/rera-to-oversee-construction-of-indiramma-towers-ponguleti/article71755251.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T17:08:29Z"
-   },
-   {
-    "title": "Six labourers held for stealing BSNL copper cables worth ₹2.5 lakh",
-    "link": "https://www.thehindu.com/news/national/telangana/six-labourers-held-for-stealing-bsnl-copper-cables-worth-25-lakh/article71755437.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T17:07:51Z"
-   },
-   {
-    "title": "Cyberabad Moves concludes with call for citizen participation, safer roads and better public transport",
-    "link": "https://www.thehindu.com/news/national/telangana/cyberabad-moves-concludes-with-call-for-citizen-participation-safer-roads-and-better-public-transport/article71755484.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T17:06:13Z"
-   },
-   {
-    "title": "Hyderabad Churches Light Candles Of Hope As Advent Begins",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/hyderabad-churches-light-candles-of-hope-as-advent-begins-2008898",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T16:56:41Z"
-   },
-   {
-    "title": "Telangana Neta Natter | Revanth Warns Against Eggs Making Burji Of Budgets",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/telangana-neta-natter-revanth-warns-against-eggs-making-burji-of-budgets-2008897",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T16:54:23Z"
-   },
-   {
-    "title": "Memorial Park Where Anabheri Prabhakar Rao Had Been Martyred Near Husnabad",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/memorial-park-where-anabheri-prabhakar-rao-had-been-martyred-near-husnabad-2008896",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T16:51:35Z"
-   },
-   {
-    "title": "Telangana Summit Takes Investment Pitch to 10 Districts",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/telangana-summit-takes-investment-pitch-to-10-districts-2008895",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T16:49:42Z"
-   },
-   {
-    "title": "Chinna Jeeyar Swamy appreciates Nava Limited’s women empowerment initiatives",
-    "link": "https://www.thehindu.com/news/national/telangana/chinna-jeeyar-swamy-appreciates-nava-limiteds-women-empowerment-initiatives/article71754606.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T16:47:21Z"
-   },
-   {
-    "title": "Proposed delimitation exercise poses threat to democracy, social justice: Uttam",
-    "link": "https://www.thehindu.com/news/national/telangana/proposed-delimitation-exercise-poses-threat-to-democracy-social-justice-uttam/article71755223.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T16:45:56Z"
-   },
-   {
-    "title": "Collectors, Police Commissioner Welcome Governor In Hanamkonda",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/collectors-police-commissioner-welcome-governor-in-hanamkonda-2008894",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T16:44:23Z"
-   },
-   {
-    "title": "Congress govt. committed to Phule’s vision, says Mahesh Kumar Goud",
-    "link": "https://www.thehindu.com/news/national/telangana/congress-govt-committed-to-phules-vision-says-mahesh-kumar-goud/article71755138.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T16:39:25Z"
-   },
-   {
-    "title": "Sridhar Babu Calls For Unity Among Brahmin Bodies",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/sridhar-babu-calls-for-unity-among-brahmin-bodies-2008888",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T16:32:34Z"
-   },
-   {
-    "title": "BRS Backs Delimitation Bill, Commits Three MPs To Support",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/brs-backs-delimitation-bill-commits-three-mps-to-support-2008886",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T16:27:48Z"
-   },
-   {
-    "title": "Central Team to Visit Drought-Hit Telangana Today",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/central-team-to-visit-drought-hit-telangana-today-2008884",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T16:22:00Z"
-   },
-   {
-    "title": "Wedding Ceremony Of Sri Veerachala Ramachandra Swamy Celebrated At Jeedikal",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/wedding-ceremony-of-sri-veerachala-ramachandra-swamy-celebrated-at-jeedikal-2008883",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T16:20:53Z"
-   },
-   {
-    "title": "Wrong-side driving: Hyderabad Traffic Police book 29,347 motorists in six days",
-    "link": "https://www.thehindu.com/news/national/telangana/wrong-side-driving-hyderabad-traffic-police-book-29347-motorists-in-six-days/article71754969.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T15:55:40Z"
-   },
-   {
-    "title": "Telangana Governor Asks Graduates to Earn Not Just Degrees but Build Nation",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/telangana-governor-asks-graduates-to-earn-not-just-degrees-but-build-nation-2008877",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T15:54:39Z"
-   },
-   {
-    "title": "Three-day science exhibition begins in Karimnagar",
-    "link": "https://www.thehindu.com/news/national/telangana/three-day-science-exhibition-begins-in-karimnagar/article71755004.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T15:51:55Z"
-   },
-   {
-    "title": "Telangana EAGLE inputs lead to seizure of narcotic substances worth ₹1.75 crore in Nagpur, three detained",
-    "link": "https://www.thehindu.com/news/national/telangana/telangana-eagle-inputs-lead-to-seizure-of-narcotic-substances-worth-175-crore-in-nagpur-three-detained/article71754999.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T15:40:46Z"
-   },
-   {
-    "title": "HMWS&SB plans 10-km pipeline network to boost city’s water supply",
-    "link": "https://www.thehindu.com/news/national/telangana/hmwssb-plans-10-km-pipeline-network-to-boost-citys-water-supply/article71754742.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T15:29:21Z"
-   },
-   {
-    "title": "Excise officials seize marijuana, 1,000 kgs of black jaggery and 68 liquor bottles in separate raids",
-    "link": "https://www.thehindu.com/news/national/telangana/excise-officials-seize-marijuana-1000-kgs-of-black-jaggery-and-68-liquor-bottles-in-separate-raids/article71755023.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T15:29:18Z"
-   },
-   {
-    "title": "Governor calls upon youth to play active role in curbing drug abuse",
-    "link": "https://www.thehindu.com/news/national/telangana/governor-calls-upon-youth-to-play-active-role-in-curbing-drug-abuse/article71754762.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T15:22:16Z"
-   },
-   {
-    "title": "Delimitation, women’s reservation reforms aimed at ensuring political justice: TG BJP chief N. Ramchander Rao",
-    "link": "https://www.thehindu.com/news/national/telangana/delimitation-womens-reservation-reforms-aimed-at-ensuring-political-justice-tg-bjp-chief-n-ramchander-rao/article71755078.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T15:15:19Z"
-   },
-   {
-    "title": "Contra-flow Bus Rapid Transit System to be rolled out in Cyberabad within a week",
-    "link": "https://www.thehindu.com/news/national/telangana/contra-flow-bus-rapid-transit-system-to-be-rolled-out-in-cyberabad-within-a-week/article71754812.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T14:54:57Z"
-   },
-   {
-    "title": "BRS to vote in favour of delimitation proposal: KTR",
-    "link": "https://www.thehindu.com/news/national/telangana/brs-to-vote-in-favour-of-delimitation-proposal-ktr/article71754853.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T14:54:47Z"
-   },
-   {
-    "title": "BRS to observe Deeksha Diwas across Telangana on Nov. 29",
-    "link": "https://www.thehindu.com/news/national/telangana/brs-to-observe-deeksha-diwas-across-telangana-on-nov-29/article71754889.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T14:45:48Z"
-   },
-   {
-    "title": "Experts discuss advances in fistula treatment at international conference in Hyderabad",
-    "link": "https://www.thehindu.com/news/national/telangana/experts-discuss-advances-in-fistula-treatment-at-international-conference-in-hyderabad/article71754579.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T14:36:47Z"
-   },
-   {
-    "title": "Hyderabad schools propose camera monitoring to catch traffic violators outside campuses",
-    "link": "https://www.thehindu.com/news/national/telangana/hyderabad-schools-propose-camera-monitoring-to-catch-traffic-violators-outside-campuses/article71754659.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T14:25:26Z"
-   },
-   {
-    "title": "Hyderabad To Host India’s First Stepwell-Based Art Biennale, Baoli Art Sangam",
-    "link": "https://www.deccanchronicle.com/lifestyle/booksart/hyderabad-to-host-indias-first-stepwell-based-art-biennale-baoli-art-sangam-2008858",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T14:03:55Z"
-   },
-   {
-    "title": "Three Little Girls Lose Lives In Tragic Incident At Keshampet",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/three-little-girls-lose-lives-in-tragic-incident-at-keshampet-2008856",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T13:52:19Z"
-   },
-   {
-    "title": "Bitter political rivals, Harish Rao and Jagga Reddy meet at latter’s family function after 21 years",
-    "link": "https://www.thehindu.com/news/national/telangana/bitter-political-rivals-harish-rao-and-jagga-reddy-meet-at-latters-family-function-after-21-years/article71754449.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T13:49:12Z"
-   },
-   {
-    "title": "Qadir Ali Baig Theatre Festival concludes",
-    "link": "https://www.thehindu.com/news/national/telangana/qadir-ali-baig-theatre-festival-concludes/article71751965.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T13:36:20Z"
-   },
-   {
-    "title": "Fake doctor dupes software engineer of ₹10 lakh through Instagram marriage proposal, mother arrested",
-    "link": "https://www.thehindu.com/news/national/telangana/fake-doctor-dupes-software-engineer-of-10-lakh-through-instagram-marriage-proposal-mother-arrested/article71754092.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T13:31:56Z"
-   },
-   {
-    "title": "Telangana CM Revanth Reddy rushes to Delhi with delimitation exercise and women’s reservation bill gaining ground",
-    "link": "https://www.thehindu.com/news/national/telangana/telangana-cm-revanth-reddy-rushes-to-delhi-with-delimitation-exercise-and-womens-reservation-bill-gaining-ground/article71754385.ece",
-    "source": "The Hindu",
-    "date": "2026-11-28T13:11:38Z"
-   },
-   {
-    "title": "Telangana Effects Major IAS Reshuffle; Sarfaraz Ahmad Named MA&UD Secretary",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/telangana-effects-major-ias-reshuffle-sarfaraz-ahmad-named-maud-secretary-2008843",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T12:49:13Z"
-   },
-   {
-    "title": "Cyberabad Police Arrest Mother-Son For Cheating Woman Of Rs 10 Lakh Via Instagram",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/instagram-impersonation-matrimonial-fraud-mother-son-duo-arrested-for-cheating-woman-of-gold-and-cash-2008813",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T10:17:50Z"
-   },
-   {
-    "title": "Hyderabad: Thieves Steal 70 Tolas Of Gold Jewellery In Asif Nagar",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/hyderabad-thieves-steal-70-tolas-of-gold-jewellery-from-locked-house-in-asif-nagar-2008805",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T09:38:47Z"
-   },
-   {
-    "title": "Oasis Fertility Clinic CEO, Medical Admin Held in Rs 484 Cr Egg Donation Racket",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/hyderabad-two-senior-executives-of-oasis-fertility-centres-taken-into-custody-2008804",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T09:18:28Z"
-   },
-   {
-    "title": "Hyderabad: Fire Breaks Out In IT Company Building At HITEC City",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/fire-breaks-out-in-it-company-building-at-raheja-mindspace-it-park-in-hitec-city-2008802",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T09:14:30Z"
-   },
-   {
-    "title": "Hyderabad: Woman Dies After Saree Catches Fire From Lamp",
-    "link": "https://www.deccanchronicle.com/southern-states/telangana/hyderabad-woman-dies-after-saree-catches-fire-from-karthika-deepam-2008795",
-    "source": "Deccan Chronicle",
-    "date": "2026-11-28T08:47:14Z"
    }
   ],
   "te": [
+   {
+    "title": "YSRCP అభ్యర్థిని బయటకు గెంటేసి.. కందుకూరు కౌంటింగ్ కేంద్రంలో TDP రౌడీయిజం",
+    "link": "https://www.sakshi.com/video/news-videos/tdp-rowdyism-kandukuru-counting-center-2974540",
+    "source": "Sakshi",
+    "date": "2026-11-30T10:07:05Z"
+   },
+   {
+    "title": "డిలిమిటేషన్ అంశంపై సీపీఎం రౌండ్ టెబుల్ సమావేశం",
+    "link": "https://www.sakshi.com/telugu-news/politics/cpm-round-table-meet-delimitation-vijayawada-adhra-pradesh-2974539",
+    "source": "Sakshi",
+    "date": "2026-11-30T10:05:30Z"
+   },
+   {
+    "title": "మద్యం మత్తులో iTDP ఇంచార్జ్ అశ్లీల డ్యాన్స్",
+    "link": "https://www.sakshi.com/video/news-videos/itdp-incharge-videos-goes-viral-2974538",
+    "source": "Sakshi",
+    "date": "2026-11-30T09:59:52Z"
+   },
+   {
+    "title": "సోదరుడిపై పోరుకు రెడీ.. హైకోర్టు అనుమతి",
+    "link": "https://www.sakshi.com/telugu-news/business/tvs-family-property-dispute-madras-high-court-allows-sue-brother-sudarshan",
+    "source": "Sakshi",
+    "date": "2026-11-30T09:59:03Z"
+   },
+   {
+    "title": "చంద్రబాబు.. నీకు, మీ గ్యాంగ్ కి ఇదే లాస్ట్ ఎలక్షన్.. మేకపాటి సంచలన వ్యాఖ్యలు",
+    "link": "https://www.sakshi.com/video/news-videos/ysrcp-mekapati-rajagopal-reddy-sensational-comments-chandrababu-and-tdp-leaders",
+    "source": "Sakshi",
+    "date": "2026-11-30T09:44:21Z"
+   },
+   {
+    "title": "బీజేపీ నేత పుట్టినరోజు విందు.. తిండి ​కోసం ఎగబడ్డ అతిథులు",
+    "link": "https://www.sakshi.com/telugu-news/national/plates-fly-guests-jostle-food-bjp-leaders-birthday-feast-2974534",
+    "source": "Sakshi",
+    "date": "2026-11-30T09:38:21Z"
+   },
+   {
+    "title": "ధరణి కృష్ణ కేసులో హైకోర్టు కీలక ఆదేశాలు",
+    "link": "https://www.sakshi.com/video/news-videos/high-court-dharani-krishna-case-updates-2974533",
+    "source": "Sakshi",
+    "date": "2026-11-30T09:27:55Z"
+   },
+   {
+    "title": "ఉద్యోగం విడిచిపెడితే రూ.4.2 కోట్లు! కంపెనీ బంపరాఫర్‌!!",
+    "link": "https://www.sakshi.com/telugu-news/business/mercedes-offers-rs-4-2crore-severance-employees-opting-quit-2974532",
+    "source": "Sakshi",
+    "date": "2026-11-30T09:27:26Z"
+   },
+   {
+    "title": "‘ఆకాశంలో ఒక తార’కి మెగా అభినందనలు (ఫొటోలు)",
+    "link": "https://www.sakshi.com/photos/movies/aakasamlo-oka-tara-receives-grand-appreciation-chiranjeevi-and-ram-charan-2974531",
+    "source": "Sakshi",
+    "date": "2026-11-30T09:18:08Z"
+   },
+   {
+    "title": "దర్శకుడు వేణు ఊడుగులకు జాషువా పురస్కారం",
+    "link": "https://www.sakshi.com/telugu-news/movies/jashuva-award-director-venu-udugula-2974529",
+    "source": "Sakshi",
+    "date": "2026-11-30T09:16:28Z"
+   },
    {
     "title": "Viral: పెళ్లిలో నోట్ల వర్షం.. ఊడ్చేందుకు చీపుర్లు!",
     "link": "https://www.sakshi.com/video/news-videos/anant-singhs-daughter-wedding-goes-viral-2970917",
