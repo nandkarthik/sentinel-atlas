@@ -174,6 +174,88 @@ td code{font-family:var(--font-mono);font-size:.85em;background:var(--code-bg);p
 @keyframes qfillk{0%{transform:scaleX(.05)}35%{transform:scaleX(1)}85%{transform:scaleX(.1)}100%{transform:scaleX(.05)}}
 .qfill{fill:var(--accent);opacity:.55;transform-box:fill-box;transform-origin:left center;animation:qfillk 8s ease-in-out infinite}
 @media (prefers-reduced-motion: reduce){.vis *,.thumb *{animation-play-state:paused!important}}
+/* animation controls under each diagram */
+.vctl{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem;padding:.4rem .9rem .65rem;background:var(--card);font-family:var(--font-mono);font-size:.76rem;color:var(--ink-soft)}
+.vctl[hidden]{display:none}
+.vctl input[type=range]{flex:1 1 140px;min-width:100px;accent-color:var(--accent)}
+.vctl .vstep{min-width:7.5em;font-variant-numeric:tabular-nums;text-align:right}
+.lab button,.vctl button{font-family:var(--font-mono);font-size:.76rem;line-height:1.2;border:1px solid var(--line);background:transparent;color:var(--ink);padding:.35rem .75rem;border-radius:99px;cursor:pointer;min-height:32px}
+.lab button:hover,.vctl button:hover{border-color:var(--accent)}
+.lab button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.lab button:disabled{opacity:.45;cursor:not-allowed;border-color:var(--line)}
+.lab :focus-visible,.vctl :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* hands-on labs */
+.lab{display:grid;gap:.8rem;padding:.4rem .95rem 1.1rem;background:var(--card);font-size:.93rem;color:var(--ink)}
+.lab .tx{font-family:var(--font-mono);font-size:11.5px;fill:var(--ink-soft)}
+.lab .tx.b{font-family:var(--font-body);font-size:13.5px;font-weight:600;fill:var(--ink)}
+.lab .tx.s{font-size:11px}
+.lab svg{display:block;width:100%;height:auto}
+.lbtns{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem}
+.lsep{width:1px;align-self:stretch;background:var(--line);margin:0 .3rem}
+.lk{font-family:var(--font-mono);font-size:.72rem;letter-spacing:.04em;color:var(--ink-faint);margin:0}
+.lk b{color:var(--ink)}
+.lrow{display:grid;grid-template-columns:minmax(10em,15em) 1fr 3.5em;align-items:center;gap:.7rem;font-size:.86rem;color:var(--ink-soft)}
+.lrow input{width:100%;accent-color:var(--accent)}
+.lrow output{font-family:var(--font-mono);font-size:.82rem;color:var(--ink);font-variant-numeric:tabular-nums;text-align:right}
+.lgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:.6rem .9rem}
+.lin{display:flex;flex-direction:column;gap:.25rem;font-size:.8rem;color:var(--ink-soft)}
+.lin input{font-family:var(--font-mono);font-size:.9rem;padding:.4rem .55rem;border:1px solid var(--line);border-radius:4px;background:var(--bg);color:var(--ink);width:100%;box-sizing:border-box;font-variant-numeric:tabular-nums}
+.lin.inl{flex-direction:row;align-items:center;gap:.45rem}
+.lin.inl input{width:6em}
+.lscroll{overflow-x:auto}
+.ltab{width:100%;border-collapse:collapse;font-size:.88rem}
+.ltab th,.ltab td{padding:.4rem .55rem;border-top:1px solid var(--line);text-align:left;vertical-align:baseline}
+.ltab thead th{border-top:0;font-family:var(--font-mono);font-size:.7rem;font-weight:400;letter-spacing:.04em;color:var(--ink-faint)}
+.ltab tbody th{font-weight:600;white-space:nowrap}
+.ltab .v{font-family:var(--font-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ltab .m{font-family:var(--font-mono);font-size:.74rem;color:var(--ink-faint)}
+.lsay{margin:0;padding:.6rem .8rem;background:var(--accent-soft);border-radius:6px;max-width:82ch}
+.lmsg{margin:0;font-family:var(--font-mono);font-size:.8rem;color:var(--ink-soft);min-height:1.3em}
+.lmsg b{color:var(--ink)}
+.chip{display:inline-block;font-family:var(--font-mono);font-size:.74rem;padding:.1rem .5rem;border-radius:99px;border:1px solid var(--line);white-space:nowrap}
+.chip.ok{background:var(--ok-soft);color:var(--ok);border-color:transparent}
+.chip.bad{background:var(--bad-soft);color:var(--bad);border-color:transparent}
+.lstat{list-style:none;margin:0;padding:0;display:grid;gap:.45rem;font-size:.88rem}
+.lbar{position:relative;height:10px;background:var(--surface);border-radius:99px}
+.lbar>i{display:block;height:100%;max-width:100%;background:var(--accent);border-radius:99px;transition:width .15s linear}
+.lbar>i.bad{background:var(--bad)}
+.lbar .fair{position:absolute;left:50%;top:-4px;bottom:-4px;border-left:1.5px dashed var(--ink-soft)}
+.lbrow{display:grid;grid-template-columns:8.5em 1fr auto;align-items:center;gap:.6rem;font-size:.86rem}
+.lbrow .v{font-family:var(--font-mono);font-size:.78rem;color:var(--ink-soft);font-variant-numeric:tabular-nums;white-space:nowrap}
+.sw{display:inline-block;width:.7em;height:.7em;border-radius:2px;margin-right:.4em;vertical-align:-.05em}
+.lsplit{display:grid;grid-template-columns:minmax(0,290px) 1fr;gap:1.1rem;align-items:center}
+.lside{display:grid;gap:.5rem}
+.toks{display:flex;flex-wrap:wrap;gap:5px;margin:.35rem 0}
+.tokn{display:inline-block;width:18px;height:18px;border-radius:50%;border:1.5px solid var(--accent);box-sizing:border-box}
+.tokn.used{background:var(--bad-soft);border-color:var(--bad)}
+.tokn.free{background:var(--accent)}
+.reps{display:flex;flex-wrap:wrap;gap:.55rem}
+.lab button.rep{border-radius:6px;min-width:92px;padding:.5rem .6rem;display:flex;flex-direction:column;align-items:center;gap:.15rem;background:var(--bg)}
+.rep b{font-size:1rem}
+.rep span{font-size:.68rem;color:var(--ink-soft)}
+.lab button.rep.down{background:var(--bad-soft);border-color:var(--bad);color:var(--bad)}
+.lab button.rep.down span{color:var(--bad)}
+.rep.w{box-shadow:inset 0 0 0 2px var(--accent)}
+.rep.rd{border-color:var(--ok);border-style:dashed;border-width:2px}
+.lcells{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem}
+.lcell{min-width:2.4rem;height:2.4rem;display:grid;place-items:center;border:1px solid var(--line);border-radius:6px;font-family:var(--font-mono);background:var(--bg)}
+.lcell.acc{background:var(--accent-soft);border-color:var(--accent)}
+.lcell.e{border-style:dashed;color:var(--ink-faint);background:transparent}
+.lcell.bad{text-decoration:line-through;color:var(--bad);border-color:var(--bad);background:var(--bad-soft)}
+.lseq{display:flex;flex-wrap:wrap;gap:.25rem;align-items:center}
+.lsteps{margin:0;padding-left:1.4rem;font-size:.88rem;display:grid;gap:.2rem}
+.lheap svg{min-width:460px}
+.ltl{max-width:680px}
+@media (max-width:640px){
+  .lrow{grid-template-columns:1fr 3.5em;gap:.2rem .7rem}
+  .lrow span{grid-column:1/-1}
+  .lsplit{grid-template-columns:1fr}
+  .lring{max-width:290px;justify-self:center;width:100%}
+  .lbrow{grid-template-columns:1fr auto}
+  .lbrow .lbar{grid-column:1/-1;grid-row:2}
+}
+.lbrow.srv{grid-template-columns:7.5em 1fr auto auto}
+@media (max-width:640px){.lbrow.srv{grid-template-columns:1fr auto auto}}
 
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:.7rem}
 .scard{display:flex;flex-direction:column;text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;overflow:hidden}
@@ -5121,7 +5203,7 @@ function FR(fr,sec,h,label){
     var a=Math.floor(i*100/n),z=Math.floor((i+1)*100/n);
     b+=gt(f[0]+T(20,h-12,f[1],"s"),a,z,P);
   });
-  return SV(h,label,b);
+  return SV(h,label,b).replace("<svg ",'<svg data-fr="'+n+'" data-p="'+P+'" ');
 }
 function CL(x,y,w,h,t,c){return '<rect class="nd '+(c||"")+'" x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="4"/>'+((t===""||t==null)?"":T(x+w/2,y+h/2+4,t,"b","middle"))}
 function IX(x,y,w,t){return T(x+w/2,y,t,"s","middle")}
@@ -5530,7 +5612,7 @@ VIS.logs=function(){
 };
 
 function vis(n){return '<div class="vis" data-vis="'+n+'"></div>'}
-function expandVis(h){return h.replace(/<div class="vis" data-vis="(\w+)"><\/div>/g,function(m,n){return '<div class="vis">'+VIS[n]()+'</div>'})}
+function expandVis(h){return h.replace(/<div class="vis" data-vis="(\w+)"><\/div>/g,function(m,n){return '<div class="vis">'+VIS[n]()+'</div><div class="vctl"></div>'})}
 
 // ---- Cheat-sheet text that goes with each animated diagram ----
 DOCS.push(
@@ -7830,7 +7912,7 @@ var CGROUPS=[
   ["Quick tables",["gotchas","complexity"]]
 ];
 var DGROUPS=[
-  ["Start here",["sd-approach","sd-numbers","sd-pick","sd-blocks"]],
+  ["Start here",["sd-approach","sd-numbers","sd-pick","sd-blocks","sd-labs"]],
   ["Scale & traffic",["sd-v-scale","sd-v-lb","sd-v-auto","sd-traffic","sd-v-cdn","sd-v-cache","sd-algos","sd-v-rate"]],
   ["Data & consistency",["sd-data","sd-v-dynamo","sd-cap","sd-consistency","sd-search","sd-pipeline","sd-count"]],
   ["Messaging, APIs & networking",["sd-async","sd-v-queue","sd-api","sd-http","sd-net","sd-proto"]],
@@ -7845,8 +7927,9 @@ var DGROUPS=[
   ["Put it together",["sd-structures","sd-classics"]]
 ];
 var SUGGEST=["concurrency vs parallelism","binary search","reverse a string","hash map","sort by key","itertools","functools","lru_cache","closure","decorator","generator","lambda","try catch","bfs","heap","two pointers","type check"];
-var DSUGGEST=["concurrency vs parallelism","B-tree","B+ tree","AVL tree","heap","trie","union find","segment tree","BFS DFS","hash map","monolith to microservices","modular monolith","strangler fig","URL shortener","news feed","chat","SOLID","design patterns","parking lot","LRU cache","CAP theorem","retries","JWT","cookies","TLS","load balancer","cache","CDN","rate limit","DynamoDB","gRPC","protobuf","large file upload","geohash","blue green","kafka"];
+var DSUGGEST=["try it","concurrency vs parallelism","B-tree","B+ tree","AVL tree","heap","trie","union find","segment tree","BFS DFS","hash map","monolith to microservices","modular monolith","strangler fig","URL shortener","news feed","chat","SOLID","design patterns","parking lot","LRU cache","CAP theorem","retries","JWT","cookies","TLS","load balancer","cache","CDN","rate limit","DynamoDB","gRPC","protobuf","large file upload","geohash","blue green","kafka"];
 var GIST={
+"sd-labs":["Estimate QPS, storage and bandwidth with the math shown","Watch keys move on a hash ring; fail replicas under a quorum","Drive a rate limiter, an LRU cache, a load balancer and a heap"],
 "sd-approach":["Clarify requirements and scale first","Estimate QPS, storage and bandwidth","Draw boxes, then deep-dive the bottleneck"],
 "sd-numbers":["Memory 100 ns · SSD 100 \u00b5s · same-zone hop 0.5 ms","Disk seek 10 ms · cross-continent 150 ms","1 M requests a day is about 12 QPS"],
 "sd-pick":["SQL vs NoSQL, cache vs database, queue vs stream","Each row: pick this when, because that"],
@@ -7942,6 +8025,28 @@ function stripTags(s){return s.replace(/<[^>]+>/g," ")}
 function decode(s){return s.replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&ldquo;|&rdquo;/g,'"').replace(/&nbsp;/g," ")}
 function plain(s){return decode(stripTags(s)).replace(/\s+/g," ").trim()}
 function cap(s){return s.charAt(0).toUpperCase()+s.slice(1)}
+
+// ---- Hands-on labs: placeholders in the docs; widgets are built after render (see LABS below) ----
+function lab(n){return '<div class="lab" data-lab="'+n+'"></div>'}
+var LABINFO={
+  estimate:["Back-of-envelope estimator","Pick a preset or type your own numbers. Every result shows its math, so you can say it out loud."],
+  ring:["Consistent hashing ring","Add or remove a node and see how few keys move compared with hash mod N. Raise the virtual nodes to even out the load."],
+  quorum:["Quorum reads and writes (N, R, W)","Click a replica to take it down. Write, then read: when R + W &le; N, a read can miss the newest value."],
+  rate:["Rate limiter","Send single requests or bursts; a request that finds no token gets 429. Switch to fixed window and burst on both sides of a window edge to get twice the limit through."],
+  lru:["LRU cache","Click keys to access them and watch what gets evicted. The table runs the same sequence through FIFO and LFU."],
+  lb:["Load balancer","One server is slow. Round robin keeps feeding it and its queue grows; least connections routes around it. Take a server down to see a health check pull it."],
+  heap:["Heap playground","Push your own numbers and pop the minimum. The steps list every sift-up and sift-down swap."]
+};
+var LAB_AT={"sd-numbers":["estimate"],"sd-v-qps":["estimate"],"sd-structures":["ring"],"sd-v-dynamo":["ring","quorum"],"sd-w-kv":["ring","quorum"],
+  "sd-consistency":["quorum"],"sd-v-rate":["rate"],"sd-v-cache":["lru"],"sd-l-lru":["lru"],"sd-v-lb":["lb"],"sd-ds-heap":["heap"]};
+function labBlock(n,pre){return [(pre||"")+LABINFO[n][0],'<p>'+LABINFO[n][1]+'</p>'+lab(n)]}
+DOCS.forEach(function(d){
+  var L=LAB_AT[d[0]];if(!L)return;
+  var bl=typeof d[3]==="string"?d[4]:d[3];
+  L.slice().reverse().forEach(function(n){bl.splice(1,0,labBlock(n,"Try it: "))});
+});
+DOCS.push(["sd-labs","Interactive labs","estimates, hashing, quorums, rate limits, caches, heaps","",Object.keys(LABINFO).map(function(n){return labBlock(n)})]);
+
 
 var TOPICS={},ORDER=[];
 CARDS.forEach(function(c){TOPICS[c[0]]={id:c[0],title:c[1],tag:c[2],kind:"card",data:c}});
@@ -8139,6 +8244,565 @@ function renderResults(){
   return h;
 }
 
+// ---- Interactive layer: play/pause/step controls under each diagram, and the hands-on labs ----
+var VCTL_HTML='<button type="button" data-v="prev" aria-label="Step back">&lsaquo; Back</button>'
+  +'<button type="button" data-v="play">Pause</button>'
+  +'<button type="button" data-v="next" aria-label="Step forward">Next &rsaquo;</button>'
+  +'<input type="range" min="0" max="1000" step="1" value="0" aria-label="Animation position">'
+  +'<button type="button" data-v="speed" aria-label="Playback speed">1&times;</button>'
+  +'<span class="vstep"></span>';
+function vInfo(v){
+  var s=v&&v.querySelector("svg");
+  if(!s||!s.getAnimations) return null;
+  var a=s.getAnimations({subtree:true});
+  if(!a.length) return null;
+  var fr=+(s.getAttribute("data-fr")||0),P=fr?(+s.getAttribute("data-p"))*1000:0,ref=a[0];
+  a.forEach(function(x){
+    var t=x.effect&&x.effect.getComputedTiming?x.effect.getComputedTiming():null;
+    if(!t) return;
+    var d=(+t.duration||0)*(/alternate/.test(t.direction||"")?2:1);
+    if(fr){if(Math.abs(d-P)<1) ref=x}
+    else if(d>P){P=d;ref=x}
+  });
+  if(!P) return null;
+  return {a:a,fr:fr,P:P,ref:ref};
+}
+function vNow(I){var t=(+I.ref.currentTime||0)%I.P;return t<0?t+I.P:t}
+function vSeek(I,t){I.a.forEach(function(x){x.currentTime=t})}
+function vPause(I){I.a.forEach(function(x){x.pause()})}
+function vPlay(I){I.a.forEach(function(x){x.play()})}
+function vctlSync(ctl,I){
+  I=I||vInfo(ctl.previousElementSibling);
+  if(!I){ctl.hidden=true;return}
+  ctl.hidden=false;
+  var t=vNow(I),run=I.ref.playState==="running",r=I.ref.playbackRate||1;
+  ctl.querySelector('[data-v="play"]').textContent=run?"Pause":"Play";
+  ctl.querySelector('[data-v="speed"]').textContent=(r<1?"0.5":r>1?"2":"1")+"×";
+  if(!ctl.getAttribute("data-drag")) ctl.querySelector("input").value=Math.round(t/I.P*1000);
+  ctl.querySelector(".vstep").textContent=I.fr
+    ? "Step "+(Math.floor(t/(I.P/I.fr))+1)+" / "+I.fr
+    : (t/1000).toFixed(1)+" / "+(I.P/1000).toFixed(1)+" s";
+}
+function vCtl(btn){
+  var ctl=btn.closest(".vctl"),I=vInfo(ctl.previousElementSibling);
+  if(!I) return;
+  var k=btn.getAttribute("data-v"),t=vNow(I);
+  if(k==="play"){if(I.ref.playState==="running") vPause(I); else vPlay(I)}
+  else if(k==="speed"){var r=I.ref.playbackRate||1,n=r<1?1:r<2?2:0.5;I.a.forEach(function(x){x.playbackRate=n})}
+  else{
+    var d=k==="next"?1:-1;vPause(I);
+    if(I.fr){var cur=Math.floor(t/(I.P/I.fr)),nx=(cur+d+I.fr)%I.fr;vSeek(I,(Math.floor(nx*100/I.fr)+2)/100*I.P)}
+    else vSeek(I,((t+d*I.P/10)%I.P+I.P)%I.P);
+  }
+  vctlSync(ctl,I);
+}
+function vctlAll(){
+  var cs=document.querySelectorAll(".vctl");
+  for(var i=0;i<cs.length;i++){
+    var c=cs[i],v=c.previousElementSibling;
+    if(!c.firstChild||!v||v.offsetParent===null) continue;
+    vctlSync(c);
+  }
+}
+
+var LABS={},LTK=[],lxLast=0;
+function lxTick(el,fn){LTK.push([el,fn])}
+function lxLoop(ts){
+  if(!lxLast) lxLast=ts;
+  var dt=(ts-lxLast)/1000;
+  if(dt>=0.1){
+    lxLast=ts;if(dt>0.5) dt=0.5;
+    LTK=LTK.filter(function(x){return x[0].isConnected});
+    if(!document.hidden){
+      LTK.forEach(function(x){if(x[0].offsetParent!==null) x[1](dt)});
+      vctlAll();
+    }
+  }
+  requestAnimationFrame(lxLoop);
+}
+function initLive(root){
+  var cs=root.querySelectorAll(".vctl"),i;
+  for(i=0;i<cs.length;i++) if(!cs[i].firstChild) cs[i].innerHTML=VCTL_HTML;
+  var ls=root.querySelectorAll(".lab[data-lab]");
+  for(i=0;i<ls.length;i++){
+    var el=ls[i],n=el.getAttribute("data-lab");
+    if(el.getAttribute("data-ready")||!LABS[n]) continue;
+    el.setAttribute("data-ready","1");LABS[n](el);
+  }
+}
+function lxR(x){
+  if(!isFinite(x)) return "∞";
+  var a=Math.abs(x);
+  if(a===0) return "0";
+  if(a>=100) return String(Math.round(x));
+  if(a>=10) return x.toFixed(1).replace(/\.0$/,"");
+  if(a>=0.01) return x.toFixed(2).replace(/0$/,"").replace(/\.$/,"").replace(/\.0$/,"");
+  return x.toPrecision(2);
+}
+function lxN(x){var a=Math.abs(x);return a>=1e12?lxR(x/1e12)+"T":a>=1e9?lxR(x/1e9)+"B":a>=1e6?lxR(x/1e6)+"M":a>=1e3?lxR(x/1e3)+"K":lxR(x)}
+function lxB(b){var u=["B","KB","MB","GB","TB","PB","EB"],i=0;while(Math.abs(b)>=1000&&i<u.length-1){b/=1000;i++}return lxR(b)+" "+u[i]}
+function lxRange(k,label,min,max,step,val){
+  return '<label class="lrow"><span>'+label+'</span><input type="range" data-k="'+k+'" min="'+min+'" max="'+max+'" step="'+step+'" value="'+val+'"><output data-o="'+k+'">'+val+'</output></label>';
+}
+function lxBind(el,st,fn){
+  el.addEventListener("input",function(e){
+    var k=e.target.getAttribute("data-k");if(!k) return;
+    st[k]=+e.target.value;
+    var o=el.querySelector('[data-o="'+k+'"]');if(o) o.textContent=e.target.value;
+    fn(k);
+  });
+}
+function lxPress(el,sel,b){var xs=el.querySelectorAll(sel);for(var i=0;i<xs.length;i++) xs[i].setAttribute("aria-pressed",String(xs[i]===b))}
+function lxShuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
+function lxHash(s){
+  var h=2166136261;
+  for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}
+  h^=h>>>16;h=Math.imul(h,2246822507);h^=h>>>13;h=Math.imul(h,3266489909);h^=h>>>16;
+  return h>>>0;
+}
+function lxList(a){return a.map(function(i){return i+1}).join(", ")}
+var LXC=["#c2703d","#4d8a5c","#3f78a8","#9a62b3","#b38f2e","#3a9893","#b9566e","#7d8436"];
+
+// Back-of-envelope estimator
+LABS.estimate=function(el){
+  var F=[["dau","Daily active users (millions)"],["w","Writes per user per day"],["rw","Reads per write"],["kb","Size of one write (KB)"],
+    ["yr","Keep data for (years)"],["rep","Copies (replication)"],["pk","Peak ÷ average"]];
+  var PR=[["URL shortener",{dau:100,w:1,rw:100,kb:0.5,yr:5,rep:3,pk:3}],["News feed",{dau:300,w:2,rw:50,kb:1,yr:5,rep:3,pk:3}],
+    ["Chat",{dau:500,w:40,rw:1,kb:0.2,yr:5,rep:3,pk:2}],["Photo sharing",{dau:50,w:0.2,rw:50,kb:2000,yr:10,rep:3,pk:3}]];
+  var st={},k;
+  for(k in PR[0][1]) st[k]=PR[0][1][k];
+  el.innerHTML='<div class="lbtns" role="group" aria-label="Presets"><span class="lk">Preset</span>'+PR.map(function(p,i){return '<button type="button" data-preset="'+i+'" aria-pressed="'+(i===0)+'">'+p[0]+'</button>'}).join("")+'</div>'
+    +'<div class="lgrid">'+F.map(function(f){return '<label class="lin"><span>'+f[1]+'</span><input type="number" min="0" step="any" inputmode="decimal" data-n="'+f[0]+'" value="'+st[f[0]]+'"></label>'}).join("")+'</div>'
+    +'<div class="lout"></div>';
+  function draw(){
+    var users=st.dau*1e6,wd=users*st.w,wq=wd/86400,rq=wq*st.rw,by=st.kb*1000,day=wd*by,tot=day*365*st.yr*st.rep,peak=(wq+rq)*st.pk;
+    var rows=[
+      ["Writes / s",lxN(wq)+" avg · "+lxN(wq*st.pk)+" peak",lxN(users)+" users × "+lxR(st.w)+" ÷ 86,400 s"],
+      ["Reads / s",lxN(rq)+" avg · "+lxN(rq*st.pk)+" peak","writes/s × "+lxR(st.rw)],
+      ["New data / day",lxB(day),lxN(wd)+" writes × "+lxB(by)],
+      ["Total storage",lxB(tot),"per day × 365 × "+lxR(st.yr)+" yr × "+lxR(st.rep)+" copies"],
+      ["Bandwidth in",lxB(wq*by)+"/s","writes/s × size"],
+      ["Bandwidth out",lxB(rq*by)+"/s","reads/s × size"],
+      ["Hot-read cache",lxB(0.2*rq*86400*by),"20% of a day’s reads × size (80/20 rule, upper bound)"],
+      ["App servers",String(Math.max(1,Math.ceil(peak/1000))),"peak req/s ÷ ~1K req/s per server (rough)"]
+    ];
+    el.querySelector(".lout").innerHTML='<div class="lscroll"><table class="ltab"><tbody>'+rows.map(function(r){
+        return '<tr><th scope="row">'+r[0]+'</th><td class="v">'+r[1]+'</td><td class="m">'+r[2]+'</td></tr>';
+      }).join("")+'</tbody></table></div>'
+      +'<p class="lsay"><b>Say it:</b> &ldquo;About '+lxN(wq)+' writes and '+lxN(rq)+' reads a second, '+lxN(peak)+' at peak. That&rsquo;s '
+      +lxB(day)+' of new data a day, about '+lxB(tot)+' over '+lxR(st.yr)+' years with '+lxR(st.rep)+' copies.&rdquo;</p>';
+  }
+  el.addEventListener("input",function(e){
+    var k=e.target.getAttribute("data-n");if(!k) return;
+    var v=parseFloat(e.target.value);st[k]=isFinite(v)&&v>=0?v:0;
+    lxPress(el,"[data-preset]",null);draw();
+  });
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button[data-preset]");if(!b) return;
+    var p=PR[+b.getAttribute("data-preset")][1];
+    for(var k in p){st[k]=p[k];el.querySelector('[data-n="'+k+'"]').value=p[k]}
+    lxPress(el,"[data-preset]",b);draw();
+  });
+  draw();
+};
+
+// Consistent hashing ring
+LABS.ring=function(el){
+  var NM="ABCDEFGH",K=2000,KH=[],st={n:4,v:10,msg:"4 nodes, 10 virtual nodes each, 2,000 keys. Every key belongs to the next point clockwise."},pts,own,i;
+  for(i=0;i<K;i++) KH.push(lxHash("key:"+i));
+  function build(){
+    pts=[];
+    for(var i=0;i<st.n;i++) for(var j=0;j<st.v;j++) pts.push([lxHash(NM[i]+"#"+j),i]);
+    pts.sort(function(a,b){return a[0]-b[0]});
+    own=KH.map(function(h){var lo=0,hi=pts.length;while(lo<hi){var m=(lo+hi)>>1;if(pts[m][0]<h) lo=m+1; else hi=m}return pts[lo%pts.length][1]});
+  }
+  function modMoved(a,b){var c=0;KH.forEach(function(h){if(h%a!==h%b) c++});return c/K}
+  el.innerHTML='<div class="lbtns"><button type="button" data-a="add">Add node</button><button type="button" data-a="rm">Remove node</button>'
+    +'<span class="lsep" aria-hidden="true"></span><span class="lk">Virtual nodes per node</span>'
+    +[1,10,100].map(function(v){return '<button type="button" data-vn="'+v+'" aria-pressed="'+(v===st.v)+'">'+v+'</button>'}).join("")+'</div>'
+    +'<div class="lsplit"><div class="lring"></div><div class="lside"></div></div><p class="lmsg" aria-live="polite"></p>';
+  function draw(){
+    var cx=150,cy=150,s='<circle class="az" cx="150" cy="150" r="121"/>',i,a;
+    pts.forEach(function(p){
+      var a=p[0]/4294967296*2*Math.PI-Math.PI/2,c=Math.cos(a),sn=Math.sin(a);
+      s+='<line x1="'+(cx+112*c).toFixed(1)+'" y1="'+(cy+112*sn).toFixed(1)+'" x2="'+(cx+131*c).toFixed(1)+'" y2="'+(cy+131*sn).toFixed(1)+'" stroke="'+LXC[p[1]]+'" stroke-width="2.2"/>';
+    });
+    for(i=0;i<400;i++){a=KH[i]/4294967296*2*Math.PI-Math.PI/2;s+='<circle cx="'+(cx+99*Math.cos(a)).toFixed(1)+'" cy="'+(cy+99*Math.sin(a)).toFixed(1)+'" r="2" fill="'+LXC[own[i]]+'"/>'}
+    s+=T(150,147,st.n+" nodes","b","middle")+T(150,165,(st.n*st.v)+" points on the ring","s","middle");
+    el.querySelector(".lring").innerHTML='<svg viewBox="0 0 300 300" role="img" aria-label="Hash ring with '+st.n+' nodes and '+(st.n*st.v)+' points; dots are keys colored by owner">'+s+'</svg>';
+    var cnt=[];for(i=0;i<st.n;i++) cnt.push(0);
+    own.forEach(function(o){cnt[o]++});
+    var mx=Math.max.apply(null,cnt),avg=K/st.n;
+    el.querySelector(".lside").innerHTML='<p class="lk">Share of keys (dashed line = fair share)</p>'+cnt.map(function(c,i){
+        return '<div class="lbrow"><span><i class="sw" style="background:'+LXC[i]+'"></i>Node '+NM[i]+'</span><div class="lbar"><i style="width:'+Math.min(100,c/avg*50).toFixed(1)+'%;background:'+LXC[i]+'"></i><b class="fair"></b></div><span class="v">'+(c/K*100).toFixed(1)+'%</span></div>';
+      }).join("")+'<p class="lk">Busiest node holds <b>'+(mx/avg).toFixed(2)+'×</b> its fair share.</p>';
+    el.querySelector(".lmsg").textContent=st.msg;
+    el.querySelector('[data-a="add"]').disabled=st.n>=8;
+    el.querySelector('[data-a="rm"]').disabled=st.n<=2;
+  }
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b) return;
+    var a=b.getAttribute("data-a"),vn=b.getAttribute("data-vn");
+    if(vn){
+      st.v=+vn;lxPress(el,"[data-vn]",b);build();
+      st.msg=st.v===1?"1 point per node: arcs are uneven, so some nodes own far more keys.":st.v+" points per node: arcs average out and the load evens up.";
+      draw();return;
+    }
+    if(!a) return;
+    var old=own,n0=st.n;st.n+=a==="add"?1:-1;build();
+    var mv=0;for(var i=0;i<K;i++) if(old[i]!==own[i]) mv++;
+    var big=a==="add"?st.n:n0;
+    st.msg=(a==="add"?"Added node "+NM[st.n-1]:"Removed node "+NM[st.n])+": "+(mv/K*100).toFixed(1)+"% of keys moved (ideal 1/"+big+" = "+(100/big).toFixed(0)+"%). With hash mod N, "+(modMoved(n0,st.n)*100).toFixed(0)+"% would move.";
+    draw();
+  });
+  build();draw();
+};
+
+// Quorum N / R / W
+LABS.quorum=function(el){
+  var st={n:3,r:2,w:2,down:[],ver:[0,0,0],latest:0,lw:[],lr:[],msg:"All replicas hold v0. Write a value, then read it back."};
+  var PRE=[[3,2,2,"N3 R2 W2"],[3,1,3,"Fast reads: R1 W3"],[3,3,1,"Fast writes: R3 W1"],[3,1,1,"Eventual: R1 W1"]];
+  el.innerHTML='<div class="lbtns" role="group" aria-label="Presets"><span class="lk">Preset</span>'+PRE.map(function(p,i){return '<button type="button" data-qp="'+i+'">'+p[3]+'</button>'}).join("")+'</div>'
+    +lxRange("n","N: copies of each key",3,7,1,3)+lxRange("r","R: replicas a read waits for",1,3,1,2)+lxRange("w","W: acks a write waits for",1,3,1,2)
+    +'<p class="lk">Replicas: click one to take it down or bring it back</p><div class="reps"></div>'
+    +'<div class="lbtns"><button type="button" data-a="write">Write next value</button><button type="button" data-a="read">Read</button>'
+    +'<button type="button" data-a="sync">Repair replicas</button><button type="button" data-a="trial">Run 200 write-then-read trials</button></div>'
+    +'<p class="lmsg" aria-live="polite"></p><ul class="lstat"></ul>';
+  function alive(){var a=[];for(var i=0;i<st.n;i++) if(!st.down[i]) a.push(i);return a}
+  function fit(){
+    while(st.ver.length<st.n) st.ver.push(st.latest);
+    st.ver.length=st.n;st.down.length=Math.min(st.down.length,st.n);
+    st.r=Math.min(st.r,st.n);st.w=Math.min(st.w,st.n);st.lw=[];st.lr=[];
+  }
+  function draw(){
+    var A=alive().length,ov=st.r+st.w>st.n;
+    el.querySelector(".reps").innerHTML=st.ver.map(function(v,i){
+      var dn=!!st.down[i],c="rep"+(dn?" down":"")+(st.lw.indexOf(i)>=0?" w":"")+(st.lr.indexOf(i)>=0?" rd":"");
+      return '<button type="button" class="'+c+'" data-rep="'+i+'" aria-pressed="'+dn+'" aria-label="Replica '+(i+1)+', '+(dn?"down":"up")+', holds v'+v+'"><span>Replica '+(i+1)+'</span><b>v'+v+'</b><span>'+(dn?"down":v===st.latest?"latest":"behind")+'</span></button>';
+    }).join("");
+    el.querySelector(".lstat").innerHTML=
+      '<li><span class="chip '+(ov?"ok":"bad")+'">R + W = '+(st.r+st.w)+(ov?" &gt; ":" &le; ")+'N = '+st.n+'</span> '
+        +(ov?"Every read set overlaps every write set, so a read sees the latest acknowledged write.":"A read set can miss the write set, so a read can return an old value.")+'</li>'
+      +'<li><span class="chip '+(A>=st.w?"ok":"bad")+'">Writes '+(A>=st.w?"succeed":"fail")+'</span> '+A+' of '+st.n+' replicas up; a write needs W = '+st.w+' acks.</li>'
+      +'<li><span class="chip '+(A>=st.r?"ok":"bad")+'">Reads '+(A>=st.r?"succeed":"fail")+'</span> a read needs R = '+st.r+' replies.</li>';
+    el.querySelector(".lmsg").textContent=st.msg;
+    ["n","r","w"].forEach(function(k){
+      var inp=el.querySelector('[data-k="'+k+'"]');
+      if(k!=="n") inp.max=st.n;
+      inp.value=st[k];el.querySelector('[data-o="'+k+'"]').textContent=st[k];
+    });
+  }
+  lxBind(el,st,function(){fit();st.msg="N = "+st.n+", R = "+st.r+", W = "+st.w+".";draw()});
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b) return;
+    var qp=b.getAttribute("data-qp"),rp=b.getAttribute("data-rep"),a=b.getAttribute("data-a"),up=alive();
+    if(qp!==null){var p=PRE[+qp];st.n=p[0];st.r=p[1];st.w=p[2];fit();st.msg=p[3]+(p[1]+p[2]>p[0]?": quorums overlap.":": quorums can miss each other.")}
+    else if(rp!==null){var i=+rp;st.down[i]=!st.down[i];st.msg="Replica "+(i+1)+(st.down[i]?" is down. It keeps v"+st.ver[i]+" and misses new writes.":" is back up, still holding v"+st.ver[i]+" until repair.")}
+    else if(a==="write"){
+      if(up.length<st.w){st.lw=[];st.msg="Write failed: "+up.length+" replica"+(up.length===1?"":"s")+" up, W = "+st.w+" acks needed."}
+      else{
+        st.latest++;st.lw=lxShuffle(up).slice(0,st.w).sort();st.lr=[];
+        st.lw.forEach(function(i){st.ver[i]=st.latest});
+        var lag=st.ver.filter(function(v){return v<st.latest}).length;
+        st.msg="Wrote v"+st.latest+"; acked by replica "+lxList(st.lw)+"."+(lag?" "+lag+" replica"+(lag===1?"":"s")+" still behind until repair.":"");
+      }
+    }
+    else if(a==="read"){
+      if(up.length<st.r){st.lr=[];st.msg="Read failed: "+up.length+" replica"+(up.length===1?"":"s")+" up, R = "+st.r+" replies needed."}
+      else{
+        st.lr=lxShuffle(up).slice(0,st.r).sort();
+        var best=Math.max.apply(null,st.lr.map(function(i){return st.ver[i]}));
+        st.msg="Read asked replica "+lxList(st.lr)+" and got v"+best+". "+(best<st.latest?"Stale: the latest is v"+st.latest+".":"That is the latest.");
+      }
+    }
+    else if(a==="sync"){up.forEach(function(i){st.ver[i]=st.latest});st.lw=[];st.lr=[];st.msg="Repair copied v"+st.latest+" to every replica that is up (read repair or anti-entropy)."}
+    else if(a==="trial"){
+      if(up.length<Math.max(st.r,st.w)) st.msg="Not enough replicas up: need at least max(R, W) = "+Math.max(st.r,st.w)+".";
+      else{
+        var stale=0;
+        for(var t=0;t<200;t++){
+          var ws=lxShuffle(up.slice()).slice(0,st.w),rs=lxShuffle(up.slice()).slice(0,st.r);
+          if(!rs.some(function(i){return ws.indexOf(i)>=0})) stale++;
+        }
+        st.msg="200 trials (write to W random live replicas, then read R): "+stale+" stale read"+(stale===1?"":"s")+" ("+(stale/2).toFixed(1)+"%).";
+      }
+    }
+    else return;
+    draw();
+  });
+  draw();
+};
+
+// Rate limiter: token bucket and fixed window
+LABS.rate=function(el){
+  var st={algo:"bucket",cap:5,rate:2,rps:0,tok:5,ws:0,wc:0,t:0,next:0,ok:0,no:0,log:[]};
+  var NOTE={bucket:"Each request spends a token; tokens refill at a steady rate up to the bucket size. A burst up to the bucket size passes, then traffic is held to the refill rate.",
+    window:"Counts requests in each 1-second window and resets at the edge. Burst just before the bar fills and again just after: twice the limit gets through in a moment."};
+  el.innerHTML='<div class="lbtns" role="group" aria-label="Algorithm"><button type="button" data-al="bucket" aria-pressed="true">Token bucket</button><button type="button" data-al="window" aria-pressed="false">Fixed window</button></div>'
+    +lxRange("cap","Bucket size (burst)",1,20,1,5)
+    +'<div class="lrate">'+lxRange("rate","Refill (tokens / s)",0.5,10,0.5,2)+'</div>'
+    +lxRange("rps","Steady traffic (req / s)",0,10,0.5,0)
+    +'<div class="lbtns"><button type="button" data-a="one">Send 1</button><button type="button" data-a="burst">Burst 10</button><button type="button" data-a="reset">Reset</button></div>'
+    +'<div class="lmeter"></div><div class="ltl"></div><p class="lmsg"></p><p class="lk lnote"></p>';
+  function roll(){var w=Math.floor(st.t);if(w!==st.ws){st.ws=w;st.wc=0}}
+  function send(){
+    var ok;
+    if(st.algo==="bucket"){ok=st.tok>=1;if(ok) st.tok-=1}
+    else{roll();ok=st.wc<st.cap;if(ok) st.wc++}
+    if(ok) st.ok++; else st.no++;
+    st.log.push([st.t,ok]);
+  }
+  function step(dt){
+    st.t+=dt;
+    if(st.algo==="bucket") st.tok=Math.min(st.cap,st.tok+st.rate*dt); else roll();
+    if(st.rps>0){if(!st.next) st.next=st.t;while(st.next<=st.t){send();st.next+=1/st.rps}} else st.next=0;
+    while(st.log.length&&st.log[0][0]<st.t-10) st.log.shift();
+    draw();
+  }
+  function draw(){
+    var m="",i;
+    if(st.algo==="bucket"){
+      for(i=0;i<st.cap;i++){var f=Math.round(Math.max(0,Math.min(1,st.tok-i))*100);m+='<i class="tokn" style="background:linear-gradient(to top,var(--accent) '+f+'%,transparent '+f+'%)"></i>'}
+      m='<p class="lk">Tokens <b>'+st.tok.toFixed(1)+'</b> of '+st.cap+'</p><div class="toks" aria-hidden="true">'+m+'</div>';
+    } else {
+      for(i=0;i<st.cap;i++) m+='<i class="tokn'+(i<st.wc?" used":"")+'"></i>';
+      var left=1-(st.t-Math.floor(st.t));
+      m='<p class="lk">This window: <b>'+st.wc+'</b> of '+st.cap+' used, resets in '+left.toFixed(1)+' s</p><div class="toks" aria-hidden="true">'+m+'</div><div class="lbar"><i style="width:'+((1-left)*100).toFixed(0)+'%"></i></div>';
+    }
+    el.querySelector(".lmeter").innerHTML=m;
+    var W=600,H=86,base=H-20,bins={},s="",b,q;
+    st.log.forEach(function(r){var k=Math.floor((st.t-r[0])/0.25);var c=bins[k]||(bins[k]=[0,0]);c[r[1]?0:1]++});
+    if(st.algo==="window") for(q=Math.ceil(st.t-10);q<=st.t;q++){var xx=(W-(st.t-q)/10*W).toFixed(1);s+='<line class="ln d" x1="'+xx+'" y1="6" x2="'+xx+'" y2="'+base+'"/>'}
+    for(b in bins){
+      var x=W-(+b+1)*15,c=bins[b],hOk=Math.min(c[0]*6,60),hNo=Math.min(c[1]*6,60-hOk);
+      if(hOk) s+='<rect class="bw" x="'+(x+2)+'" y="'+(base-hOk)+'" width="11" height="'+hOk+'"/>';
+      if(hNo) s+='<rect class="bw bad" x="'+(x+2)+'" y="'+(base-hOk-hNo)+'" width="11" height="'+hNo+'"/>';
+    }
+    s+='<line class="ln" x1="0" y1="'+base+'" x2="'+W+'" y2="'+base+'"/>'+T(0,H-5,"10 s ago","s")+T(W/2,H-5,"green: allowed · red: 429","s","middle")+T(W,H-5,"now","s","end");
+    el.querySelector(".ltl").innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Requests over the last 10 seconds">'+s+'</svg>';
+    el.querySelector(".lmsg").innerHTML='Allowed <b>'+st.ok+'</b> · Rejected with 429 <b>'+st.no+'</b>';
+  }
+  function setAlgo(a){
+    st.algo=a;st.tok=st.cap;st.wc=0;roll();
+    el.querySelector(".lrate").hidden=a!=="bucket";
+    el.querySelector('[data-k="cap"]').previousElementSibling.textContent=a==="bucket"?"Bucket size (burst)":"Limit per 1 s window";
+    el.querySelector(".lnote").textContent=NOTE[a];
+  }
+  lxBind(el,st,function(k){if(k==="cap") st.tok=Math.min(st.tok,st.cap);if(k==="rps") st.next=0;draw()});
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b) return;
+    var al=b.getAttribute("data-al"),a=b.getAttribute("data-a");
+    if(al){lxPress(el,"[data-al]",b);setAlgo(al)}
+    else if(a==="one") send();
+    else if(a==="burst") for(var i=0;i<10;i++) send();
+    else if(a==="reset"){st.ok=st.no=0;st.log=[];st.tok=st.cap;st.wc=0}
+    else return;
+    draw();
+  });
+  setAlgo("bucket");draw();
+  lxTick(el,step);
+};
+
+// LRU cache, with FIFO and LFU on the same sequence
+LABS.lru=function(el){
+  var KEYS="ABCDEF".split(""),st={cap:3,seq:"ABCABDAEB".split("")};
+  function sim(pol){
+    var c=[],cnt={},last={},hits=0,res=[];
+    st.seq.forEach(function(k,t){
+      var i=c.indexOf(k),hit=i>=0,out=null;
+      if(hit){hits++;cnt[k]++;if(pol==="lru"){c.splice(i,1);c.unshift(k)}}
+      else{
+        if(c.length>=st.cap){
+          var j=c.length-1;
+          if(pol==="lfu"){j=0;for(var q=1;q<c.length;q++) if(cnt[c[q]]<cnt[c[j]]||(cnt[c[q]]===cnt[c[j]]&&last[c[q]]<last[c[j]])) j=q}
+          out=c.splice(j,1)[0];
+        }
+        c.unshift(k);cnt[k]=1;
+      }
+      last[k]=t;res.push([k,hit,out]);
+    });
+    return {c:c,hits:hits,res:res};
+  }
+  el.innerHTML=lxRange("cap","Cache size",1,6,1,3)
+    +'<div class="lbtns" role="group" aria-label="Access a key"><span class="lk">Access</span>'+KEYS.map(function(k){return '<button type="button" data-key="'+k+'">'+k+'</button>'}).join("")+'</div>'
+    +'<div class="lbtns"><button type="button" data-a="loop">Loop A B C D &times;3</button><button type="button" data-a="rand">Random 10</button><button type="button" data-a="clear">Clear</button></div>'
+    +'<div class="lcache"></div><p class="lmsg" aria-live="polite"></p><div class="lhist"></div><div class="lscroll lpol"></div>';
+  function draw(){
+    var L=sim("lru"),F=sim("fifo"),U=sim("lfu"),last=L.res[L.res.length-1],i,h="";
+    h=L.c.map(function(k,i){return '<span class="lcell'+(last&&k===last[0]?" acc":"")+'">'+k+'</span>'}).join("");
+    for(i=L.c.length;i<st.cap;i++) h+='<span class="lcell e">·</span>';
+    if(last&&last[2]) h+='<span class="lk">evicted</span><span class="lcell bad">'+last[2]+'</span>';
+    el.querySelector(".lcache").innerHTML='<p class="lk">LRU cache: most recent &rarr; least recent</p><div class="lcells">'+h+'</div>';
+    el.querySelector(".lmsg").textContent=!last?"Click a key to access it.":last[1]?"Hit on "+last[0]+": moved to the front.":"Miss on "+last[0]+": loaded"+(last[2]?"; evicted "+last[2]+", the least recently used.":".");
+    var tail=L.res.slice(-30);
+    el.querySelector(".lhist").innerHTML=L.res.length?'<p class="lk">Last '+tail.length+' accesses (green hit, red miss)</p><div class="lseq">'+tail.map(function(r){return '<span class="chip '+(r[1]?"ok":"bad")+'" title="'+(r[1]?"hit":"miss")+'">'+r[0]+'</span>'}).join("")+'</div>':"";
+    var n=st.seq.length;
+    el.querySelector(".lpol").innerHTML='<table class="ltab"><thead><tr><th>Policy</th><th>Evicts</th><th>Hits</th><th>Misses</th><th>Hit ratio</th></tr></thead><tbody>'
+      +[["LRU","least recently used",L],["FIFO","oldest loaded",F],["LFU","fewest uses",U]].map(function(p){
+        return '<tr><th scope="row">'+p[0]+'</th><td>'+p[1]+'</td><td class="v">'+p[2].hits+'</td><td class="v">'+(n-p[2].hits)+'</td><td class="v">'+(n?Math.round(p[2].hits/n*100):0)+'%</td></tr>';
+      }).join("")+'</tbody></table>';
+  }
+  lxBind(el,st,draw);
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b) return;
+    var k=b.getAttribute("data-key"),a=b.getAttribute("data-a");
+    if(k) st.seq.push(k);
+    else if(a==="loop") st.seq=st.seq.concat("ABCDABCDABCD".split(""));
+    else if(a==="rand") for(var i=0;i<10;i++) st.seq.push(KEYS[Math.floor(Math.random()*KEYS.length)]);
+    else if(a==="clear") st.seq=[];
+    else return;
+    draw();
+  });
+  draw();
+};
+
+// Load balancer simulation
+LABS.lb=function(el){
+  var AL=[["rr","Round robin"],["lc","Least connections"],["rand","Random"],["hash","Client IP hash"]],QMAX=40,st;
+  function reset(){
+    st={algo:st?st.algo:"rr",lam:st?st.lam:10,t:0,next:0,rr:0,drop:0,fail:0,
+      sv:[["S1","fast",6],["S2","fast",6],["S3","slow",2]].map(function(s){return {n:s[0],k:s[1],mu:s[2],q:[],work:0,done:0,lat:[],down:false}})};
+  }
+  reset();
+  el.innerHTML='<div class="lbtns" role="group" aria-label="Strategy">'+AL.map(function(a,i){return '<button type="button" data-al="'+a[0]+'" aria-pressed="'+(i===0)+'">'+a[1]+'</button>'}).join("")+'</div>'
+    +lxRange("lam","Incoming traffic (req / s)",1,14,1,10)
+    +'<p class="lk">Capacity: S1 and S2 serve 6 req/s each, S3 only 2 req/s; 14 req/s in all. Bars show each server&rsquo;s queue (max '+QMAX+').</p>'
+    +'<div class="lside">'+st.sv.map(function(s,i){
+      return '<div class="lbrow srv"><span><b>'+s.n+'</b> '+s.k+', '+s.mu+'/s</span><div class="lbar"><i></i></div><span class="v"></span><button type="button" data-sv="'+i+'" aria-pressed="false">Take down</button></div>';
+    }).join("")+'</div><p class="lmsg"></p><div class="lbtns"><button type="button" data-a="reset">Reset</button></div>';
+  var rows=el.querySelectorAll(".lbrow.srv");
+  function client(){var w=0,r=Math.random()*2.718,c=0;for(;c<8;c++){w+=1/(c+1);if(r<w) break}return Math.min(c,7)}
+  function pick(){
+    var up=st.sv.filter(function(s){return !s.down});
+    if(!up.length) return null;
+    if(st.algo==="rr") return up[(st.rr++)%up.length];
+    if(st.algo==="lc"){var b=null;for(var j=0;j<up.length;j++){var s=up[(st.rr+j)%up.length];if(!b||s.q.length<b.q.length) b=s}st.rr++;return b}
+    if(st.algo==="rand") return up[Math.floor(Math.random()*up.length)];
+    return up[lxHash("10.0.0."+client())%up.length];
+  }
+  function arrive(t){var s=pick();if(!s){st.fail++;return}if(s.q.length>=QMAX){st.drop++;return}s.q.push(t)}
+  function avg(a){var s=0;a.forEach(function(x){s+=x});return a.length?s/a.length:0}
+  function step(dt){
+    st.t+=dt;if(!st.next) st.next=st.t;
+    while(st.next<=st.t){arrive(st.next);st.next+=-Math.log(1-Math.random())/st.lam}
+    st.sv.forEach(function(s){
+      if(s.down){s.work=0;return}
+      s.work+=s.mu*dt;
+      while(s.work>=1&&s.q.length){s.work-=1;s.lat.push(st.t-s.q.shift());s.done++;if(s.lat.length>40) s.lat.shift()}
+      if(!s.q.length) s.work=Math.min(s.work,1);
+    });
+    draw();
+  }
+  function draw(){
+    var all=[];
+    st.sv.forEach(function(s,i){
+      var r=rows[i],bar=r.querySelector(".lbar i");
+      bar.style.width=(s.q.length/QMAX*100).toFixed(1)+"%";
+      bar.className=s.q.length>QMAX/2?"bad":"";
+      r.querySelector(".v").textContent=s.down?"down":s.q.length+" queued · "+avg(s.lat).toFixed(1)+" s wait";
+      var btn=r.querySelector("button");btn.textContent=s.down?"Bring up":"Take down";btn.setAttribute("aria-pressed",String(s.down));
+      all=all.concat(s.lat);
+    });
+    el.querySelector(".lmsg").innerHTML='Average wait <b>'+avg(all).toFixed(2)+' s</b> · Dropped (queue full) <b>'+st.drop+'</b> · Failed (no server up) <b>'+st.fail+'</b>';
+  }
+  lxBind(el,st,function(){st.next=0;draw()});
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b) return;
+    var al=b.getAttribute("data-al"),sv=b.getAttribute("data-sv");
+    if(al){st.algo=al;lxPress(el,"[data-al]",b)}
+    else if(sv!==null){var s=st.sv[+sv];s.down=!s.down;if(s.down){st.fail+=s.q.length;s.q=[]}}
+    else if(b.getAttribute("data-a")==="reset"){var lam=st.lam;reset();st.lam=lam}
+    else return;
+    draw();
+  });
+  // lxBind captured the first st object; keep traffic changes on the live one
+  el.querySelector('[data-k="lam"]').addEventListener("input",function(e){st.lam=+e.target.value});
+  draw();
+  lxTick(el,step);
+};
+
+// Min-heap playground
+LABS.heap=function(el){
+  var st={a:[3,8,5,12,9,7],hl:[],log:["A min-heap: every parent is ≤ its children, so the minimum sits at the root (index 0)."]};
+  el.innerHTML='<div class="lbtns"><label class="lin inl"><span>Value</span><input type="number" step="1" value="4" data-hv="1"></label>'
+    +'<button type="button" data-a="push">Push</button><button type="button" data-a="pop">Pop min</button><button type="button" data-a="rand">Push random</button><button type="button" data-a="clear">Clear</button></div>'
+    +'<div class="lscroll lheap"></div><ol class="lsteps" aria-live="polite"></ol>';
+  function push(v){
+    var a=st.a;
+    if(a.length>=15){st.log=["This demo holds 15 items. Pop some first."];st.hl=[];return}
+    a.push(v);
+    var i=a.length-1,L=["Put "+v+" at the end (index "+i+")."],hl=[i];
+    while(i>0){
+      var p=(i-1)>>1;
+      if(a[p]<=a[i]){L.push(v+" ≥ parent "+a[p]+": stop.");break}
+      L.push(v+" < parent "+a[p]+": swap (index "+i+" ↔ "+p+").");
+      a[i]=a[p];a[p]=v;i=p;hl.push(i);
+    }
+    if(i===0&&a.length>1) L.push(v+" is the new root (the minimum).");
+    st.log=L;st.hl=hl;
+  }
+  function pop(){
+    var a=st.a;
+    if(!a.length){st.log=["The heap is empty."];st.hl=[];return}
+    var m=a[0],last=a.pop(),L=["Take the minimum "+m+" from the root."],hl=[0];
+    if(a.length){
+      a[0]=last;L.push("Move the last item "+last+" to the root.");
+      var i=0,n=a.length;
+      while(true){
+        var l=2*i+1,r=l+1,s=i;
+        if(l<n&&a[l]<a[s]) s=l;
+        if(r<n&&a[r]<a[s]) s=r;
+        if(s===i){L.push(l>=n?a[i]+" is a leaf: stop.":a[i]+" ≤ its children: stop.");break}
+        L.push(a[i]+" > smaller child "+a[s]+": swap (index "+i+" ↔ "+s+").");
+        var t=a[s];a[s]=a[i];a[i]=t;i=s;hl.push(i);
+      }
+    }
+    st.log=L;st.hl=hl;
+  }
+  function draw(){
+    var a=st.a,W=640,LV=[34,92,150,208],s="",e="",cw=40,x0=(W-15*cw)/2,ay=252;
+    function pos(i){var d=Math.floor(Math.log(i+1)/Math.LN2+1e-9),j=i-(Math.pow(2,d)-1);return [(j+0.5)*W/Math.pow(2,d),LV[d]]}
+    a.forEach(function(v,i){
+      var p=pos(i),on=st.hl.indexOf(i)>=0;
+      if(i>0){var q=pos((i-1)>>1);e+=ED(q[0],q[1]+17,p[0],p[1]-17,on&&st.hl.indexOf((i-1)>>1)>=0?"acc":"")}
+      s+=ND(p[0],p[1],v,on?"acc":"");
+    });
+    if(!a.length) s+=T(W/2,120,"empty heap","s","middle");
+    for(var i=0;i<15;i++){
+      s+=CL(x0+i*cw+1,ay,cw-2,26,i<a.length?a[i]:"",i<a.length?(st.hl.indexOf(i)>=0?"acc":""):"e")+IX(x0+i*cw,ay+40,cw,i);
+    }
+    s+=T(x0,ay-8,"array: children of i sit at 2i+1 and 2i+2","s");
+    el.querySelector(".lheap").innerHTML='<svg viewBox="0 0 '+W+' 300" role="img" aria-label="Min-heap holding '+(a.join(", ")||"nothing")+'">'+e+s+'</svg>';
+    el.querySelector(".lsteps").innerHTML=st.log.map(function(x){return '<li>'+esc(x)+'</li>'}).join("");
+  }
+  function val(){var v=parseInt(el.querySelector("[data-hv]").value,10);return isFinite(v)?Math.max(-99,Math.min(999,v)):null}
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b) return;
+    var a=b.getAttribute("data-a"),v;
+    if(a==="push"){v=val();if(v===null){st.log=["Type a whole number first."];st.hl=[]} else push(v)}
+    else if(a==="pop") pop();
+    else if(a==="rand") push(Math.floor(Math.random()*99)+1);
+    else if(a==="clear"){st.a=[];st.hl=[];st.log=["Cleared."]}
+    else return;
+    draw();
+  });
+  el.querySelector("[data-hv]").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();var v=val();if(v!==null){push(v);draw()}}});
+  draw();
+};
+
+(function(){
+  var main=document.getElementById("main");
+  main.addEventListener("click",function(e){var b=e.target.closest&&e.target.closest(".vctl button");if(b) vCtl(b)});
+  main.addEventListener("input",function(e){
+    if(!e.target.matches||!e.target.matches(".vctl input")) return;
+    var ctl=e.target.closest(".vctl"),I=vInfo(ctl.previousElementSibling);if(!I) return;
+    ctl.setAttribute("data-drag","1");vPause(I);vSeek(I,e.target.value/1000*I.P);vctlSync(ctl,I);
+  });
+  main.addEventListener("change",function(e){if(e.target.matches&&e.target.matches(".vctl input")) e.target.closest(".vctl").removeAttribute("data-drag")});
+  if(typeof requestAnimationFrame==="function") requestAnimationFrame(lxLoop);
+})();
+
+
 var pendingScroll=null;
 function route(){
   var main=document.getElementById("main");
@@ -8150,10 +8814,12 @@ function route(){
   if(query){
     renderSide(null);
     main.innerHTML=renderResults();
+    initLive(main);
     return;
   }
   renderSide(topic);
   main.innerHTML=topic?renderTopic(topic):renderOverview();
+  initLive(main);
   if(parts[1]!==undefined&&topic){
     var el=document.getElementById("b-"+topic+"-"+parts[1]);
     if(el){if(el.tagName==="DETAILS")el.open=true;el.scrollIntoView();return}
