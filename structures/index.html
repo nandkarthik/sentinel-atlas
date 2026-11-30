@@ -246,6 +246,22 @@ td code{font-family:var(--font-mono);font-size:.85em;background:var(--code-bg);p
 .lsteps{margin:0;padding-left:1.4rem;font-size:.88rem;display:grid;gap:.2rem}
 .lheap svg{min-width:460px}
 .ltl{max-width:680px}
+/* algorithm labs */
+.lab .dim{opacity:.3}
+.lab .nd.piv{stroke:var(--tok-bi);stroke-width:2.6}
+.lab .nd.rg{stroke:var(--accent);stroke-dasharray:4 3}
+.lab .nd.e{fill:none;stroke-dasharray:4 3}
+.lab .nd.att{fill:var(--bad-soft);stroke:var(--line)}
+.lab .nd.sq{fill:var(--surface)}
+.lout:empty{display:none}
+.lin.inl.lwide input{width:15em;max-width:56vw}
+.ltab tr.cur th,.ltab tr.cur td{background:var(--accent-soft)}
+.ldp{border-collapse:collapse;font-family:var(--font-mono);font-size:.85rem;font-variant-numeric:tabular-nums}
+.ldp th,.ldp td{min-width:2.1em;height:2.1em;padding:0 .2em;text-align:center;border:1px solid var(--line)}
+.ldp th{color:var(--ink-faint);font-weight:400;background:var(--surface)}
+.ldp td.src{background:var(--accent-soft)}
+.ldp td.acc{background:var(--accent-soft);box-shadow:inset 0 0 0 2px var(--accent);font-weight:600}
+.ldp td.ok{background:var(--ok-soft);color:var(--ok);font-weight:600}
 @media (max-width:640px){
   .lrow{grid-template-columns:1fr 3.5em;gap:.2rem .7rem}
   .lrow span{grid-column:1/-1}
@@ -6818,6 +6834,482 @@ DOCS.push(
 ]]
 );
 
+// ---- Algorithms: animated diagrams ----
+function OFF(s){return '<g opacity=".3">'+s+'</g>'}
+function EDt(x1,y1,x2,y2,c){var dx=x2-x1,dy=y2-y1,l=Math.sqrt(dx*dx+dy*dy)||1,k=17/l,r=function(v){return Math.round(v*10)/10};return ED(r(x1+dx*k),r(y1+dy*k),r(x2-dx*k),r(y2-dy*k),c)}
+VIS.alins=function(){
+  var x=145,y=26,w=70,F=[];
+  F.push([arrRow([4,2,5,1,3],x,y,w,{0:"ok"}),"Insertion sort: the left part is always sorted. It starts as just 4."]);
+  F.push([arrRow([2,4,5,1,3],x,y,w,{0:"acc",1:"ok"}),"Take 2. 4 is larger, so 4 shifts right and 2 drops in front of it."]);
+  F.push([arrRow([2,4,5,1,3],x,y,w,{0:"ok",1:"ok",2:"acc"}),"Take 5. It is already larger than 4: no shifts."]);
+  F.push([arrRow([1,2,4,5,3],x,y,w,{0:"acc",1:"ok",2:"ok",3:"ok"}),"Take 1. 5, 4 and 2 each shift right; 1 goes to the front."]);
+  F.push([arrRow([1,2,3,4,5],x,y,w,{0:"ok",1:"ok",2:"acc",3:"ok",4:"ok"}),"Take 3. 5 and 4 shift; 3 lands after 2."]);
+  F.push([arrRow([1,2,3,4,5],x,y,w,{0:"ok",1:"ok",2:"ok",3:"ok",4:"ok"}),"Sorted. O(n²) worst case, O(n) when nearly sorted. Stable, in place."]);
+  return FR(F,2.4,120,"Insertion sort: take the next item and shift larger items right until it fits");
+};
+VIS.almerge=function(){
+  var R=[[[6,3,8,1,5,2,7,4]],[[6,3,8,1],[5,2,7,4]],[[6,3],[8,1],[5,2],[7,4]],[[6],[3],[8],[1],[5],[2],[7],[4]],
+    [[3,6],[1,8],[2,5],[4,7]],[[1,3,6,8],[2,4,5,7]],[[1,2,3,4,5,6,7,8]]];
+  var C=["Merge sort: split in half, sort each half, merge the two sorted halves.","Split into halves.","Split again.",
+    "One item each. A single item is already sorted.","Merge pairs: compare the two fronts, take the smaller.",
+    "Merge 3 6 with 1 8: take 1, 3, 6, 8. Same for the right side.","Last merge. log n levels × n work each = O(n log n) always. O(n) extra space, stable."];
+  function row(g,y,c){var cw=30,gap=12,tot=8*cw+(g.length-1)*gap,x=320-tot/2,s="";g.forEach(function(p){p.forEach(function(v){s+=CL(x,y,cw-2,26,v,c);x+=cw});x+=gap});return s}
+  var F=[];
+  for(var k=0;k<R.length;k++){
+    var b="";
+    for(var r=0;r<=k;r++){var y=12+r*36;b+=T(20,y+18,r===0?"start":r<4?"split":"merge","s")+row(R[r],y,r===k?"acc":r>=4?"ok":"")}
+    F.push([b,C[k]]);
+  }
+  return FR(F,2.6,300,"Merge sort: split down to single items, then merge sorted runs back up");
+};
+VIS.alquick=function(){
+  var a=[7,2,9,4,1,8,5],n=7,p=5,x=96,y=30,w=64,i=0,F=[];
+  function fr(j,cap,fin){
+    var hi={},s;for(var k=0;k<i;k++) hi[k]="ok";
+    if(j!=null&&j>=i) hi[j]="acc";
+    hi[fin?i:n-1]=fin?"acc ov":"ov";
+    s=arrRow(a,x,y,w,hi,false);
+    var lab={};function add(k,t){lab[k]=(lab[k]?lab[k]+" ":"")+t}
+    if(!fin){add(i,"i");if(j!=null) add(j,"j")}
+    for(var k2 in lab) s+=T(x+k2*w+w/2,y+54,lab[k2],"b","middle");
+    s+=T(x+(n-1)*w+w/2,y-10,"pivot","s","middle");
+    F.push([s,cap]);
+  }
+  fr(null,"Quick sort partition: pivot = last item, 5. Left of i holds items smaller than the pivot.");
+  for(var j=0;j<n-1;j++){
+    if(a[j]<p){var t=a[i];a[i]=a[j];a[j]=t;i++;fr(j,"j = "+j+": "+a[i-1]+" < 5, swap it to the left part. i moves to "+i+".")}
+    else fr(j,"j = "+j+": "+a[j]+" ≥ 5, leave it on the right.");
+  }
+  var t2=a[i];a[i]=a[n-1];a[n-1]=t2;
+  fr(null,"Pivot to index "+i+": smaller left, larger right. Recurse. O(n log n) avg, O(n²) worst.",true);
+  return FR(F,2.2,130,"Quick sort: partition around a pivot, then sort each side");
+};
+VIS.albs=function(){
+  var a=[2,5,8,12,16,23,38,56,72,91],x=40,y=36,w=56,F=[];
+  function fr(lo,hi,mid,found,cap){
+    var s=T(20,18,"target 23","b");
+    a.forEach(function(v,i){
+      var c=CL(x+i*w,y,w,34,v,i===mid?(found?"ok":"acc"):"")+IX(x+i*w,y+50,w,i);
+      s+=(i<lo||i>hi)?OFF(c):c;
+      var L=[];if(i===lo)L.push("lo");if(i===mid)L.push("mid");if(i===hi)L.push("hi");
+      if(L.length) s+=T(x+i*w+w/2,y+70,L.join(" "),"b","middle");
+    });
+    F.push([s,cap]);
+  }
+  fr(0,9,null,false,"Binary search needs sorted input. 23 is somewhere between lo and hi.");
+  fr(0,9,4,false,"mid = 4: 16 < 23, so 23 is right of mid. Next lo = 5.");
+  fr(5,9,7,false,"mid = 7: 56 > 23, so go left. Next hi = 6.");
+  fr(5,6,5,true,"mid = 5: found 23.");
+  fr(5,6,5,true,"3 looks, not 10. Each halves the range: O(log n). A million items: about 20 looks.");
+  return FR(F,2.6,150,"Binary search: compare with the middle and throw away half each step");
+};
+VIS.altwo=function(){
+  var a=[1,3,4,6,8,11],x=128,y=36,w=64,F=[];
+  function fr(L,R,found,cap){
+    var s=T(20,18,"sorted, target 10","b");
+    a.forEach(function(v,i){
+      var c=CL(x+i*w,y,w,34,v,(i===L||i===R)?(found?"ok":"acc"):"");
+      s+=(L!=null&&(i<L||i>R))?OFF(c):c;
+      var t=[];if(i===L)t.push("L");if(i===R)t.push("R");
+      if(t.length) s+=T(x+i*w+w/2,y+56,t.join(" "),"b","middle");
+    });
+    F.push([s,cap]);
+  }
+  fr(null,null,false,"Pair that sums to 10. L starts at the left end, R at the right end.");
+  fr(0,5,false,"1 + 11 = 12 > 10: too big. Move R left.");
+  fr(0,4,false,"1 + 8 = 9 < 10: too small. Move L right.");
+  fr(1,4,false,"3 + 8 = 11 > 10: move R left.");
+  fr(1,3,false,"3 + 6 = 9 < 10: move L right.");
+  fr(2,3,true,"4 + 6 = 10. Each step rules out one item for good: O(n), no extra memory.");
+  return FR(F,2.4,130,"Two pointers: move the left or right pointer depending on the sum");
+};
+VIS.alwin=function(){
+  var s="pwwkew",x=152,y=36,w=56,F=[],L=0,best=0,bs="",last={};
+  function fr(R,cap){
+    var b="",win=R==null?"":s.slice(L,R+1);
+    b+=T(20,18,R==null?"longest substring with no repeated letter":"window “"+win+"” · best "+best+" “"+bs+"”","b");
+    for(var i=0;i<s.length;i++){
+      b+=CL(x+i*w,y,w,34,s[i],R!=null&&i>=L&&i<=R?(i===R?"acc ov":"acc"):"")+IX(x+i*w,y+50,w,i);
+      var t=[];if(R!=null&&i===L)t.push("L");if(i===R)t.push("R");
+      if(t.length) b+=T(x+i*w+w/2,y+70,t.join(" "),"b","middle");
+    }
+    F.push([b,cap]);
+  }
+  fr(null,"R adds a letter. If it is already in the window, L jumps past its last copy.");
+  for(var R=0;R<s.length;R++){
+    var c=s[R],cap;
+    if(last[c]!=null&&last[c]>=L){L=last[c]+1;cap="“"+c+"” is already in the window at "+last[c]+": move L to "+L+"."}
+    else cap="“"+c+"” is new: the window grows.";
+    last[c]=R;
+    if(R-L+1>best){best=R-L+1;bs=s.slice(L,R+1);cap+=" New best: "+best+"."}
+    fr(R,cap);
+  }
+  fr(s.length-1,"Answer 3 (“wke”). L and R only move right, so the scan is O(n).");
+  return FR(F,2.4,150,"Sliding window: grow on the right, shrink on the left when a rule breaks");
+};
+VIS.alint=function(){
+  var I=[[1,3],[2,6],[8,10],[9,12],[15,18]],F=[],X=function(v){return 60+v*26};
+  function bar(a,b,y,c,lab){return '<rect class="nd '+(c||"")+'" x="'+X(a)+'" y="'+y+'" width="'+(X(b)-X(a))+'" height="16" rx="3"/>'+(lab?T(X(b)+6,y+12,lab,"s"):"")}
+  function fr(cur,M,cap){
+    var s="";
+    I.forEach(function(v,k){s+=bar(v[0],v[1],10+k*22,k===cur?"acc":(cur!=null&&k<cur)?"":"", "["+v[0]+", "+v[1]+"]")});
+    s+='<path class="ln" d="M'+X(0)+' 128 L'+X(20)+' 128"/>';
+    for(var t=0;t<=20;t+=2) s+=T(X(t),142,t,"s","middle");
+    s+=T(20,166,"merged","s");
+    M.forEach(function(m,k){s+=bar(m[0],m[1],154,k===M.length-1&&cur!=null?"acc":"ok")});
+    F.push([s,cap]);
+  }
+  fr(null,[],"Merge overlapping intervals: sort by start, then sweep once.");
+  fr(0,[[1,3]],"Take [1, 3]: it starts the first merged block.");
+  fr(1,[[1,6]],"[2, 6] starts at 2 ≤ 3, the block’s end: overlap. Extend the block to 6.");
+  fr(2,[[1,6],[8,10]],"8 > 6: no overlap. Start a new block.");
+  fr(3,[[1,6],[8,12]],"9 ≤ 10: overlap. Extend to 12.");
+  fr(4,[[1,6],[8,12],[15,18]],"15 > 12: new block.");
+  fr(null,[[1,6],[8,12],[15,18]],"Result [1, 6] [8, 12] [15, 18]. Sort O(n log n), sweep O(n).");
+  return FR(F,2.4,200,"Merge intervals: sort by start and extend the current block while intervals overlap");
+};
+VIS.aldp=function(){
+  var dp=[0,1,2,1,1,2,2],how=["","1","1 + 1","3","4","4 + 1","3 + 3"],x=96,y=46,w=64,F=[];
+  function fr(n,src,cap,all){
+    var v=dp.map(function(d,i){return i<=n?d:""}),hi={};
+    src.forEach(function(i){hi[i]="acc"});
+    if(n>=0) hi[n]=all?"ok":"ok";
+    if(all) for(var i=0;i<dp.length;i++) hi[i]="ok";
+    F.push([T(20,20,"coins 1, 3, 4 · dp[a] = fewest coins that make amount a","b")+arrRow(v,x,y,w,hi),cap]);
+  }
+  fr(0,[],"dp[0] = 0: no coins make 0. Fill left to right; each cell uses cells already filled.");
+  for(var a=1;a<=6;a++){
+    var src=[1,3,4].filter(function(c){return c<=a}).map(function(c){return a-c});
+    fr(a,src,"dp["+a+"] = 1 + min("+src.map(function(i){return "dp["+i+"]"}).join(", ")+") = 1 + min("+src.map(function(i){return dp[i]}).join(", ")+") = "+dp[a]+"  ("+how[a]+")");
+  }
+  fr(6,[],"Greedy takes 4 + 1 + 1 = 3 coins; DP finds 3 + 3 = 2. Cost O(amount × coins).",true);
+  return FR(F,2.6,140,"Dynamic programming: fill a table where each cell reuses smaller answers");
+};
+VIS.aldij=function(){
+  var P={A:[80,96],B:[230,40],C:[230,152],D:[400,96],E:[550,96]},
+    E=[["A","B",4],["A","C",1],["C","B",2],["B","D",5],["C","D",8],["D","E",3]],F=[],h=280;
+  function fr(d,done,cur,act,tree,q,cap){
+    var s="";
+    E.forEach(function(e){
+      var k=e[0]+e[1],a=P[e[0]],b=P[e[1]],c=act.indexOf(k)>=0?"acc":tree.indexOf(k)>=0?"ok":"";
+      s+=EDt(a[0],a[1],b[0],b[1],c);
+      var mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;
+      s+=k==="CB"?T(mx+8,my+4,e[2],"b"):T(mx,my-7,e[2],"b","middle");
+    });
+    for(var n in P){
+      s+=ND(P[n][0],P[n][1],n,n===cur?"acc":done.indexOf(n)>=0?"ok":"");
+      var v=d[n]==null?"∞":d[n];
+      s+=n==="C"?T(P[n][0],P[n][1]+36,"dist "+v,"s","middle"):T(P[n][0],P[n][1]-26,"dist "+v,"s","middle");
+    }
+    s+=T(20,232,"queue:","b");
+    q.forEach(function(it,i){s+=CL(90+i*74,212,68,28,it[0]+" "+it[1],it[2]?"bad":i===0?"acc":"")});
+    F.push([s,cap]);
+  }
+  fr({A:0},[],"",[],[],[["A",0]],"Dijkstra from A: dist(A) = 0, every other node ∞. The queue holds (node, distance).");
+  fr({A:0,B:4,C:1},["A"],"A",["AB","AC"],[],[["C",1],["B",4]],"Pop A (0). Relax its edges: C = 0 + 1 = 1, B = 0 + 4 = 4.");
+  fr({A:0,B:3,C:1,D:9},["A","C"],"C",["CB","CD"],["AC"],[["B",3],["B",4,1],["D",9]],"Pop C (1), the closest. Via C, B costs 1 + 2 = 3 < 4: update. D = 1 + 8 = 9.");
+  fr({A:0,B:3,C:1,D:8},["A","C","B"],"B",["BD"],["AC","CB"],[["B",4,1],["D",8],["D",9,1]],"Pop B (3). D via B = 3 + 5 = 8 < 9: update.");
+  fr({A:0,B:3,C:1,D:8},["A","C","B"],"",[],["AC","CB","BD"],[["D",8],["D",9,1]],"Pop B (4): B is already final, so skip this stale entry (lazy deletion).");
+  fr({A:0,B:3,C:1,D:8,E:11},["A","C","B","D"],"D",["DE"],["AC","CB","BD"],[["D",9,1],["E",11]],"Pop D (8). E = 8 + 3 = 11.");
+  fr({A:0,B:3,C:1,D:8,E:11},["A","C","B","D","E"],"",[],["AC","CB","BD","DE"],[],"Done. A → C → B → D → E costs 11. A popped node is final because weights are ≥ 0.");
+  return FR(F,2.8,h,"Dijkstra: pop the closest node from a priority queue and relax its edges");
+};
+VIS.alsub=function(){
+  var LV=[30,90,150,210],F=[];
+  function pos(d,j){return [(j+0.5)*640/Math.pow(2,d),LV[d]]}
+  function label(d,j){var s=[];for(var k=0;k<d;k++){if(!((j>>(d-1-k))&1)) s.push(k+1)}return "{"+s.join(",")+"}"}
+  var PATH={"0,0":1,"1,0":1,"2,1":1,"3,2":1};
+  function fr(D,hl,cap){
+    var e="",n="";
+    for(var d=0;d<=D;d++) for(var j=0;j<Math.pow(2,d);j++){
+      var p=pos(d,j);
+      if(d>0){var q=pos(d-1,j>>1),on=hl&&PATH[d+","+j]&&PATH[(d-1)+","+(j>>1)];e+=ED(q[0],q[1]+14,p[0],p[1]-14,on?"ok":"");
+        if(d<=2) e+=T((q[0]+p[0])/2+(j&1?8:-8),(q[1]+p[1])/2,(j&1?"skip ":"take ")+d,"s",j&1?"start":"end")}
+      var c=hl?(PATH[d+","+j]?"ok":""):(d===D&&D>0?"acc":"");
+      n+=CL(p[0]-32,p[1]-14,64,28,label(d,j),c);
+    }
+    F.push([e+n,cap]);
+  }
+  fr(0,false,"Subsets of [1, 2, 3]. Backtracking makes one choice per level: take the item or skip it.");
+  fr(1,false,"Item 1: take it (left) or skip it (right).");
+  fr(2,false,"Item 2: the same choice on each branch.");
+  fr(3,false,"Item 3. Each leaf is one subset: 2³ = 8. The work is O(2ⁿ).");
+  fr(3,true,"DFS: choose, recurse, undo. This path takes 1, skips 2, takes 3 = {1,3}.");
+  return FR(F,2.6,270,"Backtracking: a take-or-skip choice tree for subsets");
+};
+VIS.alq=function(){
+  var x0=230,y0=14,c=44,F=[];
+  function fr(Q,cur,fail,cap){
+    var s="";
+    for(var r=0;r<4;r++){
+      s+=T(x0-12,y0+r*c+c/2+4,"row "+r,"s","end");
+      for(var k=0;k<4;k++){
+        var q=Q[r]===k,cl=q?(r===cur?"acc":"ok"):(r===fail?"bad":"");
+        s+=CL(x0+k*c,y0+r*c,c-2,c-2,q?"Q":(r===fail?"×":""),cl);
+      }
+    }
+    F.push([s,cap]);
+  }
+  fr([0],0,-1,"4-Queens, one queen per row. Row 0: place at column 0.");
+  fr([0,2],1,-1,"Row 1: columns 0 and 1 are attacked. Column 2 is safe.");
+  fr([0,2],-1,2,"Row 2: every column is attacked. Dead end, so backtrack.");
+  fr([0,3],1,-1,"Undo row 1 and try its next column: 3.");
+  fr([0,3,1],2,-1,"Row 2: column 1 is safe.");
+  fr([0,3,1],-1,3,"Row 3: no safe column. Backtrack again.");
+  fr([1],0,-1,"Rows 2 and 1 run out of columns. Undo back to row 0 and try column 1.");
+  fr([1,3],1,-1,"Row 1: column 3 is the only safe one.");
+  fr([1,3,0,2],-1,-1,"Rows 2 and 3 fit at columns 0 and 2. Solved: pruning skipped most of the 4⁴ = 256 boards.");
+  return FR(F,2.4,230,"N-Queens: place row by row and undo when a row has no safe column");
+};
+
+DOCS.push(
+["sd-al-pick","Algorithms: pick the technique","the clue in the problem points to the technique","",[
+  ["Clue in the problem → technique",
+    table(["Clue","Technique","Cost"],[
+      ["Sorted array; find a value or a boundary","Binary search","O(log n)"],
+      ["&ldquo;Smallest X that works&rdquo;, and the check is yes/no and monotonic","Binary search on the answer","O(n log range)"],
+      ["Pair or triple with a target sum in a sorted array","Two pointers","O(n)"],
+      ["Longest or shortest contiguous run that obeys a rule","Sliding window","O(n)"],
+      ["Many range-sum queries","Prefix sums","O(1) per query"],
+      ["Top k, k-th largest, merge k lists, running median","Heap","O(n log k)"],
+      ["Shortest path, no weights","BFS","O(V + E)"],
+      ["Shortest path, weights ≥ 0","Dijkstra","O((V + E) log V)"],
+      ["Order tasks with dependencies","Topological sort","O(V + E)"],
+      ["Connected groups; merge sets","Union-find or DFS","about O(1) per union"],
+      ["Intervals: merge, rooms, scheduling","Sort, then sweep or greedy","O(n log n)"],
+      ["Count the ways, min or max cost, choices that repeat","Dynamic programming","states × work per state"],
+      ["All combinations, permutations, board fills","Backtracking","exponential; prune"],
+      ["Next greater or smaller element","Monotonic stack","O(n)"],
+      ["Prefix lookups, autocomplete","Trie","O(word length)"]
+    ])],
+  ["Input size → the complexity that fits",
+    table(["n up to","Aim for","Typical shape"],[
+      ["12","O(n!)","permutations"],
+      ["25","O(2ⁿ)","subsets, bitmask DP"],
+      ["500","O(n³)","triple loop, interval DP"],
+      ["5,000","O(n²)","double loop, 2-D DP"],
+      ["10⁶","O(n log n) or O(n)","sort, heap, two pointers, hash map"],
+      ["10⁹ and up","O(log n) or O(1)","binary search, math"]
+    ])],
+  ["Say it",
+    ul([
+      "&ldquo;Brute force first, with its cost. Then I name the repeated work and pick the structure that removes it.&rdquo;",
+      "&ldquo;n is 10⁵, so O(n²) is too slow; I need O(n log n): sort plus a sweep, or a heap.&rdquo;"
+    ])]
+]],
+
+["sd-al-sort","Sorting","insertion, merge, quick, heap; stability; what each language uses","almerge",[
+  ["Animation: insertion sort",vis("alins")],
+  ["Animation: merge sort",vis("almerge")],
+  ["Animation: quick sort partition",vis("alquick")],
+  ["Compare",
+    table(["Algorithm","Best","Average","Worst","Extra space","Stable"],[
+      ["Bubble","O(n)","O(n²)","O(n²)","O(1)","Yes"],
+      ["Insertion","O(n)","O(n²)","O(n²)","O(1)","Yes"],
+      ["Selection","O(n²)","O(n²)","O(n²)","O(1)","No"],
+      ["Merge","O(n log n)","O(n log n)","O(n log n)","O(n)","Yes"],
+      ["Quick (random pivot)","O(n log n)","O(n log n)","O(n²)","O(log n) stack","No"],
+      ["Heap","O(n log n)","O(n log n)","O(n log n)","O(1)","No"],
+      ["Counting / radix","O(n + k)","O(n + k)","O(n + k)","O(n + k)","Yes"],
+      ["Timsort","O(n)","O(n log n)","O(n log n)","O(n)","Yes"]
+    ])],
+  ["Which one",
+    ul([
+      "<b>Tiny or nearly sorted:</b> insertion sort.",
+      "<b>Need stable, linked lists, or data bigger than memory:</b> merge sort (external sort merges sorted runs from disk).",
+      "<b>Fast in place on average:</b> quick sort with a random or median-of-three pivot.",
+      "<b>Guaranteed O(n log n) with O(1) space:</b> heap sort.",
+      "<b>Small integer keys:</b> counting or radix sort, O(n + k). Comparison sorts can&rsquo;t beat O(n log n).",
+      "<b>Stable</b> means equal keys keep their order, so you can sort by city, then stably by name."
+    ])],
+  ["What the libraries use",
+    table(["Language","Call","Algorithm","Stable"],[
+      ["Python","<code>sorted</code>, <code>list.sort</code>","Timsort","Yes"],
+      ["Java","<code>Arrays.sort(int[])</code>","dual-pivot quicksort","n/a (primitives)"],
+      ["Java","<code>Arrays.sort(Object[])</code>, <code>List.sort</code>","Timsort","Yes"],
+      ["C++","<code>std::sort</code> / <code>std::stable_sort</code>","introsort / merge sort","No / Yes"],
+      ["Go","<code>slices.Sort</code>, <code>sort.Slice</code> / <code>slices.SortStableFunc</code>","pdqsort / insertion + merge","No / Yes"],
+      ["Scala","<code>sorted</code>, <code>sortBy</code>","Java&rsquo;s object sort","Yes"]
+    ])],
+  ["Code",codeBlk(["def merge_sort(a):", "    if len(a) <= 1:", "        return a", "    mid = len(a) // 2", "    left, right = merge_sort(a[:mid]), merge_sort(a[mid:])", "    out, i, j = [], 0, 0", "    while i < len(left) and j < len(right):", "        if left[i] <= right[j]:        # <= keeps it stable", "            out.append(left[i]); i += 1", "        else:", "            out.append(right[j]); j += 1", "    return out + left[i:] + right[j:]", "", "def partition(a, lo, hi):           # Lomuto: pivot is a[hi]", "    p, i = a[hi], lo", "    for j in range(lo, hi):", "        if a[j] < p:", "            a[i], a[j] = a[j], a[i]", "            i += 1", "    a[i], a[hi] = a[hi], a[i]", "    return i                        # pivot's final index", "", "def quick_sort(a, lo=0, hi=None):", "    if hi is None:", "        hi = len(a) - 1", "    if lo < hi:", "        k = partition(a, lo, hi)", "        quick_sort(a, lo, k - 1)", "        quick_sort(a, k + 1, hi)"])],
+  ["Say it",
+    ul([
+      "&ldquo;I&rsquo;ll use the built-in sort: O(n log n), and stable in Python and for Java objects.&rdquo;",
+      "&ldquo;Quick sort is O(n²) only with bad pivots; a random pivot makes that unlikely. Merge sort is always O(n log n) but needs O(n) extra space.&rdquo;"
+    ])]
+]],
+
+["sd-al-bsearch","Binary search","exact match, lower bound, search on the answer, rotated arrays","albs",[
+  ["Animation",vis("albs")],
+  ["Variants",
+    table(["Variant","Loop","Move","Returns"],[
+      ["Exact match","<code>lo &lt;= hi</code>, hi = n − 1","a[mid] &lt; t: lo = mid + 1; a[mid] &gt; t: hi = mid − 1","mid, or −1"],
+      ["Lower bound: first index with a[i] ≥ t","<code>lo &lt; hi</code>, hi = n","a[mid] &lt; t: lo = mid + 1; else hi = mid","lo (n if none)"],
+      ["Upper bound: first index with a[i] &gt; t","<code>lo &lt; hi</code>, hi = n","a[mid] ≤ t: lo = mid + 1; else hi = mid","lo"],
+      ["On the answer: smallest x where ok(x)","<code>lo &lt; hi</code> over values","ok(mid): hi = mid; else lo = mid + 1","lo"],
+      ["Rotated sorted array","<code>lo &lt;= hi</code>","one half is sorted; go there if t lies inside it, else the other half","index or −1"]
+    ])],
+  ["Rules that avoid bugs",
+    ul([
+      "Pick one convention, closed <code>[lo, hi]</code> or half-open <code>[lo, hi)</code>, and keep it in the loop test and the moves.",
+      "Every pass must shrink the range, or the loop never ends.",
+      "<code>mid = lo + (hi - lo) / 2</code> avoids integer overflow in Java, C++ and Go.",
+      "Count of t = upper bound − lower bound.",
+      "Libraries: Python <code>bisect_left</code> / <code>bisect_right</code>; Java <code>Arrays.binarySearch</code> (returns −(insertion point) − 1 when missing); C++ <code>lower_bound</code> / <code>upper_bound</code>; Go <code>sort.Search</code>, <code>slices.BinarySearch</code>."
+    ])],
+  ["Search on the answer",
+    ul([
+      "Use it when the question is &ldquo;smallest capacity, speed or time that works&rdquo; and bigger always works if smaller does.",
+      "Example: ship packages in D days. lo = heaviest package, hi = total weight. ok(cap) simulates the days greedily in O(n). Total O(n log total).",
+      "Same shape: Koko eating bananas, split array largest sum, minimum days to make bouquets."
+    ])],
+  ["Code",codeBlk(["def lower_bound(a, t):          # first i with a[i] >= t", "    lo, hi = 0, len(a)", "    while lo < hi:", "        mid = (lo + hi) // 2", "        if a[mid] < t:", "            lo = mid + 1", "        else:", "            hi = mid", "    return lo", "", "def ship_within(weights, days):  # binary search on the answer", "    def ok(cap):", "        need, load = 1, 0", "        for w in weights:", "            if load + w > cap:", "                need, load = need + 1, 0", "            load += w", "        return need <= days", "    lo, hi = max(weights), sum(weights)", "    while lo < hi:", "        mid = (lo + hi) // 2", "        if ok(mid):", "            hi = mid", "        else:", "            lo = mid + 1", "    return lo"])],
+  ["Say it",
+    ul([
+      "&ldquo;The input is sorted, so binary search: O(log n). I&rsquo;ll use the half-open lower-bound form so duplicates are handled.&rdquo;",
+      "&ldquo;The check is monotonic, so I can binary search the answer instead of trying every value.&rdquo;"
+    ])]
+]],
+
+["sd-al-twoptr","Two pointers & sliding window","opposite ends, fast and slow, fixed and variable windows","alwin",[
+  ["Animation: two pointers",vis("altwo")],
+  ["Animation: sliding window",vis("alwin")],
+  ["Patterns",
+    table(["Pattern","How the pointers move","Typical problems"],[
+      ["Opposite ends","L = 0, R = n − 1; move one inward each step","pair sum in a sorted array, 3Sum, container with most water, valid palindrome"],
+      ["Fast and slow","slow moves 1, fast moves 2","cycle in a linked list, middle node, cycle start"],
+      ["Read and write","read scans everything; write keeps what stays","remove duplicates in place, move zeros"],
+      ["Fixed window","add the item entering, drop the one leaving","max sum of k items, moving average"],
+      ["Variable window","grow R; shrink L while the window breaks the rule","longest substring without repeats, minimum window substring, at most k distinct"]
+    ])],
+  ["Why it is O(n)",
+    ul([
+      "Each pointer only moves forward and at most n times, so the total work is O(n) even with an inner while loop.",
+      "Window state lives in a hash map or counts array, updated in O(1) as items enter and leave.",
+      "Negative numbers break &ldquo;shrink while the sum is too big&rdquo;. Use prefix sums plus a hash map instead (subarray sum equals k)."
+    ])],
+  ["Code",codeBlk(["def longest_unique(s):", "    last, left, best = {}, 0, 0", "    for right, ch in enumerate(s):", "        if last.get(ch, -1) >= left:", "            left = last[ch] + 1       # jump past the repeat", "        last[ch] = right", "        best = max(best, right - left + 1)", "    return best", "", "def pair_sum(a, target):           # a is sorted", "    lo, hi = 0, len(a) - 1", "    while lo < hi:", "        s = a[lo] + a[hi]", "        if s == target:", "            return lo, hi", "        if s < target:", "            lo += 1", "        else:", "            hi -= 1", "    return None"])],
+  ["Say it",
+    ul([
+      "&ldquo;Contiguous range with a rule: sliding window. Each index enters and leaves once, so O(n).&rdquo;",
+      "&ldquo;The array is sorted, so two pointers find the pair in O(n) with O(1) memory instead of a hash set.&rdquo;"
+    ])]
+]],
+
+["sd-al-greedy","Greedy & intervals","merge, schedule, meeting rooms; when greedy is safe","alint",[
+  ["Animation: merge intervals",vis("alint")],
+  ["Interval problems",
+    table(["Problem","Sort by","Then"],[
+      ["Merge overlapping intervals","start","extend the last block while start ≤ its end"],
+      ["Most non-overlapping (activity selection)","end","take each interval that starts at or after the last taken end"],
+      ["Fewest removals to stop overlaps","end","n − most non-overlapping"],
+      ["Meeting rooms needed","start","min-heap of end times; pop ends ≤ start; the peak heap size is the answer"],
+      ["Insert an interval","already sorted","copy the ones before, merge the overlapping ones, copy the rest"],
+      ["Fewest arrows to burst balloons","end","shoot at each end; skip intervals that contain it"]
+    ])],
+  ["When greedy is safe",
+    ul([
+      "A local best choice never needs undoing. Check it with an exchange argument: swap any optimal choice for the greedy one and show it is no worse.",
+      "It fails for coins 1, 3, 4 and amount 6: greedy picks 4 + 1 + 1 (3 coins), but 3 + 3 uses 2. Use DP there.",
+      "0/1 knapsack needs DP; fractional knapsack is greedy by value per weight.",
+      "Other greedy classics: jump game (track the farthest reach), gas station, task scheduler, Huffman coding, Kruskal and Prim for spanning trees."
+    ])],
+  ["Code",codeBlk(["def merge(intervals):", "    out = []", "    for s, e in sorted(intervals):", "        if out and s <= out[-1][1]:", "            out[-1][1] = max(out[-1][1], e)", "        else:", "            out.append([s, e])", "    return out", "", "import heapq", "def rooms(meetings):", "    ends = []                       # min-heap of end times", "    for s, e in sorted(meetings):", "        if ends and ends[0] <= s:", "            heapq.heappop(ends)     # a room frees up", "        heapq.heappush(ends, e)", "    return len(ends)"])],
+  ["Say it",
+    ul([
+      "&ldquo;Sort by start to merge; sort by end to fit the most intervals.&rdquo;",
+      "&ldquo;Greedy works here because taking the earliest end leaves the most room for the rest.&rdquo;"
+    ])]
+]],
+
+["sd-al-dp","Dynamic programming","state, transition, order; the classic tables","aldp",[
+  ["Animation: coin change",vis("aldp")],
+  ["Recipe",
+    "<ol><li><b>State:</b> say what <code>dp[i]</code> (or <code>dp[i][j]</code>) means in words.</li><li><b>Transition:</b> build it from smaller states.</li><li><b>Base cases:</b> the smallest inputs.</li><li><b>Order:</b> fill so every cell&rsquo;s inputs are ready (or memoize a recursion).</li><li><b>Answer:</b> name the cell that holds it.</li></ol>"],
+  ["Classic problems",
+    table(["Problem","State","Transition","Cost"],[
+      ["Climbing stairs","ways to reach step i","dp[i−1] + dp[i−2]","O(n), O(1) space"],
+      ["House robber","best total up to house i","max(dp[i−1], dp[i−2] + v[i])","O(n)"],
+      ["Coin change, fewest coins","fewest coins for amount a","1 + min(dp[a − c])","O(amount × coins)"],
+      ["Coin change, number of ways","ways to make a","coins in the outer loop: dp[a] += dp[a − c]","O(amount × coins)"],
+      ["0/1 knapsack","best value within capacity w","capacity loop downward: max(dp[w], dp[w − wt] + val)","O(n × W)"],
+      ["Longest increasing subsequence","LIS ending at i","1 + max dp[j] for j &lt; i, a[j] &lt; a[i]","O(n²); O(n log n) with tails + binary search"],
+      ["Longest common subsequence","LCS of a[:i], b[:j]","equal: diagonal + 1; else max(up, left)","O(m × n)"],
+      ["Edit distance","edits to turn a[:i] into b[:j]","equal: diagonal; else 1 + min(diagonal, up, left)","O(m × n)"],
+      ["Grid paths","paths to cell (i, j)","up + left","O(m × n)"],
+      ["Word break","can s[:i] be split","any dp[j] with s[j:i] in the dictionary","O(n²)"]
+    ])],
+  ["Top-down or bottom-up",
+    ul([
+      "<b>Top-down</b>: a recursion plus a cache (<code>@lru_cache</code>). Quick to write; only visits states it needs; deep inputs can hit the recursion limit.",
+      "<b>Bottom-up</b>: loops over a table. No recursion; you can keep just the last row to cut memory.",
+      "Spot DP when the question says &ldquo;count the ways&rdquo;, &ldquo;min or max cost&rdquo; or &ldquo;is it possible&rdquo;, and the same subproblem comes up on different paths."
+    ])],
+  ["Code",codeBlk(["from functools import lru_cache", "", "def coin_change(coins, amount):     # bottom-up", "    INF = float('inf')", "    dp = [0] + [INF] * amount", "    for a in range(1, amount + 1):", "        for c in coins:", "            if c <= a:", "                dp[a] = min(dp[a], dp[a - c] + 1)", "    return dp[amount] if dp[amount] != INF else -1", "", "def edit_distance(a, b):            # top-down", "    @lru_cache(maxsize=None)", "    def go(i, j):                   # edits to turn a[:i] into b[:j]", "        if i == 0 or j == 0:", "            return i + j", "        if a[i - 1] == b[j - 1]:", "            return go(i - 1, j - 1)", "        return 1 + min(go(i - 1, j - 1),   # replace", "                       go(i - 1, j),       # delete", "                       go(i, j - 1))       # insert", "    return go(len(a), len(b))"])],
+  ["Say it",
+    ul([
+      "&ldquo;The brute force repeats the same subproblems, so I&rsquo;ll cache them. dp[a] is the fewest coins for amount a.&rdquo;",
+      "&ldquo;There are amount × coins states with O(1) work each, so O(amount × coins) time and O(amount) space.&rdquo;"
+    ])]
+]],
+
+["sd-al-dijkstra","Shortest paths","BFS, Dijkstra, Bellman-Ford, A*, Floyd-Warshall","aldij",[
+  ["Animation: Dijkstra",vis("aldij")],
+  ["Which algorithm",
+    table(["Graph","Algorithm","Cost","Notes"],[
+      ["No weights","BFS","O(V + E)","first arrival is the shortest"],
+      ["Weights 0 or 1","0-1 BFS with a deque","O(V + E)","0-edges to the front, 1-edges to the back"],
+      ["Weights ≥ 0","Dijkstra with a heap","O((V + E) log V)","a popped node is final"],
+      ["Some negative weights","Bellman-Ford","O(V × E)","relax every edge V − 1 times; any change after that means a negative cycle"],
+      ["DAG","topological order, then relax","O(V + E)","handles negative weights"],
+      ["All pairs, small V","Floyd-Warshall","O(V³)","DP over the middle node k"],
+      ["Map with a distance estimate","A*","at most Dijkstra&rsquo;s work","priority = distance so far + estimate; the estimate must never overestimate"]
+    ])],
+  ["Details that come up",
+    ul([
+      "<b>Lazy deletion:</b> push a new entry when a distance improves; when you pop one larger than the best known, skip it.",
+      "Keep <code>prev[node]</code> to rebuild the path, walking back from the target.",
+      "Stop early when the target is popped if you only need one destination.",
+      "Negative edges break Dijkstra: a node already popped could later get cheaper."
+    ])],
+  ["Code",codeBlk(["import heapq", "", "def dijkstra(graph, src):          # graph[u] = [(v, w), ...]", "    dist, prev = {src: 0}, {}", "    pq = [(0, src)]", "    while pq:", "        d, u = heapq.heappop(pq)", "        if d > dist[u]:", "            continue                 # stale entry", "        for v, w in graph[u]:", "            nd = d + w", "            if nd < dist.get(v, float('inf')):", "                dist[v], prev[v] = nd, u", "                heapq.heappush(pq, (nd, v))", "    return dist, prev"])],
+  ["Say it",
+    ul([
+      "&ldquo;Weights are non-negative, so Dijkstra with a min-heap: O((V + E) log V).&rdquo;",
+      "&ldquo;If every edge costs the same, plain BFS is enough and faster.&rdquo;"
+    ])]
+]],
+
+["sd-al-backtrack","Backtracking & recursion","choose, explore, undo; subsets, permutations, N-Queens","alq",[
+  ["Animation: subsets choice tree",vis("alsub")],
+  ["Animation: 4-Queens",vis("alq")],
+  ["Template",codeBlk(["def solve(items):", "    out, path = [], []", "    def backtrack(start):", "        out.append(path[:])            # record a copy", "        for i in range(start, len(items)):", "            if i > start and items[i] == items[i - 1]:", "                continue               # skip duplicates (items sorted)", "            path.append(items[i])      # choose", "            backtrack(i + 1)           # explore", "            path.pop()                 # undo", "    items.sort()", "    backtrack(0)", "    return out"])],
+  ["Classic problems",
+    table(["Problem","Choice at each step","Number of results"],[
+      ["Subsets","take or skip item i","2ⁿ"],
+      ["Permutations","any unused item","n!"],
+      ["Combinations, k of n","the next index after the last one used","C(n, k)"],
+      ["Combination sum","an item (reuse allowed); stop once the sum passes the target","depends on the target"],
+      ["N-Queens","a column for this row that no queen attacks","92 boards for n = 8"],
+      ["Sudoku","a digit for the next empty cell","prune by row, column and box"],
+      ["Word search in a grid","a neighbor cell; mark it visited, unmark on the way back","4 × 3^(L−1) paths per start"]
+    ])],
+  ["Pruning and recursion",
+    ul([
+      "Check constraints before recursing, not at the leaves.",
+      "Keep sets for O(1) conflict checks: N-Queens uses columns, r − c and r + c.",
+      "Sort first so duplicates sit together and can be skipped.",
+      "Recursion depth costs stack memory; Python&rsquo;s default limit is 1,000 frames.",
+      "Backtracking explores choices; divide and conquer splits the input (merge sort); DP caches repeated subproblems."
+    ])],
+  ["Say it",
+    ul([
+      "&ldquo;I&rsquo;ll build the answer one choice at a time and undo each choice after exploring it. There are 2ⁿ subsets, so that is the floor.&rdquo;",
+      "&ldquo;I prune as soon as a partial answer breaks a rule, which cuts most of the tree.&rdquo;"
+    ])]
+]]
+);
+
 DOCS.push(
 ["sd-w-url","Walkthrough: URL shortener","short codes, redirects, ID generation, caching, analytics","url",[
   ["Animation: a redirect",vis("url")],
@@ -7918,6 +8410,7 @@ var DGROUPS=[
   ["Messaging, APIs & networking",["sd-async","sd-v-queue","sd-api","sd-http","sd-net","sd-proto"]],
   ["Modularity & splitting services",["sd-modular","sd-split","sd-micro"]],
   ["Data structures: what you can do",["sd-ds-linear","sd-ds-hash","sd-ds-heap","sd-ds-bst","sd-ds-btree","sd-ds-trie","sd-ds-range","sd-ds-uf","sd-ds-graph"]],
+  ["Algorithms: how they work",["sd-al-pick","sd-al-sort","sd-al-bsearch","sd-al-twoptr","sd-al-greedy","sd-al-dp","sd-al-dijkstra","sd-al-backtrack"]],
   ["Web, auth & network",["sd-web","sd-auth","sd-tls","sd-netdesign","sd-security"]],
   ["Reliability & deployment",["sd-reliability","sd-retry","sd-v-fault","sd-v-region","sd-v-bg","sd-v-eks","sd-arch","sd-v-qps"]],
   ["Specialised systems",["sd-geo","sd-video","sd-upload"]],
@@ -7927,9 +8420,17 @@ var DGROUPS=[
   ["Put it together",["sd-structures","sd-classics"]]
 ];
 var SUGGEST=["concurrency vs parallelism","binary search","reverse a string","hash map","sort by key","itertools","functools","lru_cache","closure","decorator","generator","lambda","try catch","bfs","heap","two pointers","type check"];
-var DSUGGEST=["try it","concurrency vs parallelism","B-tree","B+ tree","AVL tree","heap","trie","union find","segment tree","BFS DFS","hash map","monolith to microservices","modular monolith","strangler fig","URL shortener","news feed","chat","SOLID","design patterns","parking lot","LRU cache","CAP theorem","retries","JWT","cookies","TLS","load balancer","cache","CDN","rate limit","DynamoDB","gRPC","protobuf","large file upload","geohash","blue green","kafka"];
+var DSUGGEST=["try it","sorting","binary search","sliding window","dynamic programming","dijkstra","backtracking","concurrency vs parallelism","B-tree","B+ tree","AVL tree","heap","trie","union find","segment tree","BFS DFS","hash map","monolith to microservices","modular monolith","strangler fig","URL shortener","news feed","chat","SOLID","design patterns","parking lot","LRU cache","CAP theorem","retries","JWT","cookies","TLS","load balancer","cache","CDN","rate limit","DynamoDB","gRPC","protobuf","large file upload","geohash","blue green","kafka"];
 var GIST={
-"sd-labs":["Estimate QPS, storage and bandwidth with the math shown","Watch keys move on a hash ring; fail replicas under a quorum","Drive a rate limiter, an LRU cache, a load balancer and a heap"],
+"sd-labs":["Estimate QPS, storage and bandwidth with the math shown","Watch keys move on a hash ring; fail replicas under a quorum","Drive a rate limiter, an LRU cache, a load balancer and a heap","Step through sorting, binary search, windows, edit distance, Dijkstra and N-Queens"],
+"sd-al-pick":["Read the clue: sorted means binary search, contiguous means window","Let n set the target: 10⁵ needs O(n log n)","Brute force first, then remove the repeated work"],
+"sd-al-sort":["Merge: O(n log n) always, stable, O(n) space","Quick: fast in place, O(n²) with bad pivots","Libraries: Timsort (Python, Java objects), introsort (C++), pdqsort (Go)"],
+"sd-al-bsearch":["Halve the range each step: O(log n)","Lower bound: first index with a[i] ≥ t","Search the answer when the check is monotonic"],
+"sd-al-twoptr":["Sorted pair sum: move L or R by the sum","Window: grow right, shrink left while the rule breaks","Each pointer moves forward only: O(n)"],
+"sd-al-greedy":["Merge intervals: sort by start, extend","Most intervals: sort by end, take earliest end","Prove it with an exchange argument; coins 1, 3, 4 need DP"],
+"sd-al-dp":["Name the state in words, then the transition","Coin change, knapsack, LIS, LCS, edit distance","Top-down memo or bottom-up table"],
+"sd-al-dijkstra":["No weights: BFS; weights ≥ 0: Dijkstra","Pop the closest; skip stale entries","Negative edges: Bellman-Ford"],
+"sd-al-backtrack":["Choose, explore, undo","Prune early: check rules before recursing","Subsets 2ⁿ, permutations n!"],
 "sd-approach":["Clarify requirements and scale first","Estimate QPS, storage and bandwidth","Draw boxes, then deep-dive the bottleneck"],
 "sd-numbers":["Memory 100 ns · SSD 100 \u00b5s · same-zone hop 0.5 ms","Disk seek 10 ms · cross-continent 150 ms","1 M requests a day is about 12 QPS"],
 "sd-pick":["SQL vs NoSQL, cache vs database, queue vs stream","Each row: pick this when, because that"],
@@ -8035,17 +8536,25 @@ var LABINFO={
   rate:["Rate limiter","Send single requests or bursts; a request that finds no token gets 429. Switch to fixed window and burst on both sides of a window edge to get twice the limit through."],
   lru:["LRU cache","Click keys to access them and watch what gets evicted. The table runs the same sequence through FIFO and LFU."],
   lb:["Load balancer","One server is slow. Round robin keeps feeding it and its queue grows; least connections routes around it. Take a server down to see a health check pull it."],
-  heap:["Heap playground","Push your own numbers and pop the minimum. The steps list every sift-up and sift-down swap."]
+  heap:["Heap playground","Push your own numbers and pop the minimum. The steps list every sift-up and sift-down swap."],
+  sort:["Sorting stepper","Pick an algorithm and an input shape, then step through compares and swaps. The table runs every algorithm on the same array."],
+  bsearch:["Binary search stepper","Each step halves the range. Switch to “first index ≥ target” for the lower-bound version that interviews ask for."],
+  window:["Two pointers and sliding window","Type your own string or numbers and watch the pointers move. Each pointer only moves forward, so the whole scan is O(n)."],
+  dp:["Edit distance table","Type two words and watch the table fill. Each cell takes the cheapest of replace, delete or insert; the path back shows the edits."],
+  dijkstra:["Dijkstra stepper","Pick a start node and watch the priority queue settle nodes nearest first. Randomize the weights to try another graph."],
+  queens:["N-Queens backtracking","Place queens row by row; when a row has no safe column, undo the last choice. Raise N to see how fast the work grows."]
 };
 var LAB_AT={"sd-numbers":["estimate"],"sd-v-qps":["estimate"],"sd-structures":["ring"],"sd-v-dynamo":["ring","quorum"],"sd-w-kv":["ring","quorum"],
-  "sd-consistency":["quorum"],"sd-v-rate":["rate"],"sd-v-cache":["lru"],"sd-l-lru":["lru"],"sd-v-lb":["lb"],"sd-ds-heap":["heap"]};
+  "sd-consistency":["quorum"],"sd-v-rate":["rate"],"sd-v-cache":["lru"],"sd-l-lru":["lru"],"sd-v-lb":["lb"],"sd-ds-heap":["heap"],
+  "sd-al-sort":["sort"],"sd-al-bsearch":["bsearch"],"sd-al-twoptr":["window"],"sd-al-dp":["dp"],"sd-al-dijkstra":["dijkstra"],"sd-al-backtrack":["queens"]};
 function labBlock(n,pre){return [(pre||"")+LABINFO[n][0],'<p>'+LABINFO[n][1]+'</p>'+lab(n)]}
 DOCS.forEach(function(d){
   var L=LAB_AT[d[0]];if(!L)return;
   var bl=typeof d[3]==="string"?d[4]:d[3];
-  L.slice().reverse().forEach(function(n){bl.splice(1,0,labBlock(n,"Try it: "))});
+  var at=1;bl.forEach(function(b,i){if(/^Animation/.test(b[0])) at=i+1});
+  L.slice().reverse().forEach(function(n){bl.splice(at,0,labBlock(n,"Try it: "))});
 });
-DOCS.push(["sd-labs","Interactive labs","estimates, hashing, quorums, rate limits, caches, heaps","",Object.keys(LABINFO).map(function(n){return labBlock(n)})]);
+DOCS.push(["sd-labs","Interactive labs","estimates, hashing, quorums, rate limits, caches, heaps, algorithms","",Object.keys(LABINFO).map(function(n){return labBlock(n)})]);
 
 
 var TOPICS={},ORDER=[];
@@ -8802,6 +9311,464 @@ LABS.heap=function(el){
   if(typeof requestAnimationFrame==="function") requestAnimationFrame(lxLoop);
 })();
 
+
+// ---- Algorithm labs: a shared stepper (back / play / next / end / speed) ----
+function lxStepper(el,head,build,render){
+  var S={steps:[],i:0,play:false,sp:1,acc:0};
+  el.innerHTML=head+'<div class="lbtns lstepb"><button type="button" data-s="first">« First</button><button type="button" data-s="back">‹ Back</button>'
+    +'<button type="button" data-s="play">Play</button><button type="button" data-s="next">Next ›</button><button type="button" data-s="last">End »</button>'
+    +'<button type="button" data-s="speed" aria-label="Playback speed">1×</button><span class="lk lpos"></span></div>'
+    +'<div class="lscroll lview"></div><p class="lmsg" aria-live="polite"></p><div class="lout"></div>';
+  var q=function(s){return el.querySelector(s)},B={};
+  ["first","back","play","next","last","speed"].forEach(function(k){B[k]=q('[data-s="'+k+'"]')});
+  S.show=function(){
+    var n=S.steps.length,st=S.steps[S.i];
+    var x=render(st,S.i,S.steps,q(".lview"),q(".lout"));
+    q(".lmsg").innerHTML=st.msg;
+    q(".lpos").textContent="Step "+(S.i+1)+" / "+n+(x?" · "+x:"");
+    B.first.disabled=B.back.disabled=S.i===0;
+    B.next.disabled=B.last.disabled=S.i>=n-1;
+    B.play.textContent=S.play?"Pause":S.i>=n-1?"Replay":"Play";
+    B.speed.textContent=S.sp+"×";
+  };
+  S.reset=function(){S.steps=build();S.i=0;S.play=false;S.acc=0;S.show()};
+  S.go=function(i){S.i=Math.max(0,Math.min(S.steps.length-1,i));S.show()};
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button[data-s]");if(!b) return;
+    var k=b.getAttribute("data-s");
+    if(k==="play"){if(!S.play&&S.i>=S.steps.length-1) S.i=0;S.play=!S.play;S.acc=0;S.show();return}
+    if(k==="speed"){S.sp=S.sp===1?4:S.sp===4?16:1;S.show();return}
+    S.play=false;
+    S.go(k==="first"?0:k==="back"?S.i-1:k==="next"?S.i+1:S.steps.length-1);
+  });
+  lxTick(el,function(dt){
+    if(!S.play) return;
+    S.acc+=dt;var per=0.7/S.sp,moved=false;
+    while(S.acc>=per){S.acc-=per;if(S.i<S.steps.length-1){S.i++;moved=true}else{S.play=false;moved=true;break}}
+    if(moved) S.show();
+  });
+  return S;
+}
+function lxInt(a,b){return a+Math.floor(Math.random()*(b-a+1))}
+
+// ---- Sorting ----
+var SORTS={
+  bubble:["Bubble",function(a,R){
+    var n=a.length,done={};
+    for(var i=0;i<n-1;i++){
+      var sw=false;
+      for(var j=0;j<n-1-i;j++){
+        R.c++;R(a,{rg:[0,n-1-i],acc:[j,j+1],done:done},"Compare "+a[j]+" and "+a[j+1]+".");
+        if(a[j]>a[j+1]){var t=a[j];a[j]=a[j+1];a[j+1]=t;R.w+=2;sw=true;R(a,{rg:[0,n-1-i],bad:[j,j+1],done:done},a[j+1]+" > "+a[j]+": swap.")}
+      }
+      done[n-1-i]=1;
+      if(!sw){for(var k=0;k<n;k++) done[k]=1;R(a,{done:done},"No swaps in this pass: already sorted, stop early.");return}
+      R(a,{done:done},"Pass "+(i+1)+" done: the largest left, "+a[n-1-i]+", has bubbled to index "+(n-1-i)+".");
+    }
+  },"O(n²)",true],
+  insertion:["Insertion",function(a,R){
+    var n=a.length;
+    for(var i=1;i<n;i++){
+      var j=i;
+      R(a,{rg:[0,i-1],acc:[i]},"Take "+a[i]+" and walk it left into the sorted part.");
+      while(j>0){
+        R.c++;
+        if(a[j-1]>a[j]){var t=a[j];a[j]=a[j-1];a[j-1]=t;R.w+=2;j--;R(a,{rg:[0,i],bad:[j,j+1]},a[j+1]+" > "+a[j]+": shift it right.")}
+        else{R(a,{rg:[0,i],acc:[j-1,j]},a[j-1]+" ≤ "+a[j]+": it fits here.");break}
+      }
+    }
+  },"O(n²), O(n) nearly sorted",true],
+  selection:["Selection",function(a,R){
+    var n=a.length,done={};
+    for(var i=0;i<n-1;i++){
+      var m=i;
+      for(var j=i+1;j<n;j++){
+        R.c++;R(a,{acc:[j],piv:[m],done:done},"Smallest so far "+a[m]+"; check "+a[j]+".");
+        if(a[j]<a[m]) m=j;
+      }
+      if(m!==i){var t=a[i];a[i]=a[m];a[m]=t;R.w+=2;R(a,{bad:[i,m],done:done},"Swap the minimum "+a[i]+" into index "+i+".")}
+      done[i]=1;
+    }
+    done[n-1]=1;
+  },"O(n²) always",false],
+  merge:["Merge",function(a,R){
+    function ms(lo,hi){
+      if(hi-lo<2) return;
+      var mid=(lo+hi)>>1;ms(lo,mid);ms(mid,hi);
+      var L=a.slice(lo,mid),Rr=a.slice(mid,hi),m=[],i=0,j=0;
+      function disp(){return a.slice(0,lo).concat(m,L.slice(i),Rr.slice(j),a.slice(hi))}
+      while(i<L.length&&j<Rr.length){
+        var p=lo+m.length,q2=p+L.length-i;R.c++;
+        R(disp(),{rg:[lo,hi-1],acc:[p,q2]},"Merge ["+lo+".."+(hi-1)+"]: fronts "+L[i]+" and "+Rr[j]+"; take "+Math.min(L[i],Rr[j])+".");
+        if(L[i]<=Rr[j]) m.push(L[i++]); else m.push(Rr[j++]);R.w++;
+      }
+      R.w+=L.length-i+Rr.length-j;
+      m=m.concat(L.slice(i),Rr.slice(j));i=L.length;j=Rr.length;
+      for(var k=0;k<m.length;k++) a[lo+k]=m[k];
+      R(a,{rg:[lo,hi-1]},"["+lo+".."+(hi-1)+"] is merged and sorted.");
+    }
+    ms(0,a.length);
+  },"O(n log n) always",true],
+  quick:["Quick",function(a,R){
+    var done={};
+    function qs(lo,hi){
+      if(lo>hi) return;
+      if(lo===hi){done[lo]=1;return}
+      var p=a[hi],i=lo;
+      R(a,{rg:[lo,hi],piv:[hi],done:done},"Partition ["+lo+".."+hi+"] around pivot "+p+" (the last item).");
+      for(var j=lo;j<hi;j++){
+        R.c++;R(a,{rg:[lo,hi],piv:[hi],acc:[j],done:done},a[j]+(a[j]<p?" < ":" ≥ ")+p+(a[j]<p?": move it to the left part.":": leave it."));
+        if(a[j]<p){if(i!==j){var t=a[i];a[i]=a[j];a[j]=t;R.w+=2;R(a,{rg:[lo,hi],piv:[hi],bad:[i,j],done:done},"Swap into index "+i+".")}i++}
+      }
+      if(i!==hi){var t2=a[i];a[i]=a[hi];a[hi]=t2;R.w+=2}
+      done[i]=1;R(a,{rg:[lo,hi],done:done},"Pivot "+p+" lands at index "+i+", its final place.");
+      qs(lo,i-1);qs(i+1,hi);
+    }
+    qs(0,a.length-1);
+  },"O(n log n) avg, O(n²) worst",false]
+};
+function sortRun(name,arr){
+  var steps=[],R=function(a,h,msg){steps.push({a:a.slice(),h:h,msg:msg,c:R.c,w:R.w})};R.c=0;R.w=0;
+  var a=arr.slice();
+  R(a,{},"Start: "+SORTS[name][0].toLowerCase()+" sort on "+a.length+" items.");
+  SORTS[name][1](a,R);
+  var all={};for(var k=0;k<a.length;k++) all[k]=1;
+  R(a,{done:all},"Sorted with "+R.c+" compares and "+R.w+" writes.");
+  return steps;
+}
+LABS.sort=function(el){
+  var st={alg:"insertion",shape:"random",arr:null},S;
+  function gen(){
+    var n=12,a=[];
+    if(st.shape==="few"){for(var i=0;i<n;i++) a.push([8,16,24][lxInt(0,2)])}
+    else{for(var j=0;j<n;j++) a.push(lxInt(2,30))}
+    if(st.shape==="nearly"){a.sort(function(x,y){return x-y});for(var k=0;k<2;k++){var p=lxInt(0,n-2),t=a[p];a[p]=a[p+1];a[p+1]=t}}
+    if(st.shape==="reversed") a.sort(function(x,y){return y-x});
+    st.arr=a;
+  }
+  var head='<div class="lbtns">'+Object.keys(SORTS).map(function(k){return '<button type="button" data-alg="'+k+'">'+SORTS[k][0]+'</button>'}).join("")+'</div>'
+    +'<div class="lbtns"><span class="lk">Input</span>'+[["random","Random"],["nearly","Nearly sorted"],["reversed","Reversed"],["few","Few unique"]].map(function(x){return '<button type="button" data-shape="'+x[0]+'">'+x[1]+'</button>'}).join("")
+    +'<span class="lsep"></span><button type="button" data-a="new">New array</button></div>';
+  gen();
+  S=lxStepper(el,head,function(){return sortRun(st.alg,st.arr)},function(s,i,all,view,out){
+    var a=s.a,h=s.h,cls={},bars="",x0=20,bw=50;
+    function put(list,c){(list||[]).forEach(function(k){cls[k]=c})}
+    for(var k=0;k<a.length;k++) cls[k]=h.done&&h.done[k]?"ok":"";
+    if(h.rg) for(var r=h.rg[0];r<=h.rg[1];r++) if(!cls[r]) cls[r]="rg";
+    put(h.piv,"piv");put(h.acc,"acc");put(h.bad,"bad");
+    a.forEach(function(v,k){
+      var bh=v*6;bars+='<rect class="nd '+cls[k]+'" x="'+(x0+k*bw+4)+'" y="'+(190-bh)+'" width="'+(bw-8)+'" height="'+bh+'" rx="3"/>'+T(x0+k*bw+bw/2,186-bh,v,"s","middle")+IX(x0+k*bw,206,bw,k);
+    });
+    view.innerHTML='<svg viewBox="0 0 640 214" role="img" aria-label="Bars for '+a.join(", ")+'">'+bars+'</svg>';
+    if(!out.firstChild){var rows=Object.keys(SORTS).map(function(k){
+      var last=sortRun(k,st.arr),f=last[last.length-1];
+      return '<tr'+(k===st.alg?' class="cur"':'')+'><th>'+SORTS[k][0]+'</th><td class="v">'+f.c+'</td><td class="v">'+f.w+'</td><td class="m">'+SORTS[k][2]+'</td><td>'+(SORTS[k][3]?"Yes":"No")+'</td></tr>';
+    });
+    out.innerHTML='<div class="lscroll"><table class="ltab"><thead><tr><th>Same array</th><th>Compares</th><th>Writes</th><th>Cost</th><th>Stable</th></tr></thead><tbody>'+rows.join("")+'</tbody></table></div>';}
+    return "compares "+s.c+" · writes "+s.w;
+  });
+  function sync(){lxPress(el,"[data-alg]",el.querySelector('[data-alg="'+st.alg+'"]'));lxPress(el,"[data-shape]",el.querySelector('[data-shape="'+st.shape+'"]'))}
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b||b.hasAttribute("data-s")) return;
+    if(b.hasAttribute("data-alg")) st.alg=b.getAttribute("data-alg");
+    else if(b.hasAttribute("data-shape")){st.shape=b.getAttribute("data-shape");gen()}
+    else if(b.getAttribute("data-a")==="new") gen();
+    else return;
+    el.querySelector(".lout").innerHTML="";sync();S.reset();
+  });
+  sync();S.reset();
+};
+
+// ---- Binary search ----
+LABS.bsearch=function(el){
+  var st={mode:"exact",a:[],t:0},S,n=16,x0=20,w=36,y=30;
+  function gen(){var v=lxInt(1,5);st.a=[];for(var i=0;i<n;i++){st.a.push(v);v+=lxInt(0,6)}st.t=st.a[lxInt(3,12)];var inp=el.querySelector("[data-bt]");if(inp) inp.value=st.t}
+  var head='<div class="lbtns"><button type="button" data-m="exact">Exact match</button><button type="button" data-m="lower">First index ≥ target</button>'
+    +'<span class="lsep"></span><label class="lin inl"><span>Target</span><input type="number" step="1" data-bt="1"></label><button type="button" data-a="new">New array</button></div>';
+  function build(){
+    var a=st.a,t=st.t,s=[],lo=0,hi,mid,c=0;
+    function P(m,msg,f){s.push({lo:lo,hi:hi,mid:m,f:f,msg:msg})}
+    if(st.mode==="exact"){
+      hi=n-1;P(null,"Find "+t+". Search the closed range [lo, hi] = [0, "+hi+"].");
+      while(lo<=hi){
+        mid=(lo+hi)>>1;c++;
+        if(a[mid]===t){P(mid,"mid = "+mid+": a[mid] = "+t+". <b>Found</b> after "+c+" looks.",1);return s}
+        if(a[mid]<t){P(mid,"mid = "+mid+": "+a[mid]+" < "+t+", so the target is to the right. lo = "+(mid+1)+".");lo=mid+1}
+        else{P(mid,"mid = "+mid+": "+a[mid]+" > "+t+", so the target is to the left. hi = "+(mid-1)+".");hi=mid-1}
+      }
+      P(null,"lo > hi: "+t+" is not here ("+c+" looks). It would be inserted at index "+lo+".",0);
+    }else{
+      hi=n;P(null,"First index with a[i] ≥ "+t+". Half-open range [lo, hi) = [0, "+n+"); hi = n means “none”.");
+      while(lo<hi){
+        mid=(lo+hi)>>1;c++;
+        if(a[mid]<t){P(mid,"mid = "+mid+": "+a[mid]+" < "+t+", so the answer is right of mid. lo = "+(mid+1)+".");lo=mid+1}
+        else{P(mid,"mid = "+mid+": "+a[mid]+" ≥ "+t+", so mid could be the answer. hi = "+mid+".");hi=mid}
+      }
+      P(lo<n?lo:null,lo<n?"lo = hi = "+lo+": the first "+t+" or larger is at index "+lo+" ("+c+" looks). Duplicates to its right are skipped.":"lo = hi = "+n+": every item is smaller than "+t+".",1);
+    }
+    return s;
+  }
+  function render(p,i,all,view){
+    var a=st.a,low=st.mode==="lower",s="",top=low?p.hi-1:p.hi;
+    for(var k=0;k<n;k++){
+      var cc=CL(x0+k*w+1,y,w-2,32,a[k],k===p.mid?(p.f?"ok":"acc"):"")+IX(x0+k*w,y+46,w,k);
+      s+=(k<p.lo||k>top)?'<g class="dim">'+cc+'</g>':cc;
+    }
+    if(low) s+=CL(x0+n*w+1,y,w-2,32,"","e")+IX(x0+n*w,y+46,w,n);
+    function lab(k,t,yy){if(k==null||k<0||k>n) return;s+=T(x0+k*w+w/2,yy,t,"b","middle")}
+    lab(p.lo,"lo",y+68);lab(p.mid,"mid",y+86);lab(p.hi,"hi",y+104);
+    view.innerHTML='<svg viewBox="0 0 '+(low?660:640)+' 140" role="img" aria-label="Sorted array; searching for '+st.t+'">'+s+'</svg>';
+  }
+  gen();
+  S=lxStepper(el,head,build,render);
+  var inp=el.querySelector("[data-bt]");inp.value=st.t;
+  function sync(){lxPress(el,"[data-m]",el.querySelector('[data-m="'+st.mode+'"]'))}
+  function setT(){var v=parseInt(inp.value,10);if(isFinite(v)){st.t=Math.max(-99,Math.min(999,v));S.reset()}}
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b||b.hasAttribute("data-s")) return;
+    if(b.hasAttribute("data-m")) st.mode=b.getAttribute("data-m");
+    else if(b.getAttribute("data-a")==="new") gen();
+    else return;
+    sync();S.reset();
+  });
+  inp.addEventListener("change",setT);
+  inp.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();setT()}});
+  sync();S.reset();
+};
+
+// ---- Two pointers and sliding window ----
+LABS.window=function(el){
+  var st={mode:"sub",sub:"abcabcbb",nums:"1, 3, 4, 6, 8, 11, 14",t:10},S;
+  var head='<div class="lbtns"><button type="button" data-m="sub">Longest substring, no repeats</button><button type="button" data-m="pair">Pair sum (two pointers)</button></div>'
+    +'<div class="lbtns"><label class="lin inl lwide"><span class="lwl">Text</span><input type="text" data-wv="1" maxlength="40" spellcheck="false" autocomplete="off"></label>'
+    +'<label class="lin inl" data-tw="1"><span>Target</span><input type="number" step="1" data-wt="1"></label><button type="button" data-a="run">Run</button></div>';
+  function nums(){
+    var a=st.nums.split(/[^0-9-]+/).map(function(x){return parseInt(x,10)}).filter(function(x){return isFinite(x)}).slice(0,12);
+    return a.sort(function(x,y){return x-y});
+  }
+  function build(){
+    var s=[];
+    if(st.mode==="sub"){
+      var str=st.sub.slice(0,15)||"a",L=0,best=0,bl=0,last={};
+      s.push({c:str.split(""),L:null,R:null,best:0,msg:"R adds one character at a time; L jumps past a repeat. Best so far is kept on the side."});
+      for(var R=0;R<str.length;R++){
+        var ch=str[R],m;
+        if(last[ch]!=null&&last[ch]>=L){L=last[ch]+1;m="“"+esc(ch)+"” is already in the window at "+last[ch]+": move L to "+L+"."}
+        else m="“"+esc(ch)+"” is new: the window grows to "+(R-L+1)+".";
+        last[ch]=R;
+        if(R-L+1>best){best=R-L+1;bl=L;m+=" <b>New best "+best+"</b>."}
+        s.push({c:str.split(""),L:L,R:R,best:best,bl:bl,msg:m});
+      }
+      s.push({c:str.split(""),L:bl,R:bl+best-1,best:best,bl:bl,f:1,msg:"Answer <b>"+best+"</b>: “"+esc(str.substr(bl,best))+"”. "+str.length+" characters, each entered and left once: O(n)."});
+    }else{
+      var a=nums(),t=st.t,lo=0,hi=a.length-1;
+      if(a.length<2) return [{c:a,L:null,R:null,msg:"Type at least two numbers."}];
+      s.push({c:a,L:lo,R:hi,msg:"Sorted: "+a.join(", ")+". Find two that sum to "+t+". L starts left, R starts right."});
+      while(lo<hi){
+        var sum=a[lo]+a[hi];
+        if(sum===t){s.push({c:a,L:lo,R:hi,f:1,msg:a[lo]+" + "+a[hi]+" = "+t+". <b>Found</b> at indexes "+lo+" and "+hi+"."});return s}
+        if(sum<t){s.push({c:a,L:lo,R:hi,msg:a[lo]+" + "+a[hi]+" = "+sum+" < "+t+": too small, so L moves right."});lo++}
+        else{s.push({c:a,L:lo,R:hi,msg:a[lo]+" + "+a[hi]+" = "+sum+" > "+t+": too big, so R moves left."});hi--}
+      }
+      s.push({c:a,L:lo,R:hi,f:0,msg:"L met R: no pair sums to "+t+". Each step ruled out one number: O(n)."});
+    }
+    return s;
+  }
+  function render(p,i,all,view){
+    var c=p.c,n=c.length,w=Math.min(56,600/Math.max(n,1)),x0=(640-n*w)/2,y=34,s="",pair=st.mode==="pair";
+    if(!pair) s+=T(20,18,"best "+(p.best||0)+(p.best?" · “"+esc(c.slice(p.bl,p.bl+p.best).join(""))+"”":""),"b");
+    else s+=T(20,18,"target "+st.t,"b");
+    for(var k=0;k<n;k++){
+      var inW=p.L!=null&&k>=p.L&&k<=p.R,cl=pair?((k===p.L||k===p.R)?(p.f?"ok":"acc"):""):(inW?(p.f?"ok":k===p.R?"acc ov":"acc"):"");
+      var cc=CL(x0+k*w+1,y,w-2,34,esc(String(c[k])),cl)+IX(x0+k*w,y+50,w,k);
+      s+=(pair&&p.L!=null&&(k<p.L||k>p.R))?'<g class="dim">'+cc+'</g>':cc;
+    }
+    if(p.L!=null) s+=T(x0+p.L*w+w/2,y+70,"L","b","middle");
+    if(p.R!=null) s+=T(x0+p.R*w+w/2,y+(p.R===p.L?86:70),"R","b","middle");
+    view.innerHTML='<svg viewBox="0 0 640 128" role="img" aria-label="'+(pair?"Two pointers over the numbers":"Sliding window over the text")+'">'+s+'</svg>';
+  }
+  S=lxStepper(el,head,build,render);
+  var inp=el.querySelector("[data-wv]"),tin=el.querySelector("[data-wt]");tin.value=st.t;
+  function sync(){
+    lxPress(el,"[data-m]",el.querySelector('[data-m="'+st.mode+'"]'));
+    var pair=st.mode==="pair";
+    inp.value=pair?st.nums:st.sub;inp.setAttribute("maxlength",pair?"60":"15");
+    el.querySelector(".lwl").textContent=pair?"Numbers":"Text (up to 15)";
+    el.querySelector("[data-tw]").hidden=!pair;
+  }
+  function apply(){if(st.mode==="pair"){st.nums=inp.value;var v=parseInt(tin.value,10);if(isFinite(v)) st.t=v}else st.sub=inp.value.slice(0,15);S.reset()}
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b||b.hasAttribute("data-s")) return;
+    if(b.hasAttribute("data-m")){st.mode=b.getAttribute("data-m");sync();S.reset()}
+    else if(b.getAttribute("data-a")==="run") apply();
+  });
+  [inp,tin].forEach(function(x){x.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();apply()}});x.addEventListener("change",apply)});
+  sync();S.reset();
+};
+
+// ---- Edit distance table ----
+LABS.dp=function(el){
+  var st={a:"kitten",b:"sitting"},S;
+  var head='<div class="lbtns"><label class="lin inl"><span>From</span><input type="text" data-da="1" maxlength="10" spellcheck="false" autocomplete="off"></label>'
+    +'<label class="lin inl"><span>To</span><input type="text" data-db="1" maxlength="10" spellcheck="false" autocomplete="off"></label><button type="button" data-a="run">Run</button></div>';
+  function build(){
+    var a=st.a,b=st.b,m=a.length,n=b.length,d=[],s=[],i,j;
+    for(i=0;i<=m;i++){d.push([]);for(j=0;j<=n;j++) d[i].push(null)}
+    for(i=0;i<=m;i++) d[i][0]=i;for(j=0;j<=n;j++) d[0][j]=j;
+    function snap(){return d.map(function(r){return r.slice()})}
+    s.push({d:snap(),msg:"dp[i][j] = edits to turn the first i letters of “"+esc(a)+"” into the first j of “"+esc(b)+"”. Row 0 and column 0: insert or delete everything."});
+    for(i=1;i<=m;i++) for(j=1;j<=n;j++){
+      var msg;
+      if(a[i-1]===b[j-1]){d[i][j]=d[i-1][j-1];msg="“"+esc(a[i-1])+"” = “"+esc(b[j-1])+"”: copy the diagonal, "+d[i][j]+"."}
+      else{var r=d[i-1][j-1],dl=d[i-1][j],ins=d[i][j-1];d[i][j]=1+Math.min(r,dl,ins);
+        msg="“"+esc(a[i-1])+"” ≠ “"+esc(b[j-1])+"”: 1 + min(replace "+r+", delete "+dl+", insert "+ins+") = "+d[i][j]+"."}
+      s.push({d:snap(),cur:[i,j],src:a[i-1]===b[j-1]?[[i-1,j-1]]:[[i-1,j-1],[i-1,j],[i,j-1]],msg:"dp["+i+"]["+j+"]: "+msg});
+    }
+    var path=[[m,n]],ops=[];i=m;j=n;
+    while(i>0||j>0){
+      if(i>0&&j>0&&a[i-1]===b[j-1]&&d[i][j]===d[i-1][j-1]){i--;j--}
+      else if(i>0&&j>0&&d[i][j]===d[i-1][j-1]+1){ops.push("replace “"+esc(a[i-1])+"” with “"+esc(b[j-1])+"”");i--;j--}
+      else if(i>0&&d[i][j]===d[i-1][j]+1){ops.push("delete “"+esc(a[i-1])+"”");i--}
+      else{ops.push("insert “"+esc(b[j-1])+"”");j--}
+      path.push([i,j]);
+    }
+    ops.reverse();
+    s.push({d:snap(),path:path,ops:ops,msg:"<b>"+d[m][n]+" edit"+(d[m][n]===1?"":"s")+"</b>. Walk back from the corner to read them: "+(ops.length?ops.join(", "):"none, the words match")+". O(m × n) time."});
+    return s;
+  }
+  function render(p,i,all,view){
+    var a=st.a,b=st.b,h='<table class="ldp"><thead><tr><th></th><th>∅</th>';
+    function has(L,r,c){return (L||[]).some(function(x){return x[0]===r&&x[1]===c})}
+    for(var j=0;j<b.length;j++) h+='<th>'+esc(b[j])+'</th>';
+    h+='</tr></thead><tbody>';
+    for(var r=0;r<=a.length;r++){
+      h+='<tr><th>'+(r?esc(a[r-1]):"∅")+'</th>';
+      for(var c=0;c<=b.length;c++){
+        var v=p.d[r][c],cl=p.cur&&p.cur[0]===r&&p.cur[1]===c?"acc":has(p.src,r,c)?"src":has(p.path,r,c)?"ok":"";
+        h+='<td'+(cl?' class="'+cl+'"':'')+'>'+(v==null?"":v)+'</td>';
+      }
+      h+='</tr>';
+    }
+    view.innerHTML=h+'</tbody></table>';
+  }
+  S=lxStepper(el,head,build,render);
+  var ia=el.querySelector("[data-da]"),ib=el.querySelector("[data-db]");ia.value=st.a;ib.value=st.b;
+  function apply(){st.a=ia.value.trim().slice(0,10);st.b=ib.value.trim().slice(0,10);S.reset()}
+  el.addEventListener("click",function(e){var b=e.target.closest('button[data-a="run"]');if(b) apply()});
+  [ia,ib].forEach(function(x){x.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();apply()}});x.addEventListener("change",apply)});
+  S.reset();
+};
+
+// ---- Dijkstra ----
+LABS.dijkstra=function(el){
+  var P={A:[70,130],B:[200,50],C:[200,210],D:[340,130],E:[470,50],F:[470,210],G:[590,130]},
+    E0=[["A","B",4],["A","C",2],["C","B",1],["B","D",5],["C","D",8],["C","F",10],["D","E",2],["D","F",6],["E","G",3],["F","G",1]],
+    st={src:"A",E:E0.map(function(e){return e.slice()})},S,N=Object.keys(P);
+  var head='<div class="lbtns"><span class="lk">Start</span>'+N.map(function(n){return '<button type="button" data-st="'+n+'">'+n+'</button>'}).join("")
+    +'<span class="lsep"></span><button type="button" data-a="rand">Random weights</button><button type="button" data-a="reset">Reset weights</button></div>';
+  function build(){
+    var adj={},dist={},prev={},done={},pq=[],s=[];
+    N.forEach(function(n){adj[n]=[];dist[n]=Infinity});
+    st.E.forEach(function(e){adj[e[0]].push([e[1],e[2]]);adj[e[1]].push([e[0],e[2]])});
+    dist[st.src]=0;pq.push([0,st.src]);
+    function srt(){pq.sort(function(x,y){return x[0]-y[0]||(x[1]<y[1]?-1:1)})}
+    function P2(o){o.dist=Object.assign({},dist);o.done=Object.assign({},done);o.pq=pq.map(function(x){return x.slice()});o.prev=Object.assign({},prev);s.push(o)}
+    P2({msg:"dist("+st.src+") = 0, every other node ∞. The queue is ordered by distance."});
+    while(pq.length){
+      srt();var top=pq.shift(),d=top[0],u=top[1];
+      if(done[u]){P2({stale:u,msg:"Pop "+u+" ("+d+"): "+u+" is already final at "+dist[u]+". Skip this stale entry."});continue}
+      done[u]=1;
+      P2({cur:u,msg:"Pop "+u+" ("+d+"), the closest unsettled node. Its distance is now final."});
+      adj[u].forEach(function(x){
+        var v=x[0],w=x[1];if(done[v]) return;
+        var nd=d+w,ek=[u,v];
+        if(nd<dist[v]){var old=dist[v];dist[v]=nd;prev[v]=u;pq.push([nd,v]);srt();
+          P2({cur:u,edge:ek,up:v,msg:"Edge "+u+"–"+v+": "+d+" + "+w+" = "+nd+" < "+(old===Infinity?"∞":old)+". Update "+v+" and push ("+v+", "+nd+")."})}
+        else P2({cur:u,edge:ek,msg:"Edge "+u+"–"+v+": "+d+" + "+w+" = "+nd+" ≥ "+dist[v]+". No change."});
+      });
+    }
+    P2({fin:1,msg:"Queue empty: every distance is final. Green edges form the shortest-path tree."});
+    return s;
+  }
+  function path(prev,n){var p=[n];while(prev[n]){n=prev[n];p.unshift(n)}return p}
+  function render(p,i,all,view,out){
+    var s="",tree={};
+    for(var v in p.prev) tree[v+p.prev[v]]=tree[p.prev[v]+v]=1;
+    st.E.forEach(function(e){
+      var a=P[e[0]],b=P[e[1]],k=e[0]+e[1],on=p.edge&&((p.edge[0]===e[0]&&p.edge[1]===e[1])||(p.edge[0]===e[1]&&p.edge[1]===e[0]));
+      s+=EDt(a[0],a[1],b[0],b[1],on?"acc":tree[k]&&(p.fin||p.done[e[0]]&&p.done[e[1]])?"ok":"");
+      var mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;
+      s+=a[0]===b[0]?T(mx+8,my+4,e[2],"b"):T(mx,my-7,e[2],"b","middle");
+    });
+    N.forEach(function(n){
+      var c=n===p.cur||n===p.stale?"acc":n===p.up?"acc":p.done[n]?"ok":"";
+      s+=ND(P[n][0],P[n][1],n,c+(n===st.src?" ov":""));
+      var d=p.dist[n]===Infinity?"∞":p.dist[n],yy=P[n][1]>180?P[n][1]+34:P[n][1]-26;
+      s+=T(P[n][0],yy,d,n===p.up?"b":"s","middle");
+    });
+    s+=T(20,276,"queue","b");
+    var q=p.pq.slice(0,7);
+    q.forEach(function(x,k){s+=CL(80+k*72,258,66,26,x[1]+" "+x[0],(p.done[x[1]]&&!(p.stale===x[1]))?"bad":k===0?"acc":"")});
+    if(p.pq.length>7) s+=T(80+7*72+4,276,"+"+(p.pq.length-7),"s");
+    if(!p.pq.length) s+=T(80,276,"empty","s");
+    view.innerHTML='<svg viewBox="0 0 640 296" role="img" aria-label="Weighted graph, Dijkstra from '+st.src+'">'+s+'</svg>';
+    out.innerHTML=p.fin?'<ul class="lstat">'+N.filter(function(n){return n!==st.src}).map(function(n){return '<li><span class="chip ok">'+n+' '+p.dist[n]+'</span> '+path(p.prev,n).join(" → ")+'</li>'}).join("")+'</ul>':"";
+  }
+  S=lxStepper(el,head,build,render);
+  function sync(){lxPress(el,"[data-st]",el.querySelector('[data-st="'+st.src+'"]'))}
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b||b.hasAttribute("data-s")) return;
+    if(b.hasAttribute("data-st")) st.src=b.getAttribute("data-st");
+    else if(b.getAttribute("data-a")==="rand") st.E.forEach(function(x){x[2]=lxInt(1,9)});
+    else if(b.getAttribute("data-a")==="reset") st.E=E0.map(function(x){return x.slice()});
+    else return;
+    sync();S.reset();
+  });
+  sync();S.reset();
+};
+
+// ---- N-Queens ----
+LABS.queens=function(el){
+  var st={n:6},S;
+  var head=lxRange("n","Board size N",4,8,1,st.n);
+  function build(){
+    var N=st.n,Q=[],s=[],pl=0,bt=0;
+    function safe(r,c){for(var k=0;k<r;k++){var q=Q[k];if(q===c||Math.abs(q-c)===r-k) return false}return true}
+    function P(o){o.Q=Q.slice();o.pl=pl;o.bt=bt;s.push(o)}
+    P({msg:"Place one queen per row, top to bottom. Shaded squares are attacked by the queens already placed."});
+    function go(r){
+      if(r===N) return true;
+      for(var c=0;c<N;c++){
+        if(!safe(r,c)) continue;
+        Q[r]=c;pl++;P({cur:r,msg:"Row "+r+": column "+c+" is safe. Place a queen."});
+        if(go(r+1)) return true;
+        Q.length=r;
+      }
+      bt++;Q.length=r;
+      P({fail:r,msg:"Row "+r+": no safe column left. <b>Backtrack</b>: undo row "+(r-1)+" and try its next column."});
+      return false;
+    }
+    go(0);
+    P({f:1,msg:"<b>Solved.</b> "+pl+" placements and "+bt+" backtracks, instead of checking all "+N+"^"+N+" = "+Math.pow(N,N).toLocaleString("en-US")+" boards."});
+    return s;
+  }
+  function render(p,i,all,view){
+    var N=st.n,c=Math.min(44,300/N),x0=(640-N*c)/2,y0=8,s="",Q=p.Q,att={};
+    Q.forEach(function(q,r){for(var rr=0;rr<N;rr++) for(var cc=0;cc<N;cc++){if(rr===r&&cc===q) continue;if(cc===q||rr===r||Math.abs(cc-q)===Math.abs(rr-r)) att[rr+","+cc]=1}});
+    for(var r=0;r<N;r++){
+      s+=T(x0-10,y0+r*c+c/2+4,r,"s","end");
+      for(var k=0;k<N;k++){
+        var q=Q[r]===k,cl=q?(p.f?"ok":r===p.cur?"acc":"ok"):(r===p.fail?"bad":att[r+","+k]?"att":((r+k)%2?"sq":""));
+        s+=CL(x0+k*c+1,y0+r*c+1,c-2,c-2,q?"Q":"",cl);
+      }
+    }
+    view.innerHTML='<svg viewBox="0 0 640 '+(N*c+16)+'" role="img" aria-label="'+N+' by '+N+' board with '+Q.length+' queens">'+s+'</svg>';
+    return "placements "+p.pl+" · backtracks "+p.bt;
+  }
+  S=lxStepper(el,head,build,render);
+  lxBind(el,st,function(){S.reset()});
+  S.reset();
+};
 
 var pendingScroll=null;
 function route(){
