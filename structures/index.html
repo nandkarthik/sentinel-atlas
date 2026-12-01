@@ -6109,6 +6109,9 @@ VIS.geo=function(){
 DOCS.push(
 ["sd-geo","Maps & geospatial search","nearby, geohash, quadtree, S2, H3, Dijkstra, A*, routing","geo",[
   ["Animation: nearby search",vis("geo")],
+  ["Animation: map tiles",vis("tiles")+'<p>Tiles are identical for every user, so they are served from a <a href="#sd-v-cdn">CDN</a>. The tile service only sees the misses.</p>'],
+  ["Animation: finding a route",vis("route")],
+  ["Animation: live traffic and ETA",vis("eta")],
   ["Pick: spatial index (nearby places, drivers)",
     table(["Index","Idea","Pick it when","Watch out"],[
       ["Geohash","Interleave lat/lng bits into a string; shared prefix = nearby","Redis GEO, DynamoDB or SQL with a simple prefix lookup","Cell borders: also query the 8 neighbors"],
@@ -6136,15 +6139,44 @@ DOCS.push(
       "Traffic: edge weight = length &divide; live speed; update weights from probes every minute or so.",
       "Real systems split the graph by region and keep it in memory; major roads form a higher layer.",
       "Snap GPS to the road with <b>map matching</b>; ETA = route time + ML correction for traffic and time of day."
-    ])],
+    ])+'<p>Run all four on the same map in <a href="#lab-routelab">the routing lab</a>, and open <a href="#lab-tilemath">the tile math lab</a> to see how a place becomes a tile name.</p>'],
+  ["How map search (geocoding) works",
+    '<p>Place search is a search engine over places, with one extra signal: where you are. It follows the same pipeline as <a href="#sd-search">Search &amp; typeahead</a>.</p>'+ol([
+      "<b>Normalize</b>: lowercase, strip accents, expand St to Street, fix obvious typos.",
+      "<b>Parse</b>: is it a street address (number, street, city, postcode), a place name, or a category such as coffee?",
+      "<b>Retrieve candidates</b> from an inverted index of places, with prefix matching so suggestions appear as you type.",
+      "<b>Rank</b> by text match, distance from the map center, popularity and category. The same words mean different places in different cities.",
+      "<b>Return</b> a coordinate and a bounding box, so the map can zoom to the right level."
+    ])+'<p><b>Reverse geocoding</b> goes the other way, from a point to an address or region, using the spatial indexes above. House numbers are often <b>interpolated</b> along the road segment when the exact rooftop is unknown.</p>'],
+  ["Traffic-aware ETA",
+    ul([
+      "<b>Probes</b>: opted-in phones send position and speed every few seconds. One million phones every 4 seconds is 250,000 pings a second.",
+      "<b>Clean and match</b>: drop impossible pings, then snap each one to the road it came from (map matching).",
+      "<b>Aggregate</b>: a median speed per road segment over a sliding minute or two, so one slow bus is not a jam.",
+      "<b>Blend</b> with the usual speed for this road at this hour, because few pings mean low confidence.",
+      "<b>Price the graph</b>: edge cost is length &divide; speed, and routing sums the cheapest path.",
+      "<b>Correct</b> with a trained model for what the graph misses, and re-check during the trip."
+    ])+'<p>Privacy: strip identity, rotate random IDs, drop the start and end of each trip, and publish only aggregates.</p>'],
   ["Pieces of a map service",
     table(["Service","Job","Notes"],[
-      ["Map tiles","Serve the picture by <code>z/x/y</code> (zoom 0 is 1 tile; zoom z has 2<sup>z</sup> &times; 2<sup>z</sup>)","Pre-render or vector tiles, cached on a CDN"],
+      ["Map tiles","Serve the picture by <code>z/x/y</code> (zoom 0 is 1 tile; zoom z has 2<sup>z</sup> &times; 2<sup>z</sup>)","Pre-render or vector tiles; a <a href='#sd-v-cdn'>CDN</a> answers about 99% of requests"],
       ["Geocoding","Address text &rarr; lat/lng (and reverse)","Search index plus ranking"],
       ["Routing","Shortest or fastest path","Graph in memory, partitioned by region"],
       ["Location service","Receive live positions","Heavy writes: see below"],
       ["Navigation / ETA","Re-route, estimate arrival","Uses live traffic"]
-    ])+'<p>Live drivers: 1 M drivers reporting every 4 s is 250,000 writes a second. Keep the latest position in memory (Redis, keyed by cell), stream history to Kafka, and never write each ping to the main database.</p>']
+    ])+'<p>Live drivers: 1 M drivers reporting every 4 s is 250,000 writes a second. Keep the latest position in memory (Redis, keyed by cell), stream history to Kafka, and never write each ping to the main database.</p>'],
+  ["Metrics to watch",
+    table(["Metric","Tells you","Healthy","Alert when"],[
+      ["Tile CDN hit ratio","Requests the edge answers","About 99% or more","Falling after a release or purge"],
+      ["Tile load time p95","How fast the map appears","Well under a second on mobile","Rising or blank tiles"],
+      ["Search zero-result rate","Searches that find nothing","Low and stable","Rising after a data change"],
+      ["Route latency p50 / p99","Time to compute a route","p50 tens of ms; p99 under a second","p99 climbing"],
+      ["ETA error","Predicted minus actual trip time","Median error a few percent","Bias, or one region drifting"],
+      ["Traffic freshness and probe coverage","Age and density of live speeds","Minutes or less; busy roads covered","Stale speeds or dropped pings"],
+      ["Map data age","Real-world change to live map","Days; hours for closures","Closures taking days"]
+    ])+'<p>Maps fail by being wrong, not down: a closed road shown open still returns HTTP 200. Watch ETA error and data age as closely as latency.</p>'],
+  ["Say it",
+    '<p class="lsay">A maps service does four jobs. The app draws the map from small z/x/y tiles, served almost entirely from a CDN because tiles are the same for everyone. Place search is a search engine over places, ranked with distance to you. Routing searches a road graph where the edge cost is travel time; plain Dijkstra explores a huge circle, so real systems use A*, bidirectional search or contraction hierarchies, which precompute shortcuts so a query touches only hundreds of nodes. Live traffic comes from phone pings, matched to roads, aggregated per segment, and blended with historical speeds. All of it is built from one versioned map dataset, and the failures to watch are wrong answers: ETA error, stale traffic and old data.</p>']
 ]],
 ["sd-net","Protocols & multiplexing","HTTP/1.1 vs 2 vs 3, gRPC, WebSocket, SSE, polling","mux",[
   ["Animation: multiplexing",vis("mux")],
@@ -8995,6 +9027,7 @@ var LGROUPS=[
 ];
 var XGROUPS=[
   ["Scale & data",["lab-estimate","lab-ring","lab-quorum","lab-raft","lab-lru","lab-lfu","lab-lb"]],
+  ["Maps & location",["lab-maps","lab-routelab","lab-tilemath"]],
   ["Search & discovery",["lab-search","lab-invidx","lab-shardtail"]],
   ["Video & media",["lab-stream","lab-cdn","lab-abrsim","lab-codec","lab-gop","lab-dct"]],
   ["Reliability & traffic",["lab-rate","lab-breaker","lab-retry","lab-pc"]],
@@ -9100,7 +9133,7 @@ var GIST={
 "sd-v-eks":["Pod, Deployment, Service, Ingress, HPA","HPA adds pods, Karpenter adds nodes","Lambda, Fargate or EKS: pick by ops effort"],
 "sd-arch":["Services, release strategy, monitoring, security","Observability: logs, metrics, traces","Pick the simplest architecture that fits"],
 "sd-v-qps":["Average QPS = requests a day \u00f7 86,400","Watch latency, traffic, errors, saturation","SLO and error budget drive alerts"],
-"sd-geo":["Geohash, S2, H3 turn a location into a cell ID","Search the cell plus its 8 neighbors","A* and contraction hierarchies for routes"],
+"sd-geo":["Tiles by z/x/y, served from a CDN; place search is a search engine with a distance signal","Routing searches a graph with travel-time edges; CH precomputes shortcuts so queries touch hundreds of nodes","Live traffic comes from phone pings; watch ETA error and data age, since maps fail by being wrong"],
 "sd-video":["Chunk, transcode into a ladder, package as HLS or DASH","Player adapts quality to speed and buffer","CDN carries the bytes; the API only decides who may watch"],
 "sd-v-codec":["Predict, transform, quantize, entropy-code","I, P and B frames; keyframes start segments","More encoder effort saves bits; live gets less"],
 "sd-upload":["Split into parts, one presigned URL each","Retry only the failed part","S3: parts 5 MiB\u20135 GiB, up to 10,000"],
@@ -9547,6 +9580,126 @@ VIS.srank=function(){
   return FR(F,3,208,"Two-stage ranking: cheap retrieval narrows billions of documents to about a thousand, a richer model re-ranks them, and clicks feed back as training data");
 };
 
+VIS.tiles=function(){
+  var cap=[
+    "Zoom 0: the whole world is one tile. Each zoom level splits every tile into four.",
+    "Zoom 1 has 4 tiles, zoom 2 has 16. In general zoom z has 2^z by 2^z tiles.",
+    "A tile is named z/x/y. The screen shows only a handful of tiles around the center.",
+    "The app asks for just the visible tiles by URL, in parallel.",
+    "Pan right: one new column is fetched. The other tiles are already on the screen.",
+    "Every user needs the same tile, so a CDN answers almost every request."
+  ];
+  function grid(n,x0,y0,sz,hot,lab){
+    var s="",c=sz/n,i,j,k,h;
+    for(j=0;j<n;j++)for(i=0;i<n;i++){
+      h=null;
+      (hot||[]).forEach(function(p){if(p[0]===i&&p[1]===j) h=p[2]});
+      s+='<rect class="'+(h?"nd "+h:"az")+'" x="'+(x0+i*c)+'" y="'+(y0+j*c)+'" width="'+c+'" height="'+c+'"/>';
+      if(lab&&(h||lab==="all")) s+=T(x0+i*c+c/2,y0+j*c+c/2+4,Math.round(Math.log(n)/Math.LN2)+"/"+i+"/"+j,"s","middle");
+    }
+    return s;
+  }
+  var view=[[0,1,"acc"],[1,1,"acc"],[2,1,"acc"],[0,2,"acc"],[1,2,"acc"],[2,2,"acc"]];
+  var F=[];
+  F.push([grid(1,20,30,150,[[0,0,"acc"]],"all")+T(220,62,"Zoom 0","b")+T(220,84,"1 tile, 256 by 256 pixels","s")+T(220,104,"It holds the whole world.","s")+T(220,138,"Name: z/x/y = 0/0/0","s"),cap[0]]);
+  var rows=[["zoom 0","1 tile"],["zoom 1","4 tiles"],["zoom 2","16 tiles"],["zoom 3","64 tiles"],["zoom 14","268 million tiles"],["zoom 18","69 billion tiles"]],r="";
+  rows.forEach(function(q,k){r+=T(220,52+k*22,q[0],k===1?"b":"s")+T(300,52+k*22,q[1],k===1?"b":"s")});
+  F.push([grid(2,20,30,150,[],"all")+r,cap[1]]);
+  F.push([grid(4,20,28,160,view,"hot")+T(220,62,"The screen shows 6 tiles","b")+T(220,86,"z/x/y = zoom / column / row","s")+T(220,124,"Higher zoom: smaller tiles,","s")+T(220,142,"more of them, finer detail.","s"),cap[2]]);
+  F.push([grid(4,20,28,160,view,"hot")+T(220,50,"One request per visible tile","s")+T(220,76,"GET /2/0/1.pbf","b")+T(220,96,"GET /2/1/1.pbf","b")+T(220,116,"GET /2/2/1.pbf","b")+T(220,136,"...6 requests, in parallel","s")+T(220,162,"Cache-Control: max-age=86400","s"),cap[3]]);
+  var pan=[[1,1,"ok"],[2,1,"ok"],[1,2,"ok"],[2,2,"ok"],[3,1,"acc"],[3,2,"acc"]];
+  F.push([grid(4,20,28,160,pan,"hot")+T(220,62,"Pan right by one tile","b")+T(220,88,"4 tiles kept: no request","b ok")+T(220,108,"2 tiles new: 2 requests","b")+T(220,142,"The tiles left behind are dropped","s")+T(220,158,"after a while to free memory.","s"),cap[4]]);
+  F.push([B(10,66,118,44,"App","draws the map")+AR(130,88,158,88)+B(160,66,118,44,"CDN edge","tile cache","acc ov")+AR(280,88,308,88)+B(310,66,118,44,"Tile service","builds tiles")+AR(430,88,458,88)+B(460,66,150,44,"Map data","roads, labels")
+    +T(160,134,"99%+ answered here","b ok")+T(310,134,"rare misses only","s")+T(10,166,"Same tile for every user, so it caches well. A route is personal and does not.","s"),cap[5]]);
+  return FR(F,3,224,"Map tiles: the world is split into a pyramid of square tiles named z/x/y, and the app fetches only the visible ones from a CDN");
+};
+
+VIS.route=function(){
+  var cap=[
+    "Dijkstra explores outward in every direction until it reaches the goal.",
+    "A* leans toward the goal with a distance guess, so it explores a narrower area.",
+    "Bidirectional search grows two small circles that meet, not one big circle.",
+    "Contraction hierarchies precompute shortcuts, then each query only climbs upward.",
+    "On a continent-sized map CH settles thousands of times fewer nodes. Illustrative."
+  ];
+  var S=[90,105],G=[300,105];
+  function base(){
+    return '<clipPath id="rclip"><rect x="10" y="20" width="370" height="170"/></clipPath><rect class="az" x="10" y="20" width="370" height="170"/>';
+  }
+  function circ(cx,cy,r){return '<circle clip-path="url(#rclip)" cx="'+cx+'" cy="'+cy+'" r="'+r+'" style="fill:var(--accent);fill-opacity:.16;stroke:var(--accent)"/>'}
+  function ends(){
+    return '<path class="ln" d="M90 105 L300 105" style="stroke-width:2.2"/><circle cx="90" cy="105" r="6" style="fill:var(--ink)"/><circle cx="300" cy="105" r="6" style="fill:var(--ink)"/>'
+      +T(90,92,"start","s","middle")+T(300,92,"goal","s","middle");
+  }
+  function side(t,lines){
+    var s=T(400,46,t,"b"),k;
+    for(k=0;k<lines.length;k++) s+=T(400,72+k*20,lines[k],"s");
+    return s;
+  }
+  var F=[];
+  F.push([base()+circ(90,105,210)+ends()+side("Dijkstra",["Expands the closest node","first, in every direction.","","Explores a full circle:","millions of nodes on a","country-sized road graph."]),cap[0]]);
+  F.push([base()+'<ellipse clip-path="url(#rclip)" cx="195" cy="105" rx="125" ry="55" style="fill:var(--accent);fill-opacity:.16;stroke:var(--accent)"/>'+ends()+side("A*",["Adds a guess of the","distance left to the goal,","so the search leans to it.","","Still exact if the guess","never overestimates."]),cap[1]]);
+  F.push([base()+circ(90,105,105)+circ(300,105,105)+ends()+side("Bidirectional",["Search from both ends","and stop when they meet.","","Two small circles cover","less area than one big","one."]),cap[2]]);
+  var up=[[90,105],[125,150],[150,92],[170,56],[195,34]],dn=[[300,105],[265,150],[240,92],[220,56],[195,34]],ch="",i,p;
+  function chain(a){
+    var d="M"+a[0][0]+" "+a[0][1],k;
+    for(k=1;k<a.length;k++) d+=" L"+a[k][0]+" "+a[k][1];
+    return '<path class="ln" d="'+d+'" style="stroke-width:2.2;stroke:var(--accent);fill:none"/>';
+  }
+  ch+=chain(up)+chain(dn);
+  [up,dn].forEach(function(a){a.forEach(function(q,k){if(k>0) ch+='<circle cx="'+q[0]+'" cy="'+q[1]+'" r="4.5" style="fill:var(--accent)"/>'})});
+  ch+='<circle cx="90" cy="105" r="6" style="fill:var(--ink)"/><circle cx="300" cy="105" r="6" style="fill:var(--ink)"/>'+T(90,92,"start","s","middle")+T(300,92,"goal","s","middle")
+    +T(195,56,"top","s","middle")+T(22,176,"low importance: side streets","s")+T(22,36,"high: highways","s");
+  F.push([base()+ch+side("Contraction",["Precompute shortcuts that","skip unimportant nodes.","","A query climbs only","upward from both ends","and meets at the top."]),cap[3]]);
+  var bars=[["Dijkstra","millions",486],["Bidirectional","about half of that",466],["CH query","a few hundred",182]],b="";
+  bars.forEach(function(q,k){
+    var y=52+k*44;
+    b+=T(20,y,q[0],"b")+'<rect class="bw'+(k===2?" acc":"")+'" x="20" y="'+(y+8)+'" width="'+q[2]+'" height="14" rx="2"/>'+T(20+q[2]+8,y+20,q[1],"s");
+  });
+  b+=T(20,186,"Nodes settled per query, log scale. Order of magnitude on a graph of about 18 million nodes.","s");
+  F.push([b,cap[4]]);
+  return FR(F,3,224,"Routing algorithms compared: Dijkstra, A*, bidirectional search and contraction hierarchies, by how much of the map each one explores");
+};
+
+VIS.eta=function(){
+  var st=[["Phones","GPS pings"],["Match","snap to road"],["Aggregate","per road"],["Store","in memory"],["Route","uses speeds"],["ETA","sum + fix"]];
+  var cap=[
+    "Phones report position and speed every few seconds, anonymized.",
+    "Map matching snaps each noisy GPS dot to the road it most likely drove on.",
+    "Pings on each road are averaged over a short window into a current speed.",
+    "Cost of a road is length divided by speed, so a jam is just a bigger weight.",
+    "The shortest route is not always the fastest. Routing compares the new costs.",
+    "ETA is the sum of road times plus turns and lights, corrected by a trained model."
+  ];
+  function row(cur){
+    var s="",i,w=92,g=14;
+    for(i=0;i<6;i++){
+      var x=9+i*(w+g);
+      s+=B(x,34,w,44,st[i][0],st[i][1],i===cur?"acc ov":"");
+      if(i<5) s+=AR(x+w+1,56,x+w+g-1,56);
+    }
+    return s;
+  }
+  var ex=[],i,F=[];
+  ex[0]=T(10,112,"every 4 s:  (lat, lng, speed, heading, time)","s")+T(10,132,"anonymized: no name, a random ID that rotates","s")+T(10,152,"1 million phones every 4 s is 250,000 pings a second","s");
+  var m="",noisy=[[40,106],[100,134],[160,104],[220,136],[280,108],[340,130]];
+  m+='<path class="ln d" d="M20 120 L380 120" style="stroke-width:6;opacity:.45"/>';
+  noisy.forEach(function(p){
+    m+='<circle cx="'+p[0]+'" cy="'+p[1]+'" r="4" style="fill:var(--bad)"/><circle cx="'+p[0]+'" cy="120" r="4" style="fill:var(--ok)"/><path class="ln d" d="M'+p[0]+' '+p[1]+' L'+p[0]+' 120"/>';
+  });
+  ex[1]=m+T(400,106,"red: raw GPS dot","s")+T(400,126,"green: matched to the road","s")+T(400,152,"GPS error is often 5 to 15 m.","s")+T(10,170,"Heading, speed and the previous road decide which road wins.","s");
+  var seg=[["Main St","48 km/h","ok"],["Oak Ave","22 km/h","acc"],["Bridge","9 km/h","bad"],["Ring Rd","85 km/h","ok"]],sg="";
+  seg.forEach(function(q,k){sg+=CL(10+k*154,100,144,28,q[0]+": "+q[1],q[2])});
+  ex[2]=sg+T(10,152,"Median speed of the pings seen in the last couple of minutes.","s")+T(10,170,"Few pings on a road? Blend with its usual speed for this hour.","s");
+  ex[3]=T(10,108,"cost of a road  =  length &divide; speed","b")+T(10,130,"1.2 km at 48 km/h  =  1.5 min","s")+T(10,148,"1.2 km at   9 km/h  =  8.0 min","s")+T(10,170,"The graph is unchanged. Only the weights move.","s");
+  ex[4]=T(20,104,"A  shortest: 5.0 km at 25 km/h = 12.0 min","s")+'<rect class="bw bad" x="20" y="110" width="240" height="12" rx="2"/>'
+    +T(20,146,"B  longer: 6.5 km at 52 km/h = 7.5 min","s")+'<rect class="bw acc" x="20" y="152" width="150" height="12" rx="2"/>'+T(280,164,"B wins","b ok");
+  ex[5]=T(20,108,"Sum of road times","s")+T(260,108,"18.0 min","s","end")+T(20,128,"Turns and traffic lights","s")+T(260,128,"+ 1.5 min","s","end")+T(20,148,"Model correction","s")+T(260,148,"- 1.0 min","s","end")
+    +'<path class="ln d" d="M20 156 L260 156"/>'+T(20,174,"ETA","b")+T(260,174,"18.5 min","b","end")+T(300,128,"The model learns from past trips","s")+T(300,146,"on this road at this hour.","s");
+  for(i=0;i<6;i++) F.push([row(i)+ex[i],cap[i]]);
+  return FR(F,3,224,"Traffic-aware ETA: phones send pings, map matching snaps them to roads, speeds are aggregated and stored, the router uses them, and ETA adds a correction");
+};
+
 function lab(n){return '<div class="lab" data-lab="'+n+'"></div>'}
 var LABINFO={
   estimate:["Back-of-envelope estimator","Pick a preset or type your own numbers. Every result shows its math, so you can say it out loud."],
@@ -9575,6 +9728,9 @@ var LABINFO={
   hashmap:["Hash map: collisions and resize","Step through inserts with separate chaining or linear probing. Watch collisions, then a resize that doubles the table and rehashes every key."],
   raft:["Consensus (Raft)","Five scenarios on a small cluster: a leader crash and election, a split vote, replicating writes, a network partition, and losing a majority. Step through each and change the cluster size to see why a majority is the rule."],
   lfu:["LRU vs LFU","The same accesses go through both caches. LRU evicts what was used longest ago; LFU evicts what was used least often. Pick a workload: a scan, a shift in popularity or a loop bigger than the cache, and see which policy gets fooled."],
+  maps:["Inside a maps service","Start with the whole service, then open the tile service, place search, routing, traffic or the map data. Go one level deeper into contraction hierarchies. Every level steps through what happens and lists the metrics to watch."],
+  routelab:["Routing lab: Dijkstra, A*, CH","Route across a small road network with four algorithms and see how many nodes each one explores. Add a traffic jam to the highways and see why contraction hierarchies have to be rebuilt."],
+  tilemath:["Map tile math","Pick a place and a zoom level and see its tile name, its quadkey, how big a pixel is, and how many tiles cover the world."],
   search:["Inside a search engine","Start with the whole engine, then open ingest, the indexer, the index shards, the query service or the ranker. Go one level deeper into text analysis, a postings list or a single shard. Every level steps through what happens and lists the metrics to watch."],
   invidx:["Inverted index and BM25","Type a search and see it analyzed, looked up in the postings lists, intersected or merged, and scored. Turn stemming and stop words on and off, and switch between AND and OR."],
   shardtail:["Fan-out and the slow shard","A query that touches many shards waits for the slowest one. See how fast the chance of a slow query grows with the number of shards, and what hedged requests and timeouts do about it."],
@@ -9592,8 +9748,8 @@ var LAB_AT={"sd-numbers":["estimate"],"sd-v-qps":["estimate"],"sd-structures":["
   "sd-al-heap":["topk"],"sd-al-topo":["topo"],"sd-al-grid":["grid"],"sd-al-mono":["mono"],"sd-al-mst":["mst"],"sd-conpar":["race","deadlock"],"sd-l-concurrency":["race","deadlock"],
   "sd-v-queue":["pc"],"sd-async":["pc"],"sd-reliability":["breaker"],"sd-v-fault":["breaker"],"sd-retry":["retry"],
   "sd-ds-hash":["hashmap","bloom"],"sd-w-crawler":["bloom"],
-  "sd-v-codec":["codec","gop","dct"],"sd-video":["stream","abrsim"],"sd-v-cdn":["cdn"],"sd-search":["search","invidx","shardtail"]};
-var DRL={codec:1,stream:1,cdn:1,search:1};
+  "sd-v-codec":["codec","gop","dct"],"sd-video":["stream","abrsim"],"sd-v-cdn":["cdn"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath"]};
+var DRL={codec:1,stream:1,cdn:1,search:1,maps:1};
 function labBlock(n,pre){return [(DRL[n]?"Explore: ":(pre||""))+LABINFO[n][0],'<p>'+LABINFO[n][1]+'</p>'+lab(n)]}
 DOCS.forEach(function(d){
   var L=LAB_AT[d[0]];if(!L)return;
@@ -9601,7 +9757,7 @@ DOCS.forEach(function(d){
   var at=1;bl.forEach(function(b,i){if(/^Animation/.test(b[0])) at=i+1});
   L.slice().reverse().forEach(function(n){bl.splice(at,0,labBlock(n,"Try it: "))});
 });
-var LABTAG={search:"open ingest, index, shards, query and ranker",invidx:"type a query, see postings, AND/OR and BM25",shardtail:"why more shards means more slow queries",stream:"open the transcoder, CDN and player, level by level",cdn:"edge, regional cache, shield and origin",abrsim:"network, player rule, buffer and stalls",estimate:"QPS, storage and bandwidth with the math shown",ring:"add and remove nodes, count the keys that move",quorum:"N, R, W and stale reads",rate:"token bucket vs fixed window",lru:"LRU vs FIFO vs LFU on the same accesses",lfu:"scans, popularity shifts and loops: who wins",raft:"elections, replication, partitions and quorum loss",codec:"open the encoder and decoder, level by level",gop:"keyframes, B-frames, seek and delay",dct:"DCT, quantization and quality on a block",lb:"round robin vs least connections",heap:"push, pop, sift up and down",sort:"compares and swaps, step by step",bsearch:"halve the range; lower bound",window:"two pointers and sliding windows",dp:"edit distance table",topk:"size-k heap and running median",topo:"Kahn vs DFS, cycle detection",grid:"draw walls, BFS vs DFS",mono:"next greater, largest rectangle",mst:"Kruskal vs Prim",dijkstra:"priority queue, nearest first",queens:"N-Queens backtracking",race:"lost updates, locks and async",deadlock:"lock order, waiting cycles, try-lock",pc:"backpressure vs dropping vs unbounded",breaker:"closed, open, half-open",retry:"backoff, jitter and retry storms",bloom:"bits, hashes and false positives",hashmap:"chaining vs probing, load factor and resize"};
+var LABTAG={maps:"open tiles, search, routing, traffic and data",routelab:"Dijkstra vs A* vs bidirectional vs CH on a road map",tilemath:"place and zoom to tile name, quadkey and scale",search:"open ingest, index, shards, query and ranker",invidx:"type a query, see postings, AND/OR and BM25",shardtail:"why more shards means more slow queries",stream:"open the transcoder, CDN and player, level by level",cdn:"edge, regional cache, shield and origin",abrsim:"network, player rule, buffer and stalls",estimate:"QPS, storage and bandwidth with the math shown",ring:"add and remove nodes, count the keys that move",quorum:"N, R, W and stale reads",rate:"token bucket vs fixed window",lru:"LRU vs FIFO vs LFU on the same accesses",lfu:"scans, popularity shifts and loops: who wins",raft:"elections, replication, partitions and quorum loss",codec:"open the encoder and decoder, level by level",gop:"keyframes, B-frames, seek and delay",dct:"DCT, quantization and quality on a block",lb:"round robin vs least connections",heap:"push, pop, sift up and down",sort:"compares and swaps, step by step",bsearch:"halve the range; lower bound",window:"two pointers and sliding windows",dp:"edit distance table",topk:"size-k heap and running median",topo:"Kahn vs DFS, cycle detection",grid:"draw walls, BFS vs DFS",mono:"next greater, largest rectangle",mst:"Kruskal vs Prim",dijkstra:"priority queue, nearest first",queens:"N-Queens backtracking",race:"lost updates, locks and async",deadlock:"lock order, waiting cycles, try-lock",pc:"backpressure vs dropping vs unbounded",breaker:"closed, open, half-open",retry:"backoff, jitter and retry storms",bloom:"bits, hashes and false positives",hashmap:"chaining vs probing, load factor and resize"};
 var LAB_HOME={};
 Object.keys(LAB_AT).forEach(function(t){LAB_AT[t].forEach(function(n){(LAB_HOME[n]=LAB_HOME[n]||[]).push(t)})});
 (function(){
@@ -13033,6 +13189,540 @@ DRILL.search={
   }
 };
 LABS.search=function(el){lxDrill(el,DRILL.search)};
+
+/* ---- Map tile math lab ---- */
+LABS.tilemath=function(el){
+  var PL={london:["London",51.5074,-0.1278],tokyo:["Tokyo",35.6762,139.6503],newyork:["New York",40.7128,-74.0060],sydney:["Sydney",-33.8688,151.2093],quito:["Quito",-0.1807,-78.4678]};
+  var st={pl:"london",z:10};
+  el.innerHTML='<div class="lbtns" role="group" aria-label="Place">'+Object.keys(PL).map(function(k){return '<button type="button" data-pl="'+k+'" aria-pressed="'+(k===st.pl)+'">'+PL[k][0]+'</button>'}).join("")+'</div>'
+    +lxRange("z","Zoom level",0,19,1,st.z)
+    +'<div class="lscroll"><div class="ltl"></div></div><p class="lk">The tile that contains the place, with its neighbors. The map repeats sideways, but this view stops at the edge of the world.</p>'
+    +'<ul class="lstat"></ul><p class="lsay"></p>';
+  function tile(lat,lon,z){
+    var n=Math.pow(2,z),r=lat*Math.PI/180;
+    var x=Math.floor((lon+180)/360*n),y=Math.floor((1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n);
+    return [Math.min(n-1,Math.max(0,x)),Math.min(n-1,Math.max(0,y))];
+  }
+  function quad(x,y,z){var q="",i,m,d;for(i=z;i>=1;i--){m=1<<(i-1);d=0;if(x&m)d+=1;if(y&m)d+=2;q+=d}return q}
+  function draw(){
+    var P=PL[st.pl],z=st.z,n=Math.pow(2,z),t=tile(P[1],P[2],z),x=t[0],y=t[1],s="",dx,dy;
+    for(dy=-1;dy<=1;dy++)for(dx=-2;dx<=2;dx++){
+      var tx=x+dx,ty=y+dy;
+      if(tx<0||ty<0||tx>=n||ty>=n) continue;
+      var c=(dx===0&&dy===0);
+      s+='<rect class="'+(c?"nd acc ov":"az")+'" x="'+(20+(dx+2)*120)+'" y="'+(14+(dy+1)*52)+'" width="118" height="50"/>'
+        +T(20+(dx+2)*120+59,14+(dy+1)*52+30,z+"/"+tx+"/"+ty,c?"b":"s","middle");
+    }
+    el.querySelector(".ltl").innerHTML='<svg viewBox="0 0 640 176" role="img" aria-label="The tile containing the place, with its neighbors, named z/x/y">'+s+'</svg>';
+    var mpp=156543.03392*Math.cos(P[1]*Math.PI/180)/n,qk=quad(x,y,z);
+    var li='<li>Tile name: <b>'+z+'/'+x+'/'+y+'</b>, fetched as <code>/'+z+'/'+x+'/'+y+'.pbf</code></li>'
+      +'<li>Tiles in the world at this zoom: <b>'+n.toLocaleString("en-US")+' &times; '+n.toLocaleString("en-US")+' = '+(n*n).toLocaleString("en-US")+'</b></li>'
+      +'<li>One 256-pixel tile is about <b>'+(256*mpp/1000>=10?Math.round(256*mpp/1000):(256*mpp/1000).toFixed(2))+' km</b> wide here, so one pixel is about <b>'+(mpp>=10?Math.round(mpp):mpp.toFixed(2))+' m</b></li>'
+      +'<li>A phone screen (390 &times; 844 points) shows about <b>8 to 15</b> tiles, whatever the zoom: fetching stays cheap as you zoom in</li>'
+      +'<li>Quadkey: <b>'+(qk||"(empty: the whole world)")+'</b>'+(z>0?' &middot; parent tile <b>'+(z-1)+'/'+(x>>1)+'/'+(y>>1)+'</b>':"")+'</li>';
+    el.querySelector(".lstat").innerHTML=li;
+    el.querySelector(".lsay").innerHTML="Zoom in one level and every tile splits into four. The parent of <b>"+z+"/"+x+"/"+y+"</b> is found by halving x and y, and the quadkey is the path down the tree: each digit picks one of four children. Two places that share a quadkey prefix are in the same tile, the same idea as a geohash prefix, so a quadkey can also be a spatial index. The cost of the screen stays flat because the number of pixels is fixed; only the area each tile covers shrinks. One pixel is narrower toward the poles because the map is stretched there (Web Mercator).";
+  }
+  lxBind(el,st,draw);
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button[data-pl]");if(!b) return;
+    st.pl=b.getAttribute("data-pl");lxPress(el,"[data-pl]",b);draw();
+  });
+  draw();
+};
+
+/* ---- Routing lab: Dijkstra, A*, bidirectional, contraction hierarchies on a small road graph ---- */
+LABS.routelab=function(el){
+  var W=26,H=14,N=W*H,JAM=3.5;
+  var ALG={dij:"Dijkstra",astar:"A*",bi:"Bidirectional",ch:"Contraction hierarchies"};
+  var PAIRS={river:["Across the river",[1,2],[24,11]],corner:["Corner to corner",[0,0],[25,13]],hop:["Short hop",[6,5],[9,7]],hw:["Along the highway",[0,6],[25,6]]};
+  var st={alg:"dij",pr:"river",jam:0};
+  function id(i,j){return j*W+i}
+  /* ---- build the road network once (deterministic) ---- */
+  var seed=7;function rnd(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
+  var EDGES=[];
+  (function(){
+    var i,j;
+    function add(a,b,hw,bridge){EDGES.push({a:a,b:b,w0:(0.8+0.5*rnd())*(hw?0.3:1),hw:hw})}
+    var deg=[];for(i=0;i<N;i++) deg[i]=0;
+    var cand=[];
+    for(j=0;j<H;j++)for(i=0;i<W;i++){
+      if(i+1<W){cand.push([id(i,j),id(i+1,j),(j===6),i===12])}
+      if(j+1<H){cand.push([id(i,j),id(i,j+1),(i===6||i===19),false])}
+    }
+    cand.forEach(function(c){deg[c[0]]++;deg[c[1]]++});
+    cand.forEach(function(c){
+      var a=c[0],b=c[1],hw=c[2],cross=c[3];
+      var ja=Math.floor(a/W);
+      if(cross&&!(ja===3||ja===6||ja===10)) return;
+      if(!hw&&rnd()<0.12&&deg[a]>2&&deg[b]>2){deg[a]--;deg[b]--;return}
+      add(a,b,hw);
+    });
+  })();
+  var HMIN_BASE=1;
+  function graph(jam){
+    var adj=[],k;
+    for(k=0;k<N;k++) adj[k]=[];
+    var hmin=Infinity;
+    EDGES.forEach(function(e,idx){
+      var w=e.w0*(jam&&e.hw?JAM:1);
+      adj[e.a].push([e.b,w,idx]);adj[e.b].push([e.a,w,idx]);
+      if(w<hmin) hmin=w;
+    });
+    return {adj:adj,hmin:hmin};
+  }
+  function Heap(){
+    var a=[];
+    return {
+      push:function(k,v){a.push([k,v]);var i=a.length-1;while(i>0){var p=(i-1)>>1;if(a[p][0]<=a[i][0]) break;var t=a[p];a[p]=a[i];a[i]=t;i=p}},
+      pop:function(){var t=a[0],l=a.pop();if(a.length){a[0]=l;var i=0,n=a.length;for(;;){var c=2*i+1;if(c>=n) break;if(c+1<n&&a[c+1][0]<a[c][0]) c++;if(a[i][0]<=a[c][0]) break;var x=a[i];a[i]=a[c];a[c]=x;i=c}}return t},
+      size:function(){return a.length},
+      top:function(){return a.length?a[0][0]:Infinity}
+    };
+  }
+  function xy(n){return [n%W,Math.floor(n/W)]}
+  function trace(prev,t){var p=[],u=t;while(u!==-1&&u!==undefined){p.push(u);u=prev[u]}return p.reverse()}
+  /* ---- Dijkstra and A* share one routine ---- */
+  function search(G,s,t,useH){
+    var dist=[],prev=[],closed=[],i,settled=[];
+    for(i=0;i<N;i++){dist[i]=Infinity;prev[i]=-1;closed[i]=0}
+    var tg=xy(t);
+    function h(u){if(!useH) return 0;var p=xy(u),dx=p[0]-tg[0],dy=p[1]-tg[1];return Math.sqrt(dx*dx+dy*dy)*G.hmin}
+    var hp=Heap();dist[s]=0;hp.push(h(s),s);
+    while(hp.size()){
+      var u=hp.pop()[1];
+      if(closed[u]) continue;
+      closed[u]=1;settled.push(u);
+      if(u===t) break;
+      G.adj[u].forEach(function(e){
+        var v=e[0],nd=dist[u]+e[1];
+        if(nd<dist[v]){dist[v]=nd;prev[v]=u;hp.push(nd+h(v),v)}
+      });
+    }
+    if(dist[t]===Infinity) return {cost:Infinity,path:[],f:settled,b:[]};
+    return {cost:dist[t],path:trace(prev,t),f:settled,b:[]};
+  }
+  /* ---- bidirectional Dijkstra ---- */
+  function bidir(G,s,t){
+    var D=[[],[]],P=[[],[]],C=[[],[]],hp=[Heap(),Heap()],S=[[],[]],i,mu=Infinity,meet=-1;
+    for(i=0;i<N;i++){D[0][i]=D[1][i]=Infinity;P[0][i]=P[1][i]=-1;C[0][i]=C[1][i]=0}
+    D[0][s]=0;D[1][t]=0;hp[0].push(0,s);hp[1].push(0,t);
+    if(s===t) return {cost:0,path:[s],f:[s],b:[t]};
+    while(hp[0].size()&&hp[1].size()){
+      if(hp[0].top()+hp[1].top()>=mu) break;
+      var side=hp[0].top()<=hp[1].top()?0:1,o=1-side,u=hp[side].pop()[1];
+      if(C[side][u]) continue;
+      C[side][u]=1;S[side].push(u);
+      if(D[o][u]<Infinity&&D[side][u]+D[o][u]<mu){mu=D[side][u]+D[o][u];meet=u}
+      G.adj[u].forEach(function(e){
+        var v=e[0],nd=D[side][u]+e[1];
+        if(nd<D[side][v]){D[side][v]=nd;P[side][v]=u;hp[side].push(nd,v)}
+        if(D[o][v]<Infinity&&nd+D[o][v]<mu){mu=nd+D[o][v];meet=v}
+      });
+    }
+    if(meet<0) return {cost:Infinity,path:[],f:S[0],b:S[1]};
+    var a=trace(P[0],meet),b=trace(P[1],meet).reverse();
+    return {cost:mu,path:a.concat(b.slice(1)),f:S[0],b:S[1]};
+  }
+  /* ---- contraction hierarchies ---- */
+  function buildCH(G){
+    var g=[],i,rank=[],del=[],ups=[],added=0,r=0;
+    for(i=0;i<N;i++){g[i]=Object.create(null);rank[i]=-1;del[i]=0;ups[i]=Object.create(null)}
+    EDGES.forEach(function(e){
+      var w=e.w0*(0+(G.jam&&e.hw?JAM:1));
+      if(!g[e.a][e.b]||g[e.a][e.b].w>w){g[e.a][e.b]={w:w,mid:-1};g[e.b][e.a]={w:w,mid:-1}}
+    });
+    function witness(u,skip,limit){
+      var d=Object.create(null),hp=Heap(),cnt=0;
+      d[u]=0;hp.push(0,u);
+      while(hp.size()&&cnt<60){
+        var tp=hp.pop(),x=tp[1];
+        if(tp[0]>d[x]) continue;
+        if(tp[0]>limit) break;
+        cnt++;
+        for(var k in g[x]){
+          var y=+k;if(y===skip) continue;
+          var nd=tp[0]+g[x][k].w;
+          if(d[y]===undefined||nd<d[y]){d[y]=nd;hp.push(nd,y)}
+        }
+      }
+      return d;
+    }
+    function simulate(v,apply){
+      var nb=Object.keys(g[v]).map(Number),cnt=0,a,b;
+      for(a=0;a<nb.length;a++){
+        var u=nb[a],mx=0;
+        for(b=a+1;b<nb.length;b++){var c=g[v][u].w+g[v][nb[b]].w;if(c>mx) mx=c}
+        if(mx===0) continue;
+        var d=witness(u,v,mx);
+        for(b=a+1;b<nb.length;b++){
+          var w=nb[b],cost=g[v][u].w+g[v][w].w;
+          if(!(d[w]!==undefined&&d[w]<=cost+1e-12)){
+            cnt++;
+            if(apply&&(!g[u][w]||g[u][w].w>cost)){g[u][w]={w:cost,mid:v};g[w][u]={w:cost,mid:v};added++}
+          }
+        }
+      }
+      return cnt;
+    }
+    function prio(v){return simulate(v,false)-Object.keys(g[v]).length+0.5*del[v]}
+    var hp=Heap();
+    for(i=0;i<N;i++) hp.push(prio(i),i);
+    while(hp.size()){
+      var tp=hp.pop(),v=tp[1];
+      if(rank[v]>=0) continue;
+      var np=prio(v);
+      if(hp.size()&&np>hp.top()+1e-9){hp.push(np,v);continue}
+      rank[v]=r++;
+      simulate(v,true);
+      for(var k in g[v]){
+        var u=+k;
+        ups[v][u]=g[v][k];
+        delete g[u][v];del[u]++;
+      }
+      g[v]=Object.create(null);
+    }
+    return {rank:rank,ups:ups,added:added};
+  }
+  function upSearch(C,s){
+    var d=[],prev=[],hp=Heap(),closed=[],set=[],i;
+    for(i=0;i<N;i++){d[i]=Infinity;prev[i]=-1;closed[i]=0}
+    d[s]=0;hp.push(0,s);
+    while(hp.size()){
+      var u=hp.pop()[1];
+      if(closed[u]) continue;
+      closed[u]=1;set.push(u);
+      for(var k in C.ups[u]){
+        var v=+k,nd=d[u]+C.ups[u][k].w;
+        if(nd<d[v]){d[v]=nd;prev[v]=u;hp.push(nd,v)}
+      }
+    }
+    return {d:d,prev:prev,set:set};
+  }
+  function unpack(C,a,b){
+    var inf=C.rank[a]<C.rank[b]?C.ups[a][b]:C.ups[b][a];
+    if(inf.mid<0) return [a,b];
+    var l=unpack(C,a,inf.mid),r=unpack(C,inf.mid,b);
+    return l.concat(r.slice(1));
+  }
+  function chQuery(C,s,t){
+    var f=upSearch(C,s),b=upSearch(C,t),best=Infinity,m=-1,i;
+    for(i=0;i<N;i++) if(f.d[i]+b.d[i]<best){best=f.d[i]+b.d[i];m=i}
+    if(m<0) return {cost:Infinity,path:[],f:f.set,b:b.set};
+    var a=trace(f.prev,m),c=trace(b.prev,m).reverse(),chain=a.concat(c.slice(1)),path=[chain[0]],k;
+    for(k=0;k+1<chain.length;k++) path=path.concat(unpack(C,chain[k],chain[k+1]).slice(1));
+    return {cost:best,path:path,f:f.set,b:b.set};
+  }
+  var cache={};
+  function prep(jam){
+    if(cache[jam]) return cache[jam];
+    var G=graph(jam);G.jam=jam;
+    var t0=(typeof performance!=="undefined"?performance.now():Date.now());
+    var C=buildCH(G);
+    C.ms=(typeof performance!=="undefined"?performance.now():Date.now())-t0;
+    return (cache[jam]={G:G,C:C});
+  }
+  function run(alg,jam,s,t){
+    var p=prep(jam);
+    if(alg==="dij") return search(p.G,s,t,false);
+    if(alg==="astar") return search(p.G,s,t,true);
+    if(alg==="bi") return bidir(p.G,s,t);
+    return chQuery(p.C,s,t);
+  }
+  function pathCost(jam,path){
+    var G=prep(jam).G,c=0,k;
+    for(k=0;k+1<path.length;k++){
+      var w=Infinity;G.adj[path[k]].forEach(function(e){if(e[0]===path[k+1]&&e[1]<w) w=e[1]});
+      c+=w;
+    }
+    return c;
+  }
+  el.__api={run:run,pathCost:pathCost,prep:prep,N:N,W:W,H:H,edges:EDGES};
+  /* ---- the page ---- */
+  el.innerHTML='<div class="lbtns" role="group" aria-label="Algorithm">'+Object.keys(ALG).map(function(k){return '<button type="button" data-a="'+k+'" aria-pressed="'+(k===st.alg)+'">'+ALG[k]+'</button>'}).join("")+'</div>'
+    +'<div class="lbtns" role="group" aria-label="Trip">'+Object.keys(PAIRS).map(function(k){return '<button type="button" data-pr="'+k+'" aria-pressed="'+(k===st.pr)+'">'+PAIRS[k][0]+'</button>'}).join("")+'<button type="button" data-t="jam" aria-pressed="false">Traffic jam on the highways: off</button></div>'
+    +'<div class="lscroll"><div class="ltl"></div></div><p class="lk"></p>'
+    +'<ul class="lstat"></ul><div class="lcmp"></div><p class="lsay"></p>';
+  var X0=22,DX=23.6,Y0=24,DY=20.5;
+  function px(n){var p=xy(n);return [X0+p[0]*DX,Y0+p[1]*DY]}
+  function f1(v){return v.toFixed(1)}
+  function draw(){
+    var pr=PAIRS[st.pr],s=id(pr[1][0],pr[1][1]),t=id(pr[2][0],pr[2][1]),p=prep(st.jam),R=run(st.alg,st.jam,s,t),svg="",i;
+    svg+='<rect x="'+(X0+12*DX+4)+'" y="6" width="'+(DX-8)+'" height="'+(Y0+(H-1)*DY+14)+'" rx="3" style="fill:var(--ink-soft);fill-opacity:.12"/>'+T(X0+12.5*DX,300,"river","s","middle");
+    EDGES.forEach(function(e){
+      var a=px(e.a),b=px(e.b),hw=e.hw;
+      svg+='<path d="M'+f1(a[0])+' '+f1(a[1])+' L'+f1(b[0])+' '+f1(b[1])+'" style="fill:none;stroke:'+(hw?(st.jam?"var(--bad)":"var(--ink-soft)"):"var(--ink-soft)")+';stroke-opacity:'+(hw?0.85:0.3)+';stroke-width:'+(hw?2.6:1)+'"/>';
+    });
+    function dots(list,col){list.forEach(function(n){var q=px(n);svg+='<circle cx="'+f1(q[0])+'" cy="'+f1(q[1])+'" r="3.4" style="fill:'+col+';fill-opacity:.75"/>'})}
+    dots(R.f,"var(--accent)");dots(R.b,"var(--ok)");
+    if(R.path.length>1){
+      var d="";R.path.forEach(function(n,k){var q=px(n);d+=(k?" L":"M")+f1(q[0])+" "+f1(q[1])});
+      svg+='<path d="'+d+'" style="fill:none;stroke:var(--ink);stroke-width:3.2;stroke-linejoin:round;stroke-linecap:round"/>';
+    }
+    var a=px(s),b=px(t);
+    svg+='<circle cx="'+f1(a[0])+'" cy="'+f1(a[1])+'" r="7" style="fill:var(--ink)"/>'+T(f1(a[0]),f1(a[1]+4),"S","s","middle").replace('class="tx s"','class="tx s" style="fill:var(--bg)"')
+      +'<circle cx="'+f1(b[0])+'" cy="'+f1(b[1])+'" r="7" style="fill:var(--ink)"/>'+T(f1(b[0]),f1(b[1]+4),"G","s","middle").replace('class="tx s"','class="tx s" style="fill:var(--bg)"');
+    svg+=LEG(20,314,[["bw acc","searched forward"]])+LEG(190,314,[["bw ok","searched backward"]]);
+    el.querySelector(".ltl").innerHTML='<svg viewBox="0 0 640 326" role="img" aria-label="A small road network with the route and the nodes each algorithm explored">'+svg+'</svg>';
+    el.querySelector(".lk").textContent="Thin lines are streets, thick lines are highways"+(st.jam?" (jammed, shown in red)":"")+". The river can be crossed only on three bridges. Dots are nodes the search looked at; the black line is the route.";
+    var all={};Object.keys(ALG).forEach(function(k){all[k]=run(k,st.jam,s,t)});
+    function cnt(r){return r.f.length+r.b.length}
+    var li='<li>Algorithm: <b>'+ALG[st.alg]+'</b></li>'
+      +'<li>Travel time: <b>'+f1(R.cost)+' min</b></li>'
+      +'<li>Nodes explored: <b>'+cnt(R)+'</b> of '+N+' ('+Math.round(100*cnt(R)/N)+'%)</li>';
+    if(st.alg==="ch") li+='<li>Done ahead of time: <b>'+p.C.added+'</b> shortcuts added to <b>'+EDGES.length+'</b> roads, built before any query. The query only climbs upward in importance from both ends.</li>';
+    el.querySelector(".lstat").innerHTML=li;
+    var tb='<div class="lscroll"><table class="ltab"><thead><tr><th>Algorithm</th><th>Nodes explored</th><th>Share of map</th><th>Travel time</th></tr></thead><tbody>';
+    Object.keys(ALG).forEach(function(k){var r=all[k];tb+='<tr'+(k===st.alg?' class="on"':'')+'><td>'+ALG[k]+'</td><td class="v">'+cnt(r)+'</td><td class="v">'+Math.round(100*cnt(r)/N)+'%</td><td class="v">'+f1(r.cost)+' min</td></tr>'});
+    el.querySelector(".lcmp").innerHTML=tb+'</tbody></table></div>';
+    var say={
+      dij:"Dijkstra always expands the closest unvisited node, so it spreads in every direction like a ripple and stops when it reaches the goal. It is always correct, but it explores a full circle around the start.",
+      astar:"A* adds a guess of the distance left to the goal, using the straight-line distance times the cheapest cost per hop. The guess never overestimates, so the answer is still exact, and the search leans toward the goal.",
+      bi:"Bidirectional search runs Dijkstra from both ends and stops when the two searches meet and no shorter meeting can exist. Two small circles cover less area than one large one.",
+      ch:"Contraction hierarchies do the hard work ahead of time. Nodes are ranked by importance, the least important are removed first, and a shortcut is added wherever a removed node was on the only shortest path. A query then climbs only to more important nodes from both ends and meets near the top. The shortcuts are unpacked back into real roads."
+    }[st.alg];
+    say+=" All four give the same travel time here; they differ in how much they explore. On this small map the gap is modest. On a real graph of tens of millions of nodes it grows to thousands of times.";
+    if(st.jam) say+=" Traffic changed the weights: Dijkstra, A* and bidirectional search just read the new numbers, but the contraction shortcuts were built for the old ones and had to be recomputed here. That is why live traffic with CH needs a version that can re-weight shortcuts quickly.";
+    el.querySelector(".lsay").textContent=say;
+  }
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b||!el.contains(b)) return;
+    if(b.hasAttribute("data-a")){st.alg=b.getAttribute("data-a");lxPress(el,"[data-a]",b);draw();return}
+    if(b.hasAttribute("data-pr")){st.pr=b.getAttribute("data-pr");lxPress(el,"[data-pr]",b);draw();return}
+    if(b.getAttribute("data-t")==="jam"){st.jam=st.jam?0:1;b.setAttribute("aria-pressed",String(!!st.jam));b.textContent="Traffic jam on the highways: "+(st.jam?"on":"off");draw()}
+  });
+  draw();
+};
+
+/* ---- Drill-down specs: a maps service ---- */
+DRILL.maps={
+  crumb:"Maps",h:248,label:"A maps service: the app, CDN, tile service, place search, routing, traffic, live locations and map data",
+  summary:"Four jobs: draw the map, find a place, find a route, and know the traffic. Click any box with an arrow to open it.",
+  nodes:[
+    {id:"app",x:10,y:98,w:96,h:50,t:"Maps app",sub:"draws, asks",note:"The phone or browser. It draws the map from tiles, sends searches and route requests, and reports its own position now and then."},
+    {id:"cdn",x:136,y:22,w:104,h:46,t:"CDN",sub:"tile cache",cls:"acc",note:"Tiles are the same for every user, so a CDN answers almost every request from a nearby cache. See <a href=\"#sd-v-cdn\">CDN</a>."},
+    {id:"tiles",x:270,y:22,w:112,h:46,t:"Tile service",sub:"builds tiles",cls:"acc",note:"Builds a tile when the CDN does not have it."},
+    {id:"data",x:430,y:98,w:130,h:50,t:"Map data",sub:"roads, places",go:"mapdata",note:"The source of truth: roads, buildings, addresses, places and rules such as one-way streets. Tiles, the search index and the routing graph are all built from it."},
+    {id:"search",x:136,y:98,w:112,h:50,t:"Place search",sub:"geocoding",cls:"acc",go:"geocode",note:"Turns text into coordinates."},
+    {id:"routing",x:136,y:174,w:112,h:46,t:"Routing",sub:"fastest path",cls:"acc",note:"Finds the best route between two points."},
+    {id:"traffic",x:290,y:174,w:112,h:46,t:"Traffic",sub:"live speeds",cls:"acc",note:"Knows how fast each road is moving right now."},
+    {id:"loc",x:450,y:174,w:118,h:46,t:"Phone pings",sub:"position, speed",note:"Phones that opt in send their position and speed every few seconds. Millions of them are the sensors that make live traffic possible."}
+  ],
+  edges:[["app","cdn"],["cdn","tiles"],["tiles","data"],["app","search"],["search","data"],["app","routing"],["traffic","routing"],["loc","traffic"]],
+  notes:[[10,242,"Tiles are shared, so they cache. A route is personal, so it is computed fresh.","b"]],
+  steps:[
+    {on:["app","cdn"],msg:"Opening the map: the app asks for the tiles on screen. A CDN edge answers almost all of them."},
+    {on:["cdn","tiles"],msg:"On a miss the tile service builds the tile from map data, and the CDN keeps a copy for the next person."},
+    {on:["app","search"],msg:"Typing an address or place name goes to place search (geocoding), which returns coordinates and a box to zoom to."},
+    {on:["app","routing"],msg:"Asking for directions sends two coordinates to routing, which searches the road graph for the best path."},
+    {on:["loc","traffic"],msg:"Phones report where they are and how fast they move. Traffic turns those pings into a current speed for each road."},
+    {on:["traffic","routing"],msg:"Routing adds those speeds to its road graph, so the fastest route and the ETA reflect right now, not an average day."}
+  ],
+  metrics:[
+    ["Tile CDN hit ratio","How many tile requests the edge answers","About 99% or more","Falling: a cache key bug, a purge, or a new style invalidating everything"],
+    ["Tile load time (p95)","How fast the map appears","Well under a second on mobile","Rising, or many blank tiles"],
+    ["Search zero-result rate","Searches that find no place","Low and stable","Rising after a data or index change"],
+    ["Route latency (p50 and p99)","Time to compute a route","p50 tens of milliseconds; p99 under a second","p99 climbing, or timeouts"],
+    ["ETA error","How far predicted arrival is from the real one","Median error a few percent","Error rising, especially at rush hour or in one region"],
+    ["Traffic freshness","Age of the newest speed on busy roads","Minutes or less","Speeds going stale, or pings dropping"],
+    ["Map data age","Time from a real-world change to the map showing it","Days for common edits; hours for closures","Closures taking days to appear"]
+  ],
+  fail:"Maps fail by being wrong more often than by being down. A road closed in reality but open in the graph sends drivers the wrong way, and a stale traffic layer makes every ETA optimistic. Watch ETA error, report rates and data age, not only latency and errors.",
+  parts:{
+    tiles:{
+      name:"Tile service",h:206,label:"Inside the tile service: request, CDN edge, tile store, tile builder, map data, updates, tile format and client",
+      summary:"A tile is a small piece of the map named z/x/y. The service returns pre-built tiles when it can and builds the rest on demand.",
+      nodes:[
+        {id:"req",x:8,y:34,w:112,h:48,t:"Request",sub:"z/x/y",note:"The app works out which tiles cover the screen from the center point and the zoom level, then asks for each one by URL."},
+        {id:"edge",x:134,y:34,w:112,h:48,t:"CDN edge",sub:"HIT about 99%",cls:"acc",note:"The nearest cache. Tiles are public and identical for everyone, with long cache lifetimes, so almost every request ends here."},
+        {id:"store",x:260,y:34,w:112,h:48,t:"Tile store",sub:"pre-built tiles",note:"Object storage that holds tiles built ahead of time for popular areas and zoom levels. Reading from it is cheap."},
+        {id:"builder",x:386,y:34,w:112,h:48,t:"Tile builder",sub:"cut + simplify",cls:"acc",note:"Cuts the map data to the tile boundary and simplifies it for that zoom: far out, only big roads and city names; zoomed in, every building and label."},
+        {id:"data",x:512,y:34,w:112,h:48,t:"Map data",sub:"planet",note:"All roads, buildings and places in one versioned dataset. It is far larger than any tile, which is why tiles exist."},
+        {id:"client",x:8,y:130,w:112,h:48,t:"Client",sub:"style + draw",note:"The app draws the tile with a style that says which layers to show and how to color them. Dark mode, rotation and 3D buildings change the style, not the download."},
+        {id:"format",x:134,y:130,w:112,h:48,t:"Tile format",sub:"vector (.pbf)",note:"Raster tiles are pictures: simple, but one fixed look. Vector tiles carry shapes and labels, are smaller, and the app can rotate, restyle and animate them."},
+        {id:"upd",x:386,y:130,w:112,h:48,t:"Updates",sub:"rebuild changed",note:"When map data changes, only the tiles it touches are rebuilt and purged from the CDN. Rebuilding the whole world every time would take far too long."}
+      ],
+      edges:[["req","edge"],["edge","store"],["store","builder"],["builder","data"],["client","req"],["format","client"],["data","upd"],["upd","store"]],
+      steps:[
+        {on:["client","req"],msg:"The app computes which z/x/y tiles cover the screen and requests each one by URL, in parallel."},
+        {on:["req","edge"],msg:"The CDN edge answers if it has the tile. Tiles do not depend on the user, so hit rates are very high."},
+        {on:["edge","store"],msg:"On a miss, the tile store returns a pre-built tile. This covers popular places and the common zoom levels."},
+        {on:["store","builder"],msg:"A tile that is not stored, such as a rarely viewed area, is built on demand and then stored."},
+        {on:["builder","data"],msg:"The builder reads roads, buildings and labels from the map data, keeping only what matters at this zoom."},
+        {on:["data","upd","store"],msg:"When the data changes, only the affected tiles are rebuilt and the stale copies are replaced."}
+      ],
+      metrics:[
+        ["CDN hit ratio","Requests answered at the edge","About 99% or more","Falling after a release or a purge"],
+        ["Tile origin latency (p95)","Time to produce a tile on a miss","Tens to a few hundred milliseconds","Slow builds: the origin is overloaded"],
+        ["Tile build queue","Tiles waiting to be built","Short and steady","Growing: a big data update or a hot area"],
+        ["Tile size","Bytes per tile","Tens of KB","Growing after a style or data change: slow on mobile"],
+        ["Blank-tile rate","Requests that fail or return nothing","Near zero","Any rise: users see holes in the map"]
+      ],
+      fail:"A bad cache key or a mass purge makes every request a miss at once, and the origin cannot rebuild the world on demand. Purge by region, build ahead, and keep the shield layer from <a href=\"#sd-v-cdn\">CDN</a> in front of the tile service."
+    },
+    geocode:{
+      name:"Place search",h:206,label:"Inside place search: query, normalize, parse, candidates, rank, result, place index, location bias and reverse geocoding",
+      summary:"Place search turns text into coordinates. It is a search engine for places with a strong sense of where you are.",
+      nodes:[
+        {id:"q",x:8,y:34,w:112,h:48,t:"Query text",sub:"123 main st",note:"An address, a place name, a category such as coffee, or even a pair of coordinates."},
+        {id:"norm",x:134,y:34,w:112,h:48,t:"Normalize",sub:"case, accents",note:"Lowercase, remove accents, expand abbreviations (St to Street, N to North) and fix obvious typos, so different spellings reach the same entry."},
+        {id:"parse",x:260,y:34,w:112,h:48,t:"Parse",sub:"number, street",note:"Splits an address into house number, street, city and postcode, or decides it is a place name or a category. A model often does this, because addresses differ by country."},
+        {id:"cand",x:386,y:34,w:112,h:48,t:"Candidates",sub:"search index",cls:"acc",note:"Looks up places that could match, using an inverted index like the one in <a href=\"#sd-search\">Search &amp; typeahead</a>, with typo tolerance and prefix matching so results appear as you type."},
+        {id:"rank",x:512,y:34,w:112,h:48,t:"Rank",sub:"text + distance",cls:"acc",note:"Orders the candidates by how well the text matches, how close they are to you, how popular and how well known the place is."},
+        {id:"rev",x:8,y:130,w:112,h:48,t:"Reverse",sub:"point to place",note:"Reverse geocoding: given a point, find the nearest address or the region it falls in, using a spatial index such as <a href=\"#sd-geo\">cells or an R-tree</a>."},
+        {id:"index",x:134,y:130,w:112,h:48,t:"Place index",sub:"names + roads",note:"Every place name, street and address, built from the map data. Street numbers are often estimated by interpolating along the road segment."},
+        {id:"bias",x:386,y:130,w:112,h:48,t:"Location bias",sub:"near the map",note:"The same words mean different places in different cities. The map position and your location pull nearby results up."},
+        {id:"res",x:512,y:130,w:112,h:48,t:"Result",sub:"lat, lng, box",note:"A coordinate and a bounding box, so the map can zoom to the right level: a street is closer than a city."}
+      ],
+      edges:[["q","norm"],["norm","parse"],["parse","cand"],["cand","rank"],["index","cand"],["bias","rank"],["rank","res"],["rev","index"]],
+      steps:[
+        {on:["q","norm"],msg:"The text is cleaned up: case, accents, abbreviations and obvious typos."},
+        {on:["norm","parse"],msg:"It is parsed: is it an address, a place name or a category?"},
+        {on:["index","cand"],msg:"Candidates come from the place index, using prefix and typo-tolerant matching."},
+        {on:["parse","cand"],msg:"For an address, the number and street narrow the candidates to a short list."},
+        {on:["bias","rank"],msg:"Ranking blends text match, distance from the map center, popularity and category."},
+        {on:["rank","res"],msg:"The best result goes back as a coordinate plus a box, and the map flies there."}
+      ],
+      metrics:[
+        ["Zero-result rate","Searches that find nothing","Low and stable","Rising: a bad parse, or missing places"],
+        ["Result click rate","Searches where the user picks a result","High and steady","Falling: ranking got worse"],
+        ["Time to first result","Latency per keystroke, as you type","Under about 100 ms","Slow suggestions feel broken"],
+        ["Geocode accuracy","Distance between the result and the true spot","Within a few meters for addresses","A region with many wrong rooftops"],
+        ["Place data coverage","Share of real places in the index","Rising","Closed places still shown, or new places missing"]
+      ],
+      fail:"Most failures are silent: the right place is in the index but ranked fifth because the wrong city's popular result outranks it. Track clicks and reformulations by region, not only the global zero-result rate."
+    },
+    routing:{
+      name:"Routing",h:206,label:"Inside routing: request, snap, search, weights, unpack, ETA, road graph and traffic",
+      summary:"Routing searches a graph where roads are edges and intersections are nodes. The cost of an edge is time, not distance.",
+      nodes:[
+        {id:"req",x:8,y:34,w:112,h:48,t:"Request",sub:"from, to, mode",note:"Two points, a travel mode (drive, walk, cycle, transit) and sometimes a departure time or options such as avoid tolls."},
+        {id:"snap",x:134,y:34,w:112,h:48,t:"Snap",sub:"nearest road",note:"Each point is moved to the nearest road that allows this mode. A car cannot start in a park or on a footpath."},
+        {id:"search",x:260,y:34,w:112,h:48,t:"Search",sub:"shortest path",cls:"acc",go:"ch",note:"The shortest-path algorithm. Open it to see why plain Dijkstra is too slow and how contraction hierarchies fix it."},
+        {id:"weights",x:386,y:34,w:112,h:48,t:"Weights",sub:"length / speed",note:"Edge cost is travel time: length divided by speed, plus penalties for turns, lights and tolls. A slow road is just a heavier edge."},
+        {id:"unpack",x:512,y:34,w:112,h:48,t:"Unpack",sub:"to real roads",note:"Shortcuts used by the search are expanded back into actual roads, then turned into turn-by-turn instructions."},
+        {id:"graph",x:260,y:130,w:112,h:48,t:"Road graph",sub:"in memory",note:"Tens of millions of nodes, held in memory and split by region so each server holds a manageable piece. Long trips join pieces at border nodes."},
+        {id:"traffic",x:386,y:130,w:112,h:48,t:"Traffic",sub:"live speeds",note:"Current speed per road segment, refreshed every minute or so from phone pings, with typical speeds for this hour as a fallback."},
+        {id:"eta",x:512,y:130,w:112,h:48,t:"ETA",sub:"sum + correct",note:"Add the road times, turns and lights, then a trained model corrects for what the graph misses: time of day, weather, how this kind of road behaves."}
+      ],
+      edges:[["req","snap"],["snap","search"],["search","weights"],["weights","unpack"],["graph","search"],["traffic","weights"],["unpack","eta"]],
+      steps:[
+        {on:["req","snap"],msg:"A request arrives with two points and a travel mode. Each point is snapped to the nearest road that allows that mode."},
+        {on:["graph","search"],msg:"The search runs on the road graph held in memory, partitioned by region."},
+        {on:["traffic","weights"],msg:"Edge costs combine length with the current speed, so the graph reflects traffic right now."},
+        {on:["search","weights"],msg:"The search finds the cheapest path. It may take shortcuts that skip many small roads."},
+        {on:["weights","unpack"],msg:"Shortcuts are unpacked into real roads, and the path becomes turn-by-turn steps."},
+        {on:["unpack","eta"],msg:"The route comes back with an ETA and often alternatives. Navigation keeps checking and re-routes if traffic changes."}
+      ],
+      metrics:[
+        ["Route latency (p50 and p99)","Time to compute a route","p50 tens of milliseconds; p99 under a second","Long trips or one region slowing down"],
+        ["Route failure rate","Requests with no route found","Very low","Rising: disconnected graph pieces or snapping failures"],
+        ["ETA error","Predicted minus actual trip time","Median error a few percent","Bias (always early or always late) or a region drifting"],
+        ["Graph age","Time since the road graph was last rebuilt","Hours to days","Old graph: new roads missing, closed roads open"],
+        ["Re-route rate","Trips that change route mid-way","Moderate","A spike: traffic data is flapping or a closure is not known"]
+      ],
+      fail:"A route that is slightly slow is a small problem; a route through a closed road is a big one. Keep closures and live incidents flowing into the graph quickly, and compare predicted ETA with the actual trip time on every finished trip."
+    },
+    ch:{
+      name:"Contraction hierarchies",h:206,label:"Inside contraction hierarchies: order, contract, witness search, shortcuts, query, unpack and re-weight",
+      summary:"Do the hard work once, ahead of time, so each query is tiny. A query climbs only toward more important nodes from both ends.",
+      nodes:[
+        {id:"order",x:8,y:34,w:112,h:48,t:"Order",sub:"by importance",note:"Rank every node. Unimportant nodes (a dead-end street) get a low rank. Important ones (a highway junction) get a high rank. A common rule weighs how many shortcuts removing the node would add."},
+        {id:"contract",x:134,y:34,w:112,h:48,t:"Contract",sub:"add shortcuts",cls:"acc",note:"Remove the least important node. If it was the only shortest way between two of its neighbors, add a shortcut edge between them with the combined cost. Repeat until every node is gone."},
+        {id:"short",x:260,y:34,w:112,h:48,t:"Shortcuts",sub:"skip a node",note:"A shortcut stands for a path through the removed node. After preprocessing there are usually about as many shortcuts as original edges, sometimes fewer."},
+        {id:"query",x:386,y:34,w:112,h:48,t:"Query",sub:"climb up",cls:"acc",note:"Run Dijkstra from the start and from the goal, each only along edges that lead to more important nodes. The two searches meet near the top, and the best meeting point gives the answer."},
+        {id:"unpack",x:512,y:34,w:112,h:48,t:"Unpack",sub:"to real roads",note:"Each shortcut remembers the node it skipped. Expand them recursively to get the real road sequence."},
+        {id:"witness",x:134,y:130,w:112,h:48,t:"Witness",sub:"skip if detour",note:"Before adding a shortcut, search for a different path between the two neighbors that is just as short. If one exists, no shortcut is needed. This keeps the number of shortcuts down."},
+        {id:"reweight",x:260,y:130,w:112,h:48,t:"Re-weight",sub:"after traffic",note:"Shortcut costs depend on road costs, so new traffic invalidates them. Customizable variants keep the node order and recompute only the costs, in seconds, instead of rebuilding from scratch."}
+      ],
+      edges:[["order","contract"],["contract","short"],["short","query"],["query","unpack"],["witness","contract"],["reweight","short"]],
+      facts:[
+        "In published results on a Western Europe road graph of about 18 million nodes, a plain Dijkstra query settles millions of nodes, while a CH query settles a few hundred.",
+        "Preprocessing takes minutes to hours for a continent and is repeated when the map or the weights change.",
+        "CH is exact: it returns the same shortest path as Dijkstra, only faster. Try it in <a href=\"#lab-routelab\">the routing lab</a>."
+      ],
+      steps:[
+        {on:["order","contract"],msg:"Preprocessing: order the nodes by importance, then remove them one at a time, least important first."},
+        {on:["witness","contract"],msg:"For each removed node, check each pair of neighbors. If no other path is as short, a shortcut is needed."},
+        {on:["contract","short"],msg:"The shortcuts are stored. The result is the original roads plus shortcuts, with every node ranked."},
+        {on:["short","query"],msg:"A query searches upward from the start and upward from the goal. Only edges to higher-ranked nodes are followed."},
+        {on:["query","unpack"],msg:"The two searches meet near the top. The path through the meeting point is unpacked into real roads."},
+        {on:["reweight","short"],msg:"When traffic changes the weights, the shortcut costs are recomputed, without redoing the ordering."}
+      ],
+      metrics:[
+        ["Query nodes settled","Work per query","Hundreds to a few thousand","Growing: the ordering or the graph changed"],
+        ["Query time","Latency of one route","Under a few milliseconds","Slower: bad ordering, or memory misses"],
+        ["Shortcuts per edge","Preprocessing overhead","Around 1 to 2","Much higher: poor node order, memory growing"],
+        ["Preprocessing time","Time to build or rebuild","Minutes to hours for a continent","Too slow to keep up with map releases"],
+        ["Re-weight time","Time to apply new costs","Seconds","Slow: traffic updates cannot keep up"]
+      ],
+      fail:"Every traffic update changes edge costs, and a plain CH would have to be rebuilt each time. Teams either use a customizable version that re-weights shortcuts in seconds, or keep CH for the static graph and add live traffic on top, with a slightly less fast search."
+    },
+    traffic:{
+      name:"Traffic",h:206,label:"Inside traffic: pings, clean, match, aggregate, blend, speed store, privacy, history and incidents",
+      summary:"Traffic is a streaming pipeline. Phones are the sensors; the output is one number per road segment: how fast it is moving now.",
+      nodes:[
+        {id:"pings",x:8,y:34,w:112,h:48,t:"Pings",sub:"lat,lng,speed",note:"Each opted-in phone sends its position, speed and heading every few seconds. One million phones reporting every 4 seconds is 250,000 pings a second."},
+        {id:"clean",x:134,y:34,w:112,h:48,t:"Clean",sub:"drop bad pings",note:"Throw away impossible values: a jump of 5 km in one second, a speed over 300 km/h, a ping with a poor accuracy radius."},
+        {id:"match",x:260,y:34,w:112,h:48,t:"Match",sub:"snap to road",cls:"acc",note:"Map matching picks the road a ping most likely came from, using heading, speed and the previous roads. A phone on a bridge must not be matched to the river road underneath."},
+        {id:"agg",x:386,y:34,w:112,h:48,t:"Aggregate",sub:"speed per road",cls:"acc",note:"Group pings by road segment over a short sliding window (a minute or two) and take a robust speed such as the median, so one slow bus does not look like a jam."},
+        {id:"blend",x:512,y:34,w:112,h:48,t:"Blend",sub:"live + history",note:"Where there are few pings, lean on the usual speed for this road at this hour. Where there are many, trust the live number."},
+        {id:"priv",x:8,y:130,w:112,h:48,t:"Privacy",sub:"anonymize",note:"Strip identity, rotate random IDs often, and drop pings near the start and end of a trip so a route cannot be traced to a home. Only aggregates leave this system."},
+        {id:"incid",x:134,y:130,w:112,h:48,t:"Incidents",sub:"reports",note:"Crashes, closures and works come from user reports, authorities and sudden speed drops. They override the speed model on the affected segment."},
+        {id:"hist",x:386,y:130,w:112,h:48,t:"History",sub:"usual speeds",note:"Typical speed per road per hour of the week, learned from past data. It also lets the system forecast how traffic will look at the time you arrive."},
+        {id:"store",x:512,y:130,w:112,h:48,t:"Speed store",sub:"in memory",note:"The latest speed per segment, in memory and replicated, because routers read it constantly. Old versions are not kept here."}
+      ],
+      edges:[["pings","clean"],["clean","match"],["match","agg"],["agg","blend"],["priv","pings"],["incid","agg"],["hist","blend"],["blend","store"]],
+      steps:[
+        {on:["priv","pings"],msg:"Pings arrive anonymized: no names, and random IDs that rotate."},
+        {on:["pings","clean"],msg:"Obviously wrong pings are dropped."},
+        {on:["clean","match"],msg:"Each good ping is matched to the road segment it came from."},
+        {on:["match","agg"],msg:"Pings on each segment are grouped over a sliding window and reduced to one robust speed."},
+        {on:["hist","blend"],msg:"Live speed is blended with the usual speed for this hour, depending on how many pings there are."},
+        {on:["blend","store"],msg:"The result is written to an in-memory store that routers read when they price a road."}
+      ],
+      metrics:[
+        ["Probe coverage","Share of busy roads with enough pings","High on main roads","Falling: an app outage or a region with few users"],
+        ["Pipeline delay","Time from a ping to a speed in the store","About a minute or less","Growing: the stream is backed up"],
+        ["Speed error","Estimated speed against measured trips","Small on main roads","A drift: the matching or blending is wrong"],
+        ["Match rate","Pings that match a road confidently","Most of them","Dropping near bridges, tunnels and parallel roads"],
+        ["Incident lag","Time from a closure to the routing graph","Minutes","Closures sitting unnoticed for an hour"]
+      ],
+      fail:"Sparse data is the quiet killer: a road with two pings can look free-flowing or jammed by chance. Always blend with history, report the confidence, and treat a sudden loss of pings as a data problem, not as empty roads."
+    },
+    mapdata:{
+      name:"Map data",h:206,label:"Inside map data: sources, merge, validate, publish, and the tiles, search index and routing graph built from it",
+      summary:"One versioned dataset feeds every part of the product. A change travels from a source to the tiles, the search index and the routing graph.",
+      nodes:[
+        {id:"src",x:8,y:34,w:122,h:48,t:"Sources",sub:"surveys, aerial",note:"Satellite and aerial imagery, street-level survey vehicles, government data, partner feeds, community edits and anonymous traces from phones."},
+        {id:"merge",x:160,y:34,w:122,h:48,t:"Merge",sub:"reconcile",note:"The same road appears in several sources with different positions and names. Merging decides which one wins and combines them, which is harder than it sounds."},
+        {id:"valid",x:312,y:34,w:122,h:48,t:"Validate",sub:"rules + review",note:"Automatic checks (a one-way street with no exit, a road with no connections, a name in the lake) and human review for risky edits."},
+        {id:"pub",x:464,y:34,w:122,h:48,t:"Publish",sub:"versioned",cls:"acc",note:"A new numbered version of the whole dataset. Everything downstream can name the version it was built from and roll back to the last good one."},
+        {id:"tiles",x:160,y:130,w:122,h:48,t:"Tiles",sub:"rebuild changed",note:"Only tiles touched by changes are rebuilt, then purged from the CDN. See the tile service above."},
+        {id:"sidx",x:312,y:130,w:122,h:48,t:"Search index",sub:"places, roads",note:"Places and addresses are re-indexed so that new businesses are findable and closed ones disappear."},
+        {id:"graph",x:464,y:130,w:122,h:48,t:"Routing graph",sub:"roads, rules",note:"The graph is rebuilt with new roads, speed limits, turn restrictions and closures, and preprocessing such as contraction hierarchies is run again."}
+      ],
+      edges:[["src","merge"],["merge","valid"],["valid","pub"],["pub","tiles"],["pub","sidx"],["pub","graph"]],
+      steps:[
+        {on:["src","merge"],msg:"Data arrives from many sources, and merging reconciles them into one road network."},
+        {on:["merge","valid"],msg:"Checks and review catch broken roads before anyone is routed over them."},
+        {on:["valid","pub"],msg:"A good dataset is published as a new version."},
+        {on:["pub","tiles"],msg:"The tile builder rebuilds only the tiles that changed."},
+        {on:["pub","sidx"],msg:"The search index picks up new and closed places."},
+        {on:["pub","graph"],msg:"The routing graph is rebuilt, and shortcuts are recomputed, so new roads can be used."}
+      ],
+      metrics:[
+        ["Data freshness","Time from a real-world change to the live map","Days for common edits; hours for closures","Closures or new roads taking weeks"],
+        ["Validation failures","Edits blocked by checks","Low; each one is read","A spike: a bad source or a broken merge"],
+        ["Rebuild time","Time to rebuild tiles, index and graph","Within the release window","Rebuilds that cannot finish before the next one"],
+        ["User-reported errors","Problems reported by users per million trips","Low and falling","A cluster in one area: the data there is wrong"],
+        ["Rollback readiness","Can the last good version be restored","Always yes","Versions without a tested rollback"]
+      ],
+      fail:"Map data errors are physical: a wrong turn restriction or a missing one-way sign sends real vehicles the wrong way. Review risky edits, keep every release versioned, and make rollback a tested, boring step."
+    }
+  }
+};
+LABS.maps=function(el){lxDrill(el,DRILL.maps)};
 
 var pendingScroll=null;
 function route(){
