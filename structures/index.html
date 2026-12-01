@@ -51,7 +51,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body)
 .crumbs a{color:var(--ink-faint);text-decoration:none}.crumbs a:hover{color:var(--accent)}
 h1{font-family:var(--font-display);font-weight:400;font-size:clamp(1.7rem,3.4vw,2.5rem);line-height:1.08;margin:0 0 .3rem;text-wrap:balance}
 .lede{color:var(--ink-soft);max-width:80ch;margin:0 0 .9rem;font-size:.98rem}
-.top{position:sticky;top:0;background:var(--bg);z-index:3;padding:.6rem 0 .65rem;margin:0 0 1.1rem;border-bottom:1px solid var(--line);display:grid;gap:.5rem}
+.top{position:sticky;top:0;background:var(--bg);z-index:3;padding:.6rem 0 .65rem;margin:0 0 1.1rem;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr);gap:.5rem}
 .searchrow{position:relative}
 .search{display:block;width:100%;font-family:var(--font-mono);font-size:.9rem;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:.65rem 2.6rem .65rem .85rem}
 .search::placeholder{color:var(--ink-faint)}
@@ -165,7 +165,7 @@ td code{font-family:var(--font-mono);font-size:.85em;background:var(--code-bg);p
 .pipe{fill:var(--surface);stroke:var(--line)}
 .dot{fill:var(--ink-faint)}.ptok{fill:var(--ok)}.tok{fill:var(--accent)}.user{fill:var(--accent)}
 .hl{fill:var(--accent-soft)}
-.bw{fill:var(--ok)}.bw.bad{fill:var(--bad)}
+.bw{fill:var(--ok)}.bw.bad{fill:var(--bad)}.bw.acc{fill:var(--accent)}
 .pk{fill:var(--tok-bi);opacity:0;offset-distance:0%;offset-rotate:0deg;animation-timing-function:linear;animation-iteration-count:infinite}
 .pk.ok{fill:var(--ok)}.pk.bad{fill:var(--bad)}.pk.acc{fill:var(--accent)}
 .gt{animation-timing-function:linear;animation-iteration-count:infinite}
@@ -192,6 +192,7 @@ td code{font-family:var(--font-mono);font-size:.85em;background:var(--code-bg);p
 .lab .tx.s{font-size:11px}
 .lab svg{display:block;width:100%;height:auto}
 .lbtns{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem}
+:where(#main) a{color:var(--accent);text-decoration-color:var(--accent-soft);text-underline-offset:2px}:where(#main) a:hover{text-decoration-color:var(--accent)}
 .lsep{width:1px;align-self:stretch;background:var(--line);margin:0 .3rem}
 .lk{font-family:var(--font-mono);font-size:.72rem;letter-spacing:.04em;color:var(--ink-faint);margin:0}
 .lk b{color:var(--ink)}
@@ -8890,20 +8891,21 @@ var LGROUPS=[
   ["Problems",["sd-l-parking","sd-l-elevator","sd-l-vending","sd-l-lru","sd-l-atm","sd-l-tictactoe","sd-l-splitwise","sd-l-logger"]]
 ];
 var XGROUPS=[
-  ["System design",["lab-estimate","lab-ring","lab-quorum","lab-rate","lab-lru","lab-lb"]],
-  ["Data structures",["lab-heap","lab-topk"]],
+  ["Scale & data",["lab-estimate","lab-ring","lab-quorum","lab-lru","lab-lb"]],
+  ["Reliability & traffic",["lab-rate","lab-breaker","lab-retry","lab-pc"]],
+  ["Data structures",["lab-hashmap","lab-bloom","lab-heap","lab-topk"]],
   ["Algorithms",["lab-sort","lab-bsearch","lab-window","lab-mono","lab-dp","lab-queens","lab-grid","lab-topo","lab-dijkstra","lab-mst"]],
-  ["Concurrency",["lab-race"]]
+  ["Concurrency",["lab-race","lab-deadlock"]]
 ];
 var SUGGEST=["concurrency vs parallelism","binary search","reverse a string","hash map","sort by key","itertools","functools","lru_cache","closure","decorator","generator","lambda","try catch","bfs","heap","two pointers","type check"];
 var TABINTRO={
   dsa:["Which technique fits?","Every data structure and algorithm as an animated diagram, with what it can do and what it costs. Not sure where to start? Open <a href=\"#sd-al-pick\">Pick the technique</a>: the clue in the problem points to the tool.",["binary search","sliding window","dynamic programming","topological sort","dijkstra","heap","trie","union find","monotonic stack","backtracking","prefix sums"]],
   design:["How do you want to design it?","Terse notes, decision tables and animated diagrams. Each card is the whole idea in three lines; open it for the details. Groups follow the order of an interview: the approach first, then the building blocks, then full walkthroughs.",["load balancer","cache","CDN","rate limit","CAP theorem","sharding","queue","gRPC","JWT","retries","URL shortener","news feed","chat"]],
   lld:["Design the classes","The approach and principles, the patterns you will name, concurrency, then the classic class-design problems with code.",["SOLID","strategy","observer","factory","singleton","threads vs async","race condition","deadlock","parking lot","LRU cache","elevator"]],
-  labs:["Learn by doing","Every lab runs in the page. Change the inputs, step through it, and compare. Each one links back to the topic that explains it.",["race condition","rate limiter","consistent hashing","quorum","dijkstra","sorting","top k"]]
+  labs:["Learn by doing","Every lab runs in the page. Change the inputs, step through it, and compare. Each one links back to the topic that explains it.",["race condition","deadlock","circuit breaker","retry","bloom filter","hash map","rate limiter","consistent hashing","dijkstra"]]
 };
 var GIST={
-"sd-labs":["Estimate QPS, storage and bandwidth with the math shown","Watch keys move on a hash ring; fail replicas under a quorum","Drive a rate limiter, an LRU cache, a load balancer, a heap and a race condition","Step through sorting, binary search, windows, edit distance, Dijkstra and N-Queens","Heaps for top k and the median, topological sort, maze BFS, monotonic stack, MST"],
+"sd-labs":["Estimate QPS, storage and bandwidth with the math shown","Watch keys move on a hash ring; fail replicas under a quorum","Drive a rate limiter, circuit breaker, retry storm, LRU cache and load balancer; race and deadlock two threads","Step through sorting, binary search, windows, edit distance, Dijkstra and N-Queens","Heaps for top k and the median, topological sort, maze BFS, monotonic stack, MST"],
 "sd-al-pick":["Read the clue: sorted means binary search, contiguous means window","Let n set the target: 10⁵ needs O(n log n)","Brute force first, then remove the repeated work"],
 "sd-al-sort":["Merge: O(n log n) always, stable, O(n) space","Quick: fast in place, O(n²) with bad pivots","Libraries: Timsort (Python, Java objects), introsort (C++), pdqsort (Go)"],
 "sd-al-bsearch":["Halve the range each step: O(log n)","Lower bound: first index with a[i] ≥ t","Search the answer when the check is monotonic"],
@@ -9041,12 +9043,20 @@ var LABINFO={
   race:["Race condition","Threads run count += 1 as read, add and write, and the OS can switch between any two steps. Watch updates get lost, fix it with a lock, and compare async tasks that switch only at await. The table replays 1,000 random schedules."],
   mst:["Minimum spanning tree","Kruskal takes the cheapest edges that join two groups; Prim grows one tree with a heap. Randomize the weights to compare."],
   dijkstra:["Dijkstra stepper","Pick a start node and watch the priority queue settle nodes nearest first. Randomize the weights to try another graph."],
+  deadlock:["Deadlock","Two threads move money between accounts A and B. Locking in opposite orders can leave each thread holding one lock and waiting for the other forever. Fix it with one global lock order, or with try-lock and back off. The table replays 1,000 random schedules."],
+  pc:["Producer and consumer queue","A producer adds items faster or slower than a consumer takes them. Bound the queue and block (backpressure), bound it and drop (load shedding), or leave it unbounded and watch it grow."],
+  breaker:["Circuit breaker","Break the downstream and watch calls hang on their timeout until the breaker opens and fails fast. After a pause it lets one trial call through; heal the downstream and it closes again."],
+  retry:["Retry storm: backoff and jitter","Hundreds of clients hit an outage and retry. Retrying at once or on a fixed delay hammers the server in waves; exponential backoff sends fewer requests, and jitter spreads them out. The table runs every policy on the same outage."],
+  bloom:["Bloom filter","Add words: each sets k bits. Check a word: any 0 bit means definitely not there; all 1s means maybe. Shrink the bits or add more words to watch false positives climb."],
+  hashmap:["Hash map: collisions and resize","Step through inserts with separate chaining or linear probing. Watch collisions, then a resize that doubles the table and rehashes every key."],
   queens:["N-Queens backtracking","Place queens row by row; when a row has no safe column, undo the last choice. Raise N to see how fast the work grows."]
 };
 var LAB_AT={"sd-numbers":["estimate"],"sd-v-qps":["estimate"],"sd-structures":["ring"],"sd-v-dynamo":["ring","quorum"],"sd-w-kv":["ring","quorum"],
   "sd-consistency":["quorum"],"sd-v-rate":["rate"],"sd-v-cache":["lru"],"sd-l-lru":["lru"],"sd-v-lb":["lb"],"sd-ds-heap":["heap"],
   "sd-al-sort":["sort"],"sd-al-bsearch":["bsearch"],"sd-al-twoptr":["window"],"sd-al-dp":["dp"],"sd-al-dijkstra":["dijkstra"],"sd-al-backtrack":["queens"],
-  "sd-al-heap":["topk"],"sd-al-topo":["topo"],"sd-al-grid":["grid"],"sd-al-mono":["mono"],"sd-al-mst":["mst"],"sd-conpar":["race"],"sd-l-concurrency":["race"]};
+  "sd-al-heap":["topk"],"sd-al-topo":["topo"],"sd-al-grid":["grid"],"sd-al-mono":["mono"],"sd-al-mst":["mst"],"sd-conpar":["race","deadlock"],"sd-l-concurrency":["race","deadlock"],
+  "sd-v-queue":["pc"],"sd-async":["pc"],"sd-reliability":["breaker"],"sd-v-fault":["breaker"],"sd-retry":["retry"],
+  "sd-ds-hash":["hashmap","bloom"],"sd-w-crawler":["bloom"]};
 function labBlock(n,pre){return [(pre||"")+LABINFO[n][0],'<p>'+LABINFO[n][1]+'</p>'+lab(n)]}
 DOCS.forEach(function(d){
   var L=LAB_AT[d[0]];if(!L)return;
@@ -9054,7 +9064,7 @@ DOCS.forEach(function(d){
   var at=1;bl.forEach(function(b,i){if(/^Animation/.test(b[0])) at=i+1});
   L.slice().reverse().forEach(function(n){bl.splice(at,0,labBlock(n,"Try it: "))});
 });
-var LABTAG={estimate:"QPS, storage and bandwidth with the math shown",ring:"add and remove nodes, count the keys that move",quorum:"N, R, W and stale reads",rate:"token bucket vs fixed window",lru:"LRU vs FIFO vs LFU on the same accesses",lb:"round robin vs least connections",heap:"push, pop, sift up and down",sort:"compares and swaps, step by step",bsearch:"halve the range; lower bound",window:"two pointers and sliding windows",dp:"edit distance table",topk:"size-k heap and running median",topo:"Kahn vs DFS, cycle detection",grid:"draw walls, BFS vs DFS",mono:"next greater, largest rectangle",mst:"Kruskal vs Prim",dijkstra:"priority queue, nearest first",queens:"N-Queens backtracking",race:"lost updates, locks and async"};
+var LABTAG={estimate:"QPS, storage and bandwidth with the math shown",ring:"add and remove nodes, count the keys that move",quorum:"N, R, W and stale reads",rate:"token bucket vs fixed window",lru:"LRU vs FIFO vs LFU on the same accesses",lb:"round robin vs least connections",heap:"push, pop, sift up and down",sort:"compares and swaps, step by step",bsearch:"halve the range; lower bound",window:"two pointers and sliding windows",dp:"edit distance table",topk:"size-k heap and running median",topo:"Kahn vs DFS, cycle detection",grid:"draw walls, BFS vs DFS",mono:"next greater, largest rectangle",mst:"Kruskal vs Prim",dijkstra:"priority queue, nearest first",queens:"N-Queens backtracking",race:"lost updates, locks and async",deadlock:"lock order, waiting cycles, try-lock",pc:"backpressure vs dropping vs unbounded",breaker:"closed, open, half-open",retry:"backoff, jitter and retry storms",bloom:"bits, hashes and false positives",hashmap:"chaining vs probing, load factor and resize"};
 var LAB_HOME={};
 Object.keys(LAB_AT).forEach(function(t){LAB_AT[t].forEach(function(n){(LAB_HOME[n]=LAB_HOME[n]||[]).push(t)})});
 (function(){
@@ -10782,6 +10792,326 @@ LABS.race=function(el){
     else if(b.getAttribute("data-a")==="new"){st.seed=lxInt(1,1e9);S.reset()}
   });
   sync();S.reset();
+};
+
+function lxRng(seed){var a=seed>>>0;return function(){a=(a+0x6D2B79F5)>>>0;var t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+function LEG(x,y,a){return a.map(function(z,i){var xx=x+i*105;return '<rect class="'+z[0]+'" x="'+xx+'" y="'+(y-8)+'" width="10" height="10"/>'+T(xx+14,y+1,z[1],"s")}).join("")}
+function lxShuf(a,R){for(var i=a.length-1;i>0;i--){var j=Math.floor(R()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
+
+// ---- Deadlock ----
+LABS.deadlock=function(el){
+  var MN={opp:"Opposite lock order",same:"Same order everywhere",try:"Try-lock and back off"};
+  var st={mode:"opp",r:2,sw:40,seed:5},S,stats=null,skey="";
+  var head='<div class="lbtns">'+Object.keys(MN).map(function(m){return '<button type="button" data-m="'+m+'">'+MN[m]+'</button>'}).join("")+'</div>'
+    +lxRange("r","Transfers per thread",1,4,1,st.r)+lxRange("sw","OS switch chance per step (%)",0,100,10,st.sw)
+    +'<div class="lbtns"><button type="button" data-a="new">New schedule</button></div>';
+  function progs(m){var a=["lock A","lock B","move $","unlock B","unlock A"];
+    if(m==="same") return [a,a];
+    return [a,[m==="try"?"lock B":"lock B",m==="try"?"try A":"lock A","move $","unlock A","unlock B"]];}
+  var INTRO={opp:"T1 moves money from A to B and locks A, then B. T2 moves money from B to A and locks B, then A. The orders are opposite.",
+    same:"Both threads lock A first, then B, whichever way the money moves.",
+    try:"T2 locks B, then only <i>tries</i> A. If A is taken, it lets go of B and starts over instead of waiting."};
+  function sim(m,R,sw,rnd,rec){
+    var P=progs(m),th=[0,1].map(function(){return {pc:0,it:0,done:false,wait:null}}),L={A:-1,B:-1},cur=-1,s=[],tl=[],back=0,ex=null,dead=false;
+    function snap(msg,f){if(rec) s.push({m:m,R:R,L:{A:L.A,B:L.B},cur:cur,ex:ex,f:f,dead:dead,back:back,tl:tl.slice(),th:th.map(function(x){return {pc:x.pc,it:x.it,done:x.done,wait:x.wait}}),msg:msg})}
+    function wake(k){var w=-1;th.forEach(function(x,i){if(x.wait===k){x.wait=null;w=i}});return w}
+    snap(INTRO[m]);
+    for(var g=0;g<500;g++){
+      var run=[0,1].filter(function(k){return !th[k].done&&!th[k].wait});
+      if(!run.length){if(!(th[0].done&&th[1].done)) dead=true;break}
+      var pre="";
+      if(cur<0||run.indexOf(cur)<0) cur=run[Math.floor(rnd()*run.length)];
+      else if(run.length>1&&rnd()*100<sw){cur=1-cur;pre="The OS switches to T"+(cur+1)+". "}
+      var x=th[cur],op=P[cur][x.pc],me="T"+(cur+1),lk=op.slice(-1),msg="",cls="";
+      ex=[cur,x.pc,""];
+      if(op.indexOf("lock ")===0){
+        if(L[lk]>=0&&L[lk]!==cur){x.wait=lk;tl.push([cur,"az"]);ex[2]="bad";snap(pre+me+" wants lock "+lk+", but T"+(L[lk]+1)+" holds it. "+me+" waits.");cur=-1;continue}
+        L[lk]=cur;cls="acc";msg=me+" takes lock "+lk+".";
+      }else if(op.indexOf("try ")===0){
+        if(L[lk]>=0&&L[lk]!==cur){var o=lk==="A"?"B":"A";L[o]=-1;var w0=wake(o);x.pc=0;back++;tl.push([cur,"az"]);ex[2]="bad";
+          snap(pre+me+" tries lock "+lk+": taken. Instead of waiting it releases "+o+(w0>=0?" (T"+(w0+1)+" wakes up)":"")+" and starts over.");continue}
+        L[lk]=cur;cls="acc";msg=me+" tries lock "+lk+": free, so it takes it.";
+      }else if(op.indexOf("unlock")===0){L[lk]=-1;cls="acc";var w=wake(lk);msg=me+" releases lock "+lk+(w>=0?"; T"+(w+1)+" wakes up.":".")}
+      else{cls="ok";ex[2]="ok";msg=me+" moves the money while holding both locks.";}
+      tl.push([cur,cls]);x.pc++;
+      if(x.pc===P[cur].length){x.pc=0;x.it++;if(x.it===R){x.done=true;msg+=" "+me+" is done."}}
+      snap(pre+msg);
+    }
+    ex=null;cur=-1;
+    if(dead) snap("<b>Deadlock.</b> T1 holds "+(L.A===0?"A":"B")+" and waits for "+th[0].wait+"; T2 holds "+(L.A===1?"A":"B")+" and waits for "+th[1].wait+". Each waits for the other, forever. Fix: take locks in one global order, or use a timeout.",1);
+    else snap("<b>Both threads finished.</b> "+{opp:"This schedule got lucky: no switch landed between the two lock calls. Press New schedule, or raise the switch chance.",
+      same:"Both take A before B, so whoever gets A also gets B next. A waiting cycle cannot form, on any schedule.",
+      try:"T2 backed off "+back+" time"+(back===1?"":"s")+" instead of waiting while holding B. No deadlock, at the cost of retries (and, in the worst case, livelock)."}[m],1);
+    return rec?s:{dead:dead,back:back};
+  }
+  function runStats(){var key=st.r+","+st.sw;if(key===skey) return;skey=key;var R=lxRng(4242);
+    stats=Object.keys(MN).map(function(m){var d=0,b=0;for(var i=0;i<1000;i++){var o=sim(m,st.r,st.sw,R,false);if(o.dead) d++;b+=o.back}return [m,d,b/1000]})}
+  function build(){runStats();return sim(st.mode,st.r,st.sw,lxRng(st.seed),true)}
+  function render(p,i,all,view,out){
+    var P=progs(p.m),s="",last=all[all.length-1].tl.length;
+    ["A","B"].forEach(function(k,j){var h=p.L[k];s+=CL(20+j*160,10,146,36,"lock "+k+": "+(h<0?"free":"T"+(h+1)),h<0?"":p.dead?"bad":"acc")});
+    var wl=p.th.map(function(x,k){return x.wait?"T"+(k+1)+" waits for "+x.wait+(p.L[x.wait]>=0?" (held by T"+(p.L[x.wait]+1)+")":""):""}).filter(Boolean);
+    s+=T(350,25,wl.length?wl.join(" · "):"nobody is waiting","s")+(p.dead?T(350,41,"cycle: T1 → T2 → T1","b"):"");
+    p.th.forEach(function(x,k){
+      var y=64+k*44,g=T(20,y+20,"T"+(k+1),"b");
+      P[k].forEach(function(o,j){var on=p.ex&&p.ex[0]===k&&p.ex[1]===j;g+=CL(60+j*76,y,72,30,o,on?(p.ex[2]||"acc"):(p.dead&&x.wait&&j===x.pc?"bad":""))});
+      g+=T(450,y+14,x.done?"done":x.wait?"waiting":k===p.cur?"running":"ready",k===p.cur||x.wait?"b":"s")+T(450,y+28,"transfer "+Math.min(x.it+1,p.R)+" of "+p.R,"s");
+      s+=x.done&&k!==p.cur?'<g class="dim">'+g+'</g>':g;
+    });
+    var y0=164,cw=Math.min(24,560/Math.max(last,1));
+    s+=T(52,y0+9,"T1","s","end")+T(52,y0+22,"T2","s","end");
+    p.tl.forEach(function(c,j){var cl=c[1]==="az"?"az":"nd "+c[1];s+='<rect class="'+cl+'" x="'+(60+j*cw)+'" y="'+(y0+c[0]*13)+'" width="'+Math.max(cw-1,1)+'" height="10" rx="1"/>'});
+    view.innerHTML='<svg viewBox="0 0 640 196" role="img" aria-label="Deadlock simulator: '+MN[p.m]+'">'+s+'</svg>';
+    out.innerHTML='<div class="lscroll"><table class="ltab"><thead><tr><th>1,000 random schedules</th><th>Deadlocked</th><th>Back-offs per run</th></tr></thead><tbody>'
+      +stats.map(function(r){return '<tr'+(r[0]===p.m?' class="on"':'')+'><td>'+MN[r[0]]+'</td><td>'+(r[1]/10).toFixed(1)+'%</td><td>'+(r[0]==="try"?r[2].toFixed(2):"–")+'</td></tr>'}).join("")+'</tbody></table></div>';
+    return p.dead?"deadlocked":"";
+  }
+  S=lxStepper(el,head,build,render);
+  function sync(){lxPress(el,"[data-m]",el.querySelector('[data-m="'+st.mode+'"]'))}
+  lxBind(el,st,function(){S.reset()});
+  el.addEventListener("click",function(e){var b=e.target.closest("button");if(!b||b.hasAttribute("data-s")) return;
+    if(b.hasAttribute("data-m")){st.mode=b.getAttribute("data-m");sync();S.reset()}
+    else if(b.getAttribute("data-a")==="new"){st.seed=lxInt(1,1e9);S.reset()}});
+  sync();S.reset();
+};
+
+// ---- Producer and consumer with a bounded queue ----
+LABS.pc=function(el){
+  var MN={block:"Block when full",drop:"Drop when full",unb:"Unbounded"};
+  var st={mode:"block",pr:6,cr:4,cap:8,t:0,q:0,pa:0,ca:0,made:0,done:0,drop:0,wait:0,hist:[]};
+  var NOTE={block:"Backpressure: when the queue is full the producer waits. Nothing is lost; the producer slows to the consumer&rsquo;s pace.",
+    drop:"Load shedding: when the queue is full new items are thrown away. The producer never waits, but work is lost.",
+    unb:"No limit: the queue absorbs everything. If producers stay faster than consumers it grows without end, and so do memory and latency."};
+  el.innerHTML='<div class="lbtns">'+Object.keys(MN).map(function(m){return '<button type="button" data-m="'+m+'">'+MN[m]+'</button>'}).join("")+'</div>'
+    +lxRange("pr","Producer (items / s)",1,12,1,st.pr)+lxRange("cr","Consumer (items / s)",1,12,1,st.cr)
+    +'<div class="lcap">'+lxRange("cap","Queue size",1,20,1,st.cap)+'</div>'
+    +'<div class="lbtns"><button type="button" data-a="reset">Reset</button></div>'
+    +'<div class="lview"></div><div class="ltl"></div><p class="lmsg"></p><p class="lk lnote"></p>';
+  function step(dt){
+    st.t+=dt;var full=function(){return st.mode!=="unb"&&st.q>=st.cap};
+    st.pa+=st.pr*dt;var blocked=false;
+    while(st.pa>=1){if(full()){if(st.mode==="block"){blocked=true;st.pa=1;break}st.drop++;st.pa-=1;st.made++;continue}st.q++;st.made++;st.pa-=1}
+    if(blocked) st.wait+=dt;st.blk=blocked;
+    st.ca+=st.cr*dt;while(st.ca>=1&&st.q>0){st.q--;st.done++;st.ca-=1}if(st.q===0) st.ca=Math.min(st.ca,1);
+    st.hist.push([st.t,st.q]);while(st.hist.length&&st.hist[0][0]<st.t-10) st.hist.shift();
+    draw();
+  }
+  function draw(){
+    var s="",n=st.mode==="unb"?Math.max(st.cap,Math.min(st.q,20)):st.cap,w=Math.min(28,330/n),x0=170;
+    s+=CL(20,30,120,44,"producer",st.blk?"bad":"acc")+T(80,92,st.blk?"waiting: queue full":st.pr+" / s","s","middle");
+    for(var i=0;i<n;i++) s+='<rect class="'+(i<st.q?"nd acc":"az")+'" x="'+(x0+i*w)+'" y="36" width="'+(w-3)+'" height="32" rx="3"/>';
+    s+=AR(146,52,x0-6,52)+AR(x0+n*w+2,52,502,52);
+    s+=CL(506,30,114,44,"consumer",st.q?"ok":"")+T(563,92,st.q?st.cr+" / s":"idle: queue empty","s","middle");
+    s+=T(x0,24,"queue: "+st.q+(st.mode==="unb"?" (no limit"+(st.q>n?", "+n+" shown":"")+")":" of "+st.cap),"s");
+    el.querySelector(".lview").innerHTML='<svg viewBox="0 0 640 100" role="img" aria-label="Producer, queue and consumer">'+s+'</svg>';
+    var W=600,H=90,base=H-18,mx=Math.max(st.cap*1.3,4,st.hist.reduce(function(a,h){return Math.max(a,h[1])},0)),pts=st.hist.map(function(h){return (W-(st.t-h[0])/10*W).toFixed(1)+","+(base-h[1]/mx*(base-8)).toFixed(1)}).join(" ");
+    var c='<line class="ln" x1="0" y1="'+base+'" x2="'+W+'" y2="'+base+'"/>';
+    if(st.mode!=="unb"){var yc=(base-st.cap/mx*(base-8)).toFixed(1);c+='<line class="ln d" x1="0" y1="'+yc+'" x2="'+W+'" y2="'+yc+'"/>'+T(4,+yc-4,"queue size "+st.cap,"s")}
+    if(pts) c+='<polyline class="ln" style="stroke:var(--accent);stroke-width:2;fill:none" points="'+pts+'"/>';
+    c+=T(0,H-4,"10 s ago","s")+T(W/2,H-4,"items waiting in the queue","s","middle")+T(W,H-4,"now","s","end");
+    el.querySelector(".ltl").innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Queue length over the last 10 seconds">'+c+'</svg>';
+    var lag=st.cr?st.q/st.cr:0;
+    el.querySelector(".lmsg").innerHTML='Produced <b>'+st.made+'</b> · Consumed <b>'+st.done+'</b> · Dropped <b>'+st.drop+'</b> · Producer waited <b>'+st.wait.toFixed(1)+' s</b> · A new item waits about <b>'+lag.toFixed(1)+' s</b>';
+  }
+  function setMode(m){st.mode=m;st.q=st.pa=st.ca=st.made=st.done=st.drop=st.wait=0;st.hist=[];lxPress(el,"[data-m]",el.querySelector('[data-m="'+m+'"]'));el.querySelector(".lcap").classList.toggle("dim",m==="unb");el.querySelector(".lnote").innerHTML=NOTE[m];if(m!=="unb") st.q=Math.min(st.q,st.cap);draw()}
+  lxBind(el,st,function(k){if(k==="cap"&&st.mode!=="unb") st.q=Math.min(st.q,st.cap);draw()});
+  el.addEventListener("click",function(e){var b=e.target.closest("button");if(!b) return;
+    if(b.hasAttribute("data-m")) setMode(b.getAttribute("data-m"));
+    else if(b.getAttribute("data-a")==="reset"){st.q=st.pa=st.ca=st.made=st.done=st.drop=st.wait=0;st.hist=[];draw()}});
+  setMode("block");lxTick(el,step);
+};
+
+// ---- Circuit breaker ----
+LABS.breaker=function(el){
+  var st={on:true,fail:0,state:"closed",until:0,trial:false,win:[],t:0,next:0,ok:0,slow:0,fast:0,log:[],inflight:[]};
+  var RPS=8,TO=2,OPEN=3;
+  el.innerHTML='<div class="lbtns"><button type="button" data-a="down">Break the downstream</button><button type="button" data-a="heal">Heal it</button><span class="lsep"></span><button type="button" data-a="tog" aria-pressed="true">Breaker on</button><button type="button" data-a="reset">Reset</button></div>'
+    +lxRange("fail","Downstream failure rate (%)",0,100,10,0)
+    +'<div class="lview"></div><div class="ltl"></div><p class="lmsg"></p><p class="lk">'+RPS+' requests per second. A failing call hangs for its '+TO+' s timeout. The breaker opens when at least half of the last 10 calls failed, stays open '+OPEN+' s, then lets one trial call through.</p>';
+  function call(){
+    var kind;
+    if(st.on&&(st.state==="open"||(st.state==="half"&&st.trial))) kind="fast";
+    else{
+      var bad=Math.random()*100<st.fail;kind=bad?"slow":"ok";
+      if(bad) st.inflight.push(st.t+TO);
+      if(st.on){
+        if(st.state==="half"){st.trial=true;st.state=bad?"open":"closed";if(bad) st.until=st.t+OPEN;st.win=[];st.trial=false}
+        else{st.win.push(bad);if(st.win.length>10) st.win.shift();var f=st.win.filter(Boolean).length;if(st.win.length>=5&&f*2>=st.win.length){st.state="open";st.until=st.t+OPEN;st.win=[]}}
+      }
+    }
+    st[kind]++;st.log.push([st.t,kind]);
+  }
+  function step(dt){
+    st.t+=dt;
+    if(st.on&&st.state==="open"&&st.t>=st.until){st.state="half";st.trial=false}
+    if(!st.next) st.next=st.t;while(st.next<=st.t){call();st.next+=1/RPS}
+    while(st.log.length&&st.log[0][0]<st.t-10) st.log.shift();
+    st.inflight=st.inflight.filter(function(x){return x>st.t});
+    draw();
+  }
+  function draw(){
+    var s="",SS=[["closed","Closed","calls go through"],["open","Open","fail fast, no calls"],["half","Half-open","one trial call"]];
+    SS.forEach(function(x,i){var on=st.on&&st.state===x[0];s+=CL(30+i*210,14,160,40,x[1],on?(x[0]==="open"?"bad":x[0]==="half"?"acc":"ok"):"")+T(110+i*210,72,x[2],"s","middle")});
+    s+=AR(192,34,238,34)+AR(402,34,448,34);
+    s+='<path class="ln" d="M530 80 Q 320 124 110 80" fill="none"/>'+AR(116,82,110,80)+T(320,116,"trial call succeeds: back to closed (a failed trial reopens it)","s","middle");
+    if(!st.on) s='<g class="dim">'+s+'</g>'+T(320,40,"breaker off: every request calls the downstream","b","middle");
+    el.querySelector(".lview").innerHTML='<svg viewBox="0 0 640 122" role="img" aria-label="Circuit breaker states">'+s+'</svg>';
+    var W=600,H=90,base=H-20,bins={},c="";
+    st.log.forEach(function(r){var k=Math.floor((st.t-r[0])/0.25);var b=bins[k]||(bins[k]={ok:0,slow:0,fast:0});b[r[1]]++});
+    for(var k in bins){var x=W-(+k+1)*15,b=bins[k],y=base;[["ok","bw"],["slow","bw bad"],["fast","bw acc"]].forEach(function(z){var hh=b[z[0]]*10;if(hh){y-=hh;c+='<rect class="'+z[1]+'" x="'+(x+2)+'" y="'+y+'" width="11" height="'+hh+'"/>'}})}
+    c+='<line class="ln" x1="0" y1="'+base+'" x2="'+W+'" y2="'+base+'"/>'+T(0,H-5,"10 s ago","s")+LEG(W/2-150,10,[["bw","ok"],["bw bad","timed out"],["bw acc","failed fast"]])+T(W,H-5,"now","s","end");
+    el.querySelector(".ltl").innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Requests over the last 10 seconds">'+c+'</svg>';
+    el.querySelector(".lmsg").innerHTML='OK <b>'+st.ok+'</b> · Timed out <b>'+st.slow+'</b> · Failed fast <b>'+st.fast+'</b> · Threads stuck waiting on timeouts right now: <b>'+st.inflight.length+'</b>'
+      +(st.on&&st.state==="open"?' · trial call in <b>'+Math.max(0,st.until-st.t).toFixed(1)+' s</b>':'');
+  }
+  lxBind(el,st,function(){draw()});
+  function setFail(v){st.fail=v;var r=el.querySelector('[data-k="fail"]');r.value=v;el.querySelector('[data-o="fail"]').textContent=v}
+  el.addEventListener("click",function(e){var b=e.target.closest("button");if(!b) return;var a=b.getAttribute("data-a");
+    if(a==="down") setFail(100);else if(a==="heal") setFail(0);
+    else if(a==="tog"){st.on=!st.on;b.setAttribute("aria-pressed",String(st.on));b.textContent=st.on?"Breaker on":"Breaker off";st.state="closed";st.win=[]}
+    else if(a==="reset"){st.ok=st.slow=st.fast=0;st.log=[];st.inflight=[];st.state="closed";st.win=[]}
+    draw()});
+  draw();lxTick(el,step);
+};
+
+// ---- Retry storm: backoff and jitter ----
+LABS.retry=function(el){
+  var MN={imm:"Retry at once",fixed:"Fixed 1 s delay",exp:"Exponential backoff",jit:"Backoff + full jitter"};
+  var st={mode:"exp",n:300,out:4,cap:60},B=0.25,HOR=40;
+  el.innerHTML='<div class="lbtns">'+Object.keys(MN).map(function(m){return '<button type="button" data-m="'+m+'">'+MN[m]+'</button>'}).join("")+'</div>'
+    +lxRange("n","Clients",50,500,50,st.n)+lxRange("out","Outage length (s)",1,10,1,st.out)+lxRange("cap","Server capacity (req / s)",20,150,10,st.cap)
+    +'<div class="lview"></div><p class="lmsg"></p><p class="lk">Each failed client waits, then tries again. Backoff doubles the wait from 0.5 s up to 8 s; full jitter picks a random wait between 0 and that. An overloaded server gets slower: past its capacity it completes fewer requests, not more (capacity&sup2; / arrivals).</p><div class="lout"></div>';
+  function delay(m,a,R){if(m==="imm") return 0;if(m==="fixed") return 1;var d=Math.min(0.5*Math.pow(2,a-1),8);return m==="jit"?R()*d:d}
+  function sim(m){
+    var R=lxRng(99),cl=[],bins=[],total=0,peak=0,fin=null,done=0;
+    for(var i=0;i<st.n;i++) cl.push({t:R(),a:0,ok:false});
+    for(var b=0;b*B<HOR;b++){
+      var t0=b*B,t1=t0+B,att=lxShuf(cl.filter(function(c){return !c.ok&&c.t<t1}),R),capb=st.cap*B,okc=0,fail=0;
+      var good=t0<st.out?0:att.length<=capb?att.length:Math.floor(capb*capb/att.length);
+      att.forEach(function(c,i){total++;c.a++;
+        if(i<good){okc++;c.ok=true;done++}
+        else{fail++;c.t=Math.max(c.t+delay(m,c.a,R),t1)}});
+      bins.push([okc,fail]);peak=Math.max(peak,att.length/B);
+      if(done===st.n&&fin==null) fin=t1;
+    }
+    return {bins:bins,total:total,fin:fin,peak:peak,done:done};
+  }
+  function draw(){
+    var all={};Object.keys(MN).forEach(function(m){all[m]=sim(m)});
+    var r=all[st.mode],W=600,H=180,base=H-22,mx=Math.max(st.cap*B*1.5,r.bins.reduce(function(a,b){return Math.max(a,b[0]+b[1])},0)),bw=W/(HOR/B),s="",top=24;
+    s+='<rect class="az" x="0" y="24" width="'+(st.out/HOR*W)+'" height="'+(base-24)+'"/>'+T(0,14,"outage","s");
+    r.bins.forEach(function(b,i){var x=i*bw,ho=b[0]/mx*(base-top),hf=Math.min(b[1]/mx*(base-top),base-top-ho);
+      if(ho) s+='<rect class="bw" x="'+x.toFixed(1)+'" y="'+(base-ho).toFixed(1)+'" width="'+Math.max(bw-0.6,0.5).toFixed(1)+'" height="'+ho.toFixed(1)+'"/>';
+      if(hf>0) s+='<rect class="bw bad" x="'+x.toFixed(1)+'" y="'+(base-ho-hf).toFixed(1)+'" width="'+Math.max(bw-0.6,0.5).toFixed(1)+'" height="'+hf.toFixed(1)+'"/>'});
+    var yc=base-st.cap*B/mx*(base-top);
+    s+='<line class="ln d" x1="0" y1="'+yc.toFixed(1)+'" x2="'+W+'" y2="'+yc.toFixed(1)+'"/>'+'<line class="ln d" x1="'+(W-90)+'" y1="10" x2="'+(W-72)+'" y2="10"/>'+T(W-68,14,"capacity","s");
+    s+='<line class="ln" x1="0" y1="'+base+'" x2="'+W+'" y2="'+base+'"/>';
+    for(var t=0;t<=HOR;t+=10) s+=T(t/HOR*W,H-6,t+" s","s",t===0?"start":t===HOR?"end":"middle");
+    s+=LEG(W-330,14,[["bw","served"],["bw bad","failed, retries"]]);
+    el.querySelector(".lview").innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Requests per quarter second: '+MN[st.mode]+'">'+s+'</svg>';
+    el.querySelector(".lmsg").innerHTML=MN[st.mode]+': <b>'+r.total+'</b> requests for '+st.n+' clients, peak <b>'+Math.round(r.peak)+' req/s</b>, '+(r.fin!=null?'everyone served at <b>'+r.fin.toFixed(1)+' s</b>':'<b>'+(st.n-r.done)+' clients still failing</b> after '+HOR+' s')+'.';
+    el.querySelector(".lout").innerHTML='<div class="lscroll"><table class="ltab"><thead><tr><th>Same outage</th><th>Requests sent</th><th>Peak load</th><th>Everyone served</th></tr></thead><tbody>'
+      +Object.keys(MN).map(function(m){var x=all[m];return '<tr'+(m===st.mode?' class="on"':'')+'><td>'+MN[m]+'</td><td class="v">'+x.total+'</td><td class="v">'+Math.round(x.peak)+' / s</td><td class="v">'+(x.fin!=null?x.fin.toFixed(1)+' s':'not in '+HOR+' s')+'</td></tr>'}).join("")+'</tbody></table></div>';
+  }
+  lxBind(el,st,draw);
+  el.addEventListener("click",function(e){var b=e.target.closest("button[data-m]");if(!b) return;st.mode=b.getAttribute("data-m");lxPress(el,"[data-m]",b);draw()});
+  lxPress(el,"[data-m]",el.querySelector('[data-m="exp"]'));draw();
+};
+
+// ---- Bloom filter ----
+LABS.bloom=function(el){
+  var st={m:32,k:3},set=[],bits=[],last=null,test=null;
+  el.innerHTML=lxRange("m","Bits (m)",16,64,16,st.m)+lxRange("k","Hash functions (k)",1,5,1,st.k)
+    +'<div class="lbtns"><label class="lin inl"><span>Word</span><input type="text" data-w="1" maxlength="16" spellcheck="false" autocomplete="off" value="emu"></label><button type="button" data-a="add">Add</button><button type="button" data-a="check">Check</button></div>'
+    +'<div class="lbtns"><button type="button" data-a="fill">Add 5 animals</button><button type="button" data-a="test">Check 200 random words</button><button type="button" data-a="reset">Clear</button></div>'
+    +'<div class="lview"></div><p class="lmsg"></p><p class="lk lstat2"></p>';
+  function fnv(s,seed){var h=(2166136261^seed)>>>0;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)>>>0}return h}
+  function pos(w){var a=fnv(w,0),b=(fnv(w,0x9e3779b9)|1)>>>0,r=[];for(var i=0;i<st.k;i++) r.push((a+i*b)%st.m>>>0);return r}
+  function rebuild(){bits=[];for(var i=0;i<st.m;i++) bits.push(0);set.forEach(function(w){pos(w).forEach(function(p){bits[p]=1})})}
+  function add(w){if(!w) return;if(set.indexOf(w)<0) set.push(w);var p=pos(w);p.forEach(function(x){bits[x]=1});last={w:w,p:p,add:1};test=null}
+  function check(w){if(!w) return;var p=pos(w),z=p.filter(function(x){return !bits[x]});last={w:w,p:p,zero:z,inset:set.indexOf(w)>=0};test=null}
+  function draw(){
+    var per=16,rows=Math.ceil(st.m/per),cw=37,s="",hit=last?last.p:[];
+    for(var i=0;i<st.m;i++){var r=Math.floor(i/per),c=i%per,x=20+c*cw,y=10+r*48,on=hit.indexOf(i)>=0,cls=bits[i]?"acc":"";
+      if(on&&last&&!last.add) cls=bits[i]?(last.zero.length?"acc":last.inset?"ok":"bad"):"bad";
+      s+='<rect class="'+(bits[i]||on?"nd "+cls:"az")+'" x="'+x+'" y="'+y+'" width="'+(cw-4)+'" height="28" rx="3"'+(on?' style="stroke-width:2.5"':'')+'/>'+T(x+(cw-4)/2,y+19,bits[i],"b","middle")+T(x+(cw-4)/2,y+40,i,"s","middle");}
+    el.querySelector(".lview").innerHTML='<svg viewBox="0 0 640 '+(rows*48+10)+'" role="img" aria-label="Bloom filter bit array">'+s+'</svg>';
+    var m="",n=set.length,ones=bits.filter(Boolean).length,pf=Math.pow(1-Math.exp(-st.k*n/st.m),st.k);
+    if(test) m='Checked 200 random words that were never added: <b>'+test+'</b> said &ldquo;maybe&rdquo; ('+(test/2).toFixed(1)+'% false positives).';
+    else if(!last) m='Add a few words, then check one you did not add.';
+    else if(last.add) m='&ldquo;'+esc(last.w)+'&rdquo; hashes to bits '+last.p.join(", ")+'. Set them all to 1. The word itself is not stored.';
+    else if(last.zero.length) m='Bit '+last.zero[0]+' is 0, so &ldquo;'+esc(last.w)+'&rdquo; is <b>definitely not</b> in the set. A Bloom filter never gives a false &ldquo;no&rdquo;.';
+    else if(last.inset) m='Bits '+last.p.join(", ")+' are all 1: &ldquo;'+esc(last.w)+'&rdquo; is <b>probably</b> in the set (and it is).';
+    else m='Bits '+last.p.join(", ")+' are all 1, but &ldquo;'+esc(last.w)+'&rdquo; was never added: a <b>false positive</b>. Other words set those bits.';
+    el.querySelector(".lmsg").innerHTML=m;
+    el.querySelector(".lstat2").innerHTML='Words added: '+n+(n?' ('+set.map(esc).join(", ")+')':'')+' · bits set: '+ones+' of '+st.m+' · predicted false-positive rate: '+(pf*100).toFixed(1)+'%. Fewer bits per word means more false positives. No delete: clearing a bit could erase other words.';
+  }
+  var inp=el.querySelector("[data-w]");
+  lxBind(el,st,function(){rebuild();test=null;if(last) last.p=pos(last.w),last.zero=last.p.filter(function(x){return !bits[x]});draw()});
+  el.addEventListener("click",function(e){var b=e.target.closest("button[data-a]");if(!b) return;var a=b.getAttribute("data-a"),w=inp.value.trim().toLowerCase();
+    if(a==="add") add(w);else if(a==="check") check(w);
+    else if(a==="fill"){["cat","dog","owl","bee","fox"].forEach(add)}
+    else if(a==="test"){var fp=0;for(var i=0;i<200;i++){var x="";for(var j=0;j<6;j++) x+=String.fromCharCode(97+lxInt(0,25));if(set.indexOf(x)<0&&pos(x).every(function(p){return bits[p]})) fp++}test=String(fp)}
+    else if(a==="reset"){set=[];last=null;test=null;rebuild()}
+    draw()});
+  inp.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();check(inp.value.trim().toLowerCase());draw()}});
+  rebuild();["cat","dog","owl"].forEach(add);last=null;draw();
+};
+
+// ---- Hash map: chaining vs linear probing, with resize ----
+LABS.hashmap=function(el){
+  var MN={chain:"Separate chaining",probe:"Linear probing"};
+  var st={mode:"chain",keys:"cat, dog, owl, ant, bee, cow, fox, yak, eel, hen"},S;
+  var head='<div class="lbtns">'+Object.keys(MN).map(function(m){return '<button type="button" data-m="'+m+'">'+MN[m]+'</button>'}).join("")+'</div>'
+    +'<div class="lbtns"><label class="lin inl lwide"><span>Keys</span><input type="text" data-hk="1" maxlength="80" spellcheck="false" autocomplete="off"></label><button type="button" data-a="run">Run</button><button type="button" data-a="rand">Random</button></div>';
+  function hf(k){var x=0;for(var i=0;i<k.length;i++) x=(x*31+k.charCodeAt(i))>>>0;return x}
+  function build(){
+    var keys=st.keys.split(/[^A-Za-z0-9]+/).filter(Boolean).map(function(k){return k.slice(0,4).toLowerCase()}).slice(0,10),pr=st.mode==="probe",MAX=pr?0.7:0.75,n=4,s=[],size=0,tb;
+    function empty(n){var a=[];for(var i=0;i<n;i++) a.push(pr?null:[]);return a}
+    function put(t,k){var b=hf(k)%t.length;if(!pr){t[b].push(k);return [b,0]}var p=0;while(t[b]!==null){b=(b+1)%t.length;p++}t[b]=k;return [b,p]}
+    function cp(t){return t.map(function(x){return pr?x:x.slice()})}
+    tb=empty(n);
+    s.push({t:cp(tb),size:0,msg:MN[st.mode]+(pr?": one key per slot. On a collision, step to the next free slot. Resize at load factor 0.7.":": each bucket holds a list. Colliding keys share a bucket. Resize at load factor 0.75.")});
+    keys.forEach(function(k){
+      var hv=hf(k),b=hv%tb.length,dup=pr?tb.indexOf(k)>=0:tb[b].indexOf(k)>=0;
+      if(dup){s.push({t:cp(tb),size:size,hi:[pr?tb.indexOf(k):b,k],msg:"hash(&ldquo;"+k+"&rdquo;) mod "+tb.length+" = "+b+". The key is already there: a map just updates its value."});return}
+      var before=pr?tb[b]:tb[b].slice(),r=put(tb,k);size++;
+      var msg="hash(&ldquo;"+k+"&rdquo;) = "+hv+"; "+hv+" mod "+tb.length+" = <b>"+b+"</b>. ";
+      if(!pr) msg+=before.length?"Bucket "+b+" already holds "+before.join(", ")+": a collision. Add "+k+" to its list.":"Bucket "+b+" is empty: put "+k+" there.";
+      else msg+=r[1]?"Slot "+b+" is taken; probe "+r[1]+" slot"+(r[1]>1?"s":"")+" on to slot "+r[0]+". Clusters make later probes longer.":"Slot "+b+" is free: put "+k+" there.";
+      s.push({t:cp(tb),size:size,hi:[r[0],k],bad:pr?r[1]>0:before.length>0,msg:msg});
+      if(size/tb.length>MAX){
+        var old=tb.length;tb=empty(old*2);var moved=0,all=[];
+        s[s.length-1].t.forEach(function(x){(pr?(x===null?[]:[x]):x).forEach(function(k2){all.push(k2)})});
+        all.forEach(function(k2){put(tb,k2);if(hf(k2)%(old*2)!==hf(k2)%old) moved++});
+        s.push({t:cp(tb),size:size,rs:1,msg:"Load factor "+size+" / "+old+" = "+(size/old).toFixed(2)+" &gt; "+MAX+". <b>Resize</b> to "+(old*2)+" and rehash every key: "+moved+" of "+size+" moved, because the bucket is hash mod "+(old*2)+" now. That one insert costs O(n); averaged over all inserts it is still O(1)."});
+      }
+    });
+    var lc=0;if(!pr) tb.forEach(function(x){lc=Math.max(lc,x.length)});
+    s.push({t:cp(tb),size:size,f:1,msg:"<b>"+size+" keys in "+tb.length+" "+(pr?"slots":"buckets")+"</b>, load factor "+(size/tb.length).toFixed(2)+". "+(pr?"Lookups probe from hash mod n until they find the key or an empty slot.":"Longest chain: "+lc+". A lookup hashes, then scans one short list: O(1) on average.")});
+    return s;
+  }
+  function render(p,i,all,view){
+    var n=p.t.length,w=Math.min(72,600/n),x0=(640-n*w)/2,s="",pr=st.mode==="probe",depth=1;
+    p.t.forEach(function(c,b){
+      var x=x0+b*w,list=pr?(c===null?[]:[c]):c;depth=Math.max(depth,list.length);
+      s+=T(x+w/2-2,18,b,"s","middle");
+      if(!list.length) s+='<rect class="az" x="'+x+'" y="26" width="'+(w-4)+'" height="28" rx="3"/>';
+      list.forEach(function(k,j){var on=p.hi&&p.hi[1]===k;var tx=w<52?"s":"b";s+='<rect class="nd '+(on?(p.bad?"bad":"ok"):p.rs?"acc":"")+'" x="'+x+'" y="'+(26+j*34)+'" width="'+(w-4)+'" height="28" rx="3"/>'+T(x+(w-4)/2,26+j*34+18,k,tx,"middle")});
+    });
+    var H=26+depth*34+8;
+    view.innerHTML='<svg viewBox="0 0 640 '+H+'" role="img" aria-label="Hash table, '+MN[st.mode]+'">'+s+'</svg>';
+    return n+(pr?" slots":" buckets")+", load "+(p.size/n).toFixed(2);
+  }
+  S=lxStepper(el,head,build,render);
+  var inp=el.querySelector("[data-hk]");inp.value=st.keys;
+  function apply(){st.keys=inp.value;S.reset()}
+  el.addEventListener("click",function(e){var b=e.target.closest("button");if(!b||b.hasAttribute("data-s")) return;
+    if(b.hasAttribute("data-m")){st.mode=b.getAttribute("data-m");lxPress(el,"[data-m]",b);S.reset()}
+    else if(b.getAttribute("data-a")==="run") apply();
+    else if(b.getAttribute("data-a")==="rand"){var A="cat dog owl ant bee cow fox yak eel hen elk emu gnu ram pig rat bat ape".split(" ");inp.value=lxShuf(A,Math.random).slice(0,10).join(", ");apply()}});
+  inp.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();apply()}});
+  lxPress(el,"[data-m]",el.querySelector('[data-m="chain"]'));S.reset();
 };
 
 var pendingScroll=null;
