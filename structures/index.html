@@ -6110,6 +6110,7 @@ DOCS.push(
 ["sd-geo","Maps & geospatial search","nearby, geohash, quadtree, S2, H3, Dijkstra, A*, routing","geo",[
   ["Animation: nearby search",vis("geo")],
   ["Animation: map tiles",vis("tiles")+'<p>Tiles are identical for every user, so they are served from a <a href="#sd-v-cdn">CDN</a>. The tile service only sees the misses.</p>'],
+  ["Animation: zooming",vis("zoom")+'<p>Zoom is the part of a map that users feel most. The picture changes every frame, while the tiles behind it arrive over the network, so the app hides the wait. Open <a href="#lab-zoomlab">the zoom lab</a> to try it.</p>'],
   ["Animation: finding a route",vis("route")],
   ["Animation: live traffic and ETA",vis("eta")],
   ["Pick: spatial index (nearby places, drivers)",
@@ -6157,6 +6158,30 @@ DOCS.push(
       "<b>Price the graph</b>: edge cost is length &divide; speed, and routing sums the cheapest path.",
       "<b>Correct</b> with a trained model for what the graph misses, and re-check during the trip."
     ])+'<p>Privacy: strip identity, rotate random IDs, drop the start and end of each trip, and publish only aggregates.</p>'],
+  ["How zoom works",
+    '<p>The view is described by two numbers: the <b>center</b> and the <b>zoom</b>. Everything below follows from how those two change.</p>'+ol([
+      "<b>Zoom is a ladder of levels.</b> Level z splits the world into 2<sup>z</sup> &times; 2<sup>z</sup> tiles, so each step up gives four times the tiles and half the ground per pixel. See <a href='#lab-tilemath'>the tile math lab</a>.",
+      "<b>Zoom itself is continuous.</b> At 12.7 the app takes the tiles of level 12 and draws them 2<sup>0.7</sup> = 1.62 times larger. At 13.0 it swaps to level 13, where each tile has become four and the stretch is back to 1. The stretch is always between 1 and 2.",
+      "<b>A pinch pivots on the fingers.</b> The point under the fingers must not move on screen, so the center moves too: <code>new center = focus + (old center &minus; focus) / scale</code>, in world pixels. It is applied every frame as a transform on the GPU, without waiting for the network.",
+      "<b>Fill the gap.</b> The tiles for a new level are not there yet, so the app draws what it has: the parent tile stretched when zooming in, the children or the parent when zooming out. The real tiles cross-fade in on top.",
+      "<b>Ask only for what is needed.</b> When the gesture pauses, request exactly the tiles on screen, cancel requests for levels passed through on the way, and keep what was fetched in a cache."
+    ])+'<p>Try it in <a href="#lab-zoomlab">the zoom lab</a>, and open the <b>Zoom</b> box in the maps drill-down to see each piece.</p>'],
+  ["Zoom and map optimizations",
+    table(["Optimization","What it does","Why it helps"],[
+      ["Pre-built tile pyramid","Tiles for every level of popular areas are built ahead of time; rare ones are built on demand, then kept","Zooming is a lookup, not a computation"],
+      ["Level of detail","Each feature gets a minimum zoom, shapes are simplified to what one pixel can show, and a tile has a size budget","Tiles stay tens of KB at every zoom"],
+      ["Vector tiles and overzoom","Ship shapes, not pictures. Past the highest level built, reuse that tile and draw it larger","Sharp at fractional zoom, rotation and tilt; no tiles needed for the deepest levels"],
+      ["512-pixel tiles","One tile covers twice the width and height of a 256-pixel one","About half the requests per screen, or fewer"],
+      ["Retina rasters","Request raster images at 2x or 3x pixels on dense screens","A stretch of 1 is still crisp on a phone"],
+      ["Placeholder tiles","Draw the stretched parent or the children until the real tile arrives, then cross-fade","No blank squares while a level loads"],
+      ["Prefetch","Low-priority requests for a ring around the screen, more in the direction of travel, and one level deeper at the focus","Panning and the next zoom feel instant, for a few extra bytes"],
+      ["Prioritize and cancel","Center tiles first, a cap on requests in flight, cancel tiles that left the screen, wait for the zoom to settle before asking for a new level","Bandwidth goes to tiles the user will actually see"],
+      ["Client cache","Tiles kept in memory and on disk, least recently used dropped first","Revisiting an area costs no network"],
+      ["HTTP caching and CDN","Long cache lifetimes, many requests on one connection (HTTP/2 or 3), and a <a href='#sd-v-cdn'>CDN</a> that answers most of them","About 99% of tile requests never reach the origin"],
+      ["GPU rendering","Upload tile geometry once; a zoom change only changes a transform","Smooth frames without rebuilding shapes"],
+      ["Label declutter","Place labels by priority, hide collisions, fade in; do it off the main thread and not on every frame","Readable maps with no flicker"],
+      ["Metatiles (server)","Render a block of tiles at once and cut it up, so labels are not cut at tile edges","Cleaner tiles and less repeated work"]
+    ])+'<p>Two ideas carry most of it: <b>draw now, fix later</b> (stretch what you have, then swap in the sharp tile) and <b>do less work per screen</b> (bounded tiles, bounded detail, cached results).</p>'],
   ["Pieces of a map service",
     table(["Service","Job","Notes"],[
       ["Map tiles","Serve the picture by <code>z/x/y</code> (zoom 0 is 1 tile; zoom z has 2<sup>z</sup> &times; 2<sup>z</sup>)","Pre-render or vector tiles; a <a href='#sd-v-cdn'>CDN</a> answers about 99% of requests"],
@@ -6169,6 +6194,8 @@ DOCS.push(
     table(["Metric","Tells you","Healthy","Alert when"],[
       ["Tile CDN hit ratio","Requests the edge answers","About 99% or more","Falling after a release or purge"],
       ["Tile load time p95","How fast the map appears","Well under a second on mobile","Rising or blank tiles"],
+      ["Time to sharp after zoom","End of a zoom gesture until every visible tile is the real one","A few hundred ms","Rising: slow origin, cold CDN or too many tiles"],
+      ["Dropped frames while zooming","Frames missed during a pinch","Close to none at 60 or 120 fps","Too many labels or tiles per frame"],
       ["Search zero-result rate","Searches that find nothing","Low and stable","Rising after a data change"],
       ["Route latency p50 / p99","Time to compute a route","p50 tens of ms; p99 under a second","p99 climbing"],
       ["ETA error","Predicted minus actual trip time","Median error a few percent","Bias, or one region drifting"],
@@ -6176,7 +6203,7 @@ DOCS.push(
       ["Map data age","Real-world change to live map","Days; hours for closures","Closures taking days"]
     ])+'<p>Maps fail by being wrong, not down: a closed road shown open still returns HTTP 200. Watch ETA error and data age as closely as latency.</p>'],
   ["Say it",
-    '<p class="lsay">A maps service does four jobs. The app draws the map from small z/x/y tiles, served almost entirely from a CDN because tiles are the same for everyone. Place search is a search engine over places, ranked with distance to you. Routing searches a road graph where the edge cost is travel time; plain Dijkstra explores a huge circle, so real systems use A*, bidirectional search or contraction hierarchies, which precompute shortcuts so a query touches only hundreds of nodes. Live traffic comes from phone pings, matched to roads, aggregated per segment, and blended with historical speeds. All of it is built from one versioned map dataset, and the failures to watch are wrong answers: ETA error, stale traffic and old data.</p>']
+    '<p class="lsay">A maps service does four jobs. The app draws the map from small z/x/y tiles, served almost entirely from a CDN because tiles are the same for everyone. Place search is a search engine over places, ranked with distance to you. Routing searches a road graph where the edge cost is travel time; plain Dijkstra explores a huge circle, so real systems use A*, bidirectional search or contraction hierarchies, which precompute shortcuts so a query touches only hundreds of nodes. Live traffic comes from phone pings, matched to roads, aggregated per segment, and blended with historical speeds. Zoom is continuous: the app takes the tile level just below the zoom and stretches it by 2 to the power of the fraction, draws a stretched parent while sharp tiles load, prefetches a ring ahead and cancels stale requests, so the screen never shows a hole. All of it is built from one versioned map dataset, and the failures to watch are wrong answers: ETA error, stale traffic and old data.</p>']
 ]],
 ["sd-net","Protocols & multiplexing","HTTP/1.1 vs 2 vs 3, gRPC, WebSocket, SSE, polling","mux",[
   ["Animation: multiplexing",vis("mux")],
@@ -9027,7 +9054,7 @@ var LGROUPS=[
 ];
 var XGROUPS=[
   ["Scale & data",["lab-estimate","lab-ring","lab-quorum","lab-raft","lab-lru","lab-lfu","lab-lb"]],
-  ["Maps & location",["lab-maps","lab-routelab","lab-tilemath"]],
+  ["Maps & location",["lab-maps","lab-routelab","lab-tilemath","lab-zoomlab"]],
   ["Search & discovery",["lab-search","lab-invidx","lab-shardtail"]],
   ["Video & media",["lab-stream","lab-cdn","lab-abrsim","lab-codec","lab-gop","lab-dct"]],
   ["Reliability & traffic",["lab-rate","lab-breaker","lab-retry","lab-pc"]],
@@ -9133,7 +9160,7 @@ var GIST={
 "sd-v-eks":["Pod, Deployment, Service, Ingress, HPA","HPA adds pods, Karpenter adds nodes","Lambda, Fargate or EKS: pick by ops effort"],
 "sd-arch":["Services, release strategy, monitoring, security","Observability: logs, metrics, traces","Pick the simplest architecture that fits"],
 "sd-v-qps":["Average QPS = requests a day \u00f7 86,400","Watch latency, traffic, errors, saturation","SLO and error budget drive alerts"],
-"sd-geo":["Tiles by z/x/y, served from a CDN; place search is a search engine with a distance signal","Routing searches a graph with travel-time edges; CH precomputes shortcuts so queries touch hundreds of nodes","Live traffic comes from phone pings; watch ETA error and data age, since maps fail by being wrong"],
+"sd-geo":["Tiles by z/x/y from a CDN; zoom stretches the level below by 2^fraction; place search is a search engine with a distance signal","Routing searches a graph with travel-time edges; CH precomputes shortcuts so queries touch hundreds of nodes","Live traffic comes from phone pings; watch ETA error and data age, since maps fail by being wrong"],
 "sd-video":["Chunk, transcode into a ladder, package as HLS or DASH","Player adapts quality to speed and buffer","CDN carries the bytes; the API only decides who may watch"],
 "sd-v-codec":["Predict, transform, quantize, entropy-code","I, P and B frames; keyframes start segments","More encoder effort saves bits; live gets less"],
 "sd-upload":["Split into parts, one presigned URL each","Retry only the failed part","S3: parts 5 MiB\u20135 GiB, up to 10,000"],
@@ -9700,6 +9727,160 @@ VIS.eta=function(){
   return FR(F,3,224,"Traffic-aware ETA: phones send pings, map matching snaps them to roads, speeds are aggregated and stored, the router uses them, and ETA adds a correction");
 };
 
+VIS.zoom=function(){
+  var cap=[
+    "Zoom levels are a ladder: each step splits every tile into four, at twice the detail.",
+    "Zoom is continuous: the app draws level 12 tiles at x1.62 when the zoom is 12.7.",
+    "Pinch zoom pivots on the fingers: the point under them must not move on screen.",
+    "Tiles for the new level take time: draw the stretched parent now, swap in sharp ones.",
+    "Prefetch tiles just outside the screen, biased toward where the finger is moving.",
+    "Far out, keep only highways and big cities. Close in, keep streets and buildings.",
+    "Labels are placed by priority; one that collides with a placed label is hidden.",
+    "A fast pinch cancels stale requests; the cache keeps tiles so panning back is free."
+  ];
+  function cell(x,y,w,h,cls,l1,l2){
+    var s='<rect class="'+cls+'" x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'"/>';
+    if(l1) s+=T(x+w/2,y+h/2+(l2?-2:4),l1,"s","middle");
+    if(l2) s+=T(x+w/2,y+h/2+11,l2,"s","middle");
+    return s;
+  }
+  function grid(n,x0,y0,sz,hot){
+    var s="",c=sz/n,i,j;
+    for(j=0;j<n;j++)for(i=0;i<n;i++){
+      var h=(hot&&hot(i,j))?"nd acc":"az";
+      s+=cell(x0+i*c,y0+j*c,c,c,h);
+    }
+    return s;
+  }
+  function ln(d,w,col,op){return '<path d="'+d+'" style="fill:none;stroke:'+col+';stroke-width:'+w+';stroke-opacity:'+(op||1)+';stroke-linecap:round;stroke-linejoin:round"/>'}
+  function dot(x,y,r,col){return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" style="fill:'+col+'"/>'}
+  var F=[],i,j;
+
+  /* 1: the ladder */
+  F.push([
+    grid(1,20,30,100,function(){return true})
+    +AR(124,80,146,80)
+    +grid(2,150,30,100,function(a,b){return a===1&&b===0})
+    +AR(254,80,276,80)
+    +grid(4,280,30,100,function(a,b){return a>=2&&b<=1})
+    +T(70,148,"zoom 0","b","middle")+T(70,164,"1 tile","s","middle")
+    +T(200,148,"zoom 1","b","middle")+T(200,164,"4 tiles","s","middle")
+    +T(330,148,"zoom 2","b","middle")+T(330,164,"16 tiles","s","middle")
+    +T(410,56,"Zoom is a ladder.","b")
+    +T(410,78,"Each level splits every tile","s")+T(410,96,"into four children and","s")+T(410,114,"halves the ground each","s")+T(410,132,"pixel covers.","s"),cap[0]]);
+
+  /* 2: fractional zoom */
+  var S0=40;
+  F.push([
+    cell(20,90,S0,S0,"nd acc")+T(40,148,"12.0","b","middle")+T(40,164,"x1.00","s","middle")
+    +cell(86,73,S0*1.414,S0*1.414,"nd acc")+T(114,148,"12.5","b","middle")+T(114,164,"x1.41","s","middle")
+    +cell(165,50,S0*1.99,S0*1.99,"nd acc")+T(205,148,"12.99","b","middle")+T(205,164,"x1.99","s","middle")
+    +T(120,36,"one level 12 tile, stretched","s","middle")
+    +AR(262,90,292,90)+T(277,82,"13.0","b","middle")
+    +grid(2,298,50,80,function(){return true})
+    +T(338,148,"13.0","b","middle")+T(338,164,"4 tiles, x1.00","s","middle")
+    +T(430,56,"scale = 2^(zoom &minus; level)","b")
+    +T(430,82,"At 12.7: level 12, x1.62.","s")
+    +T(430,104,"Vector tiles are redrawn,","s")+T(430,120,"so they stay sharp.","s")
+    +T(430,142,"Raster tiles are stretched,","s")+T(430,158,"so they blur.","s"),cap[1]]);
+
+  /* 3: pinch anchored at the focus */
+  function screen(x0,sp,fx,fy,lab,sub,ghost){
+    var s='<clipPath id="pz'+x0+'"><rect x="'+x0+'" y="30" width="180" height="130"/></clipPath><rect class="az" x="'+x0+'" y="30" width="180" height="130"/><g clip-path="url(#pz'+x0+')">',k;
+    for(k=-8;k<=8;k++){
+      var gx2=fx+k*sp,gy2=fy+k*sp;
+      if(gx2>=x0&&gx2<=x0+180) s+=ln("M"+gx2+" 30 L"+gx2+" 160",1,"var(--ink-soft)",0.35);
+      if(gy2>=30&&gy2<=160) s+=ln("M"+x0+" "+gy2+" L"+(x0+180)+" "+gy2,1,"var(--ink-soft)",0.35);
+    }
+    s+='</g>'+ghost+dot(fx,fy,6,"var(--accent)")+T(fx,fy-11,"focus","s","middle");
+    s+=T(x0+90,178,lab,"b","middle");
+    return s;
+  }
+  /* old center sits at (110,95) in the left screen; after x2 about the focus it moves to focus + (old - focus)*2 */
+  var fx=150,fy=70,ox=110,oy=95,gx=fx+(ox-fx)*2+230,gy=fy+(oy-fy)*2;
+  function ring(x,y,t){return '<circle cx="'+x+'" cy="'+y+'" r="5" style="fill:none;stroke:var(--ink);stroke-width:1.6"/>'+T(x,y+19,t,"s","middle")}
+  F.push([
+    screen(20,30,fx,fy,"before: zoom 12","",ring(ox,oy,"center"))
+    +AR(206,95,244,95)
+    +screen(250,60,fx+230,fy,"after: zoom 13","",ring(gx,gy,"old center"))
+    +T(450,52,"The focus stays put.","b")
+    +T(450,78,"Everything else scales","s")+T(450,94,"away from it, so the","s")+T(450,110,"old center slides off.","s")
+    +T(450,138,"new center = focus +","s")+T(450,154,"(old center &minus; focus) / s","s"),cap[2]]);
+
+  /* 4: placeholder while children load */
+  F.push([
+    cell(20,40,100,100,"nd","z12","parent tile")
+    +AR(124,90,156,90)
+    +cell(160,40,50,50,"nd ok","z13","sharp")+cell(210,40,50,50,"nd ok","z13","sharp")
+    +cell(160,90,50,50,"nd acc","z12","blurry")+cell(210,90,50,50,"nd acc","z12","blurry")
+    +T(70,158,"z12: 1 tile","s","middle")+T(210,158,"z13: 4 tiles","s","middle")
+    +T(300,52,"0 ms","b")+T(350,52,"Draw the parent, stretched x2","s")
+    +T(300,78,"120 ms","b")+T(350,78,"Two children arrive: sharp","s")
+    +T(300,104,"250 ms","b")+T(350,104,"All four arrive: cross-fade","s")
+    +T(300,138,"Zooming out works the same way:","s")+T(300,154,"children or the parent fill the gap.","s")
+    +T(300,176,"The screen never shows a hole.","b ok"),cap[3]]);
+
+  /* 5: prefetch ring */
+  var pf="";
+  for(j=0;j<5;j++)for(i=0;i<7;i++){
+    var vis=(i>=2&&i<=4&&j>=1&&j<=3),rg=(!vis&&i>=1&&i<=5);
+    pf+=cell(20+i*32,24+j*32,32,32,vis?"nd ok":(rg?"nd acc":"az"));
+  }
+  F.push([
+    pf+AR(130,104,208,104)
+    +T(270,48,"Tiles around the screen","b")
+    +LEG(270,72,[["nd ok","on screen"]])
+    +LEG(270,92,[["nd acc","prefetched, low priority"]])
+    +LEG(270,112,[["az","not fetched"]])
+    +T(270,142,"Fast pan right: fetch more at the right.","s")
+    +T(270,160,"Also one level deeper at the focus,","s")+T(270,176,"in case the next move is a zoom in.","s"),cap[4]]);
+
+  /* 6: level of detail */
+  var INK="var(--ink)",SOFT="var(--ink-soft)";
+  function mp(x0){return '<rect class="az" x="'+x0+'" y="30" width="170" height="110"/>'}
+  var m1=mp(20)+ln("M30 120 C80 90 120 100 180 50",3,INK)+dot(50,110,4,INK)+dot(120,92,4,INK)+dot(170,58,4,INK);
+  var m2=mp(230)+ln("M240 120 C290 90 330 100 390 50",3,INK)
+    +ln("M260 110 L285 60",1.6,SOFT)+ln("M260 110 L240 70",1.6,SOFT)+ln("M330 92 L350 135",1.6,SOFT)+ln("M330 92 L305 55",1.6,SOFT)+ln("M380 58 L395 110",1.6,SOFT)+ln("M285 60 L305 55",1.6,SOFT)
+    +dot(260,110,4,INK)+dot(330,92,4,INK)+dot(380,58,4,INK)+dot(285,60,2.5,SOFT)+dot(350,135,2.5,SOFT)+dot(305,55,2.5,SOFT)+dot(395,110,2.5,SOFT);
+  var m3=mp(440),gx0=448;
+  for(i=0;i<=11;i++){m3+=ln("M"+(gx0+i*14)+" 34 L"+(gx0+i*14)+" 136",0.8,SOFT,0.5)}
+  for(j=0;j<=7;j++){m3+=ln("M444 "+(36+j*14)+" L606 "+(36+j*14),0.8,SOFT,0.5)}
+  for(i=0;i<11;i++)for(j=0;j<7;j++) if((i*7+j*3)%4===0) m3+='<rect x="'+(gx0+i*14+3)+'" y="'+(36+j*14+3)+'" width="8" height="8" style="fill:var(--ink-soft);fill-opacity:.55"/>';
+  m3+=ln("M444 120 C490 90 530 100 606 50",3,INK);
+  F.push([
+    m1+m2+m3
+    +T(105,158,"zoom 4","b","middle")+T(315,158,"zoom 10","b","middle")+T(525,158,"zoom 16","b","middle")
+    +T(105,174,"highways, big cities","s","middle")+T(315,174,"main roads, towns","s","middle")+T(525,174,"every street, buildings","s","middle")
+    +T(20,192,"Tile size stays in budget: tens of KB, at every zoom.","b ok"),cap[5]]);
+
+  /* 7: label collisions */
+  function lab(x,y,w,t,cls){return CL(x,y,w,26,t,cls)}
+  function hidden(x,y,w){return '<rect class="az" x="'+x+'" y="'+y+'" width="'+w+'" height="26" rx="4" style="stroke-dasharray:4 3"/>'+T(x+w/2,y+17,"hidden","s","middle")}
+  F.push([
+    T(20,22,"Every label drawn","b")+T(330,22,"Placed by priority","b")
+    +'<rect class="az" x="20" y="30" width="270" height="124"/><rect class="az" x="330" y="30" width="270" height="124"/>'
+    +lab(34,46,84,"Big city","bad")+lab(100,60,70,"Town","bad")+lab(134,80,76,"Village","bad")+lab(44,104,70,"Suburb","ok")
+    +lab(344,46,84,"Big city","ok")+hidden(410,60,70)+lab(444,80,76,"Village","ok")+lab(354,104,70,"Suburb","ok")
+    +T(20,172,"3 labels overlap","s")+T(330,172,"Town hidden: it hit Big city","s")
+    +T(20,190,"Walk the list in priority order; skip any label that hits one already placed.","s"),cap[6]]);
+
+  /* 8: cancel stale requests, keep a cache */
+  function bar(row,t0,t1,cls,txt,tc){
+    var y=40+row*26;
+    return T(20,y+11,"level "+(10+row),"s")+'<rect class="bw '+cls+'" x="'+(150+t0*0.6)+'" y="'+y+'" width="'+((t1-t0)*0.6)+'" height="14" rx="2"/>'+T(150+t1*0.6+8,y+11,txt,tc||"s");
+  }
+  var ax="";
+  [0,100,200,300,400].forEach(function(t){ax+=T(150+t*0.6,128,String(t),"s","middle")});
+  F.push([
+    T(20,24,"A fast pinch passes levels 10, 11 and 12 within 200 ms.","s")
+    +bar(0,0,120,"bad","cancelled","b bad")+bar(1,80,200,"bad","cancelled","b bad")+bar(2,200,380,"ok","arrives","b ok")
+    +ax+T(404,128,"ms","s")
+    +B(20,142,150,44,"Tile cache","LRU, 12 tiles in RAM")
+    +T(190,158,"Newest at the front; oldest evicted first.","s")+T(190,176,"Pan back: served from cache, no request.","s"),cap[7]]);
+
+  return FR(F,3,224,"Map zoom: levels are a ladder, zoom is continuous, pinch pivots on the fingers, a stretched parent fills gaps, prefetch, detail by zoom, label collisions, cancel and cache");
+};
+
 function lab(n){return '<div class="lab" data-lab="'+n+'"></div>'}
 var LABINFO={
   estimate:["Back-of-envelope estimator","Pick a preset or type your own numbers. Every result shows its math, so you can say it out loud."],
@@ -9730,6 +9911,7 @@ var LABINFO={
   lfu:["LRU vs LFU","The same accesses go through both caches. LRU evicts what was used longest ago; LFU evicts what was used least often. Pick a workload: a scan, a shift in popularity or a loop bigger than the cache, and see which policy gets fooled."],
   maps:["Inside a maps service","Start with the whole service, then open the tile service, place search, routing, traffic or the map data. Go one level deeper into contraction hierarchies. Every level steps through what happens and lists the metrics to watch."],
   routelab:["Routing lab: Dijkstra, A*, CH","Route across a small road network with four algorithms and see how many nodes each one explores. Add a traffic jam to the highways and see why contraction hierarchies have to be rebuilt."],
+  zoomlab:["Map zoom lab","Slide the zoom and see which tile level is used, how much the tile is stretched, how many tiles cover the screen, and what a stretched parent looks like while a new level loads."],
   tilemath:["Map tile math","Pick a place and a zoom level and see its tile name, its quadkey, how big a pixel is, and how many tiles cover the world."],
   search:["Inside a search engine","Start with the whole engine, then open ingest, the indexer, the index shards, the query service or the ranker. Go one level deeper into text analysis, a postings list or a single shard. Every level steps through what happens and lists the metrics to watch."],
   invidx:["Inverted index and BM25","Type a search and see it analyzed, looked up in the postings lists, intersected or merged, and scored. Turn stemming and stop words on and off, and switch between AND and OR."],
@@ -9748,7 +9930,7 @@ var LAB_AT={"sd-numbers":["estimate"],"sd-v-qps":["estimate"],"sd-structures":["
   "sd-al-heap":["topk"],"sd-al-topo":["topo"],"sd-al-grid":["grid"],"sd-al-mono":["mono"],"sd-al-mst":["mst"],"sd-conpar":["race","deadlock"],"sd-l-concurrency":["race","deadlock"],
   "sd-v-queue":["pc"],"sd-async":["pc"],"sd-reliability":["breaker"],"sd-v-fault":["breaker"],"sd-retry":["retry"],
   "sd-ds-hash":["hashmap","bloom"],"sd-w-crawler":["bloom"],
-  "sd-v-codec":["codec","gop","dct"],"sd-video":["stream","abrsim"],"sd-v-cdn":["cdn"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath"]};
+  "sd-v-codec":["codec","gop","dct"],"sd-video":["stream","abrsim"],"sd-v-cdn":["cdn"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"]};
 var DRL={codec:1,stream:1,cdn:1,search:1,maps:1};
 function labBlock(n,pre){return [(DRL[n]?"Explore: ":(pre||""))+LABINFO[n][0],'<p>'+LABINFO[n][1]+'</p>'+lab(n)]}
 DOCS.forEach(function(d){
@@ -9757,7 +9939,7 @@ DOCS.forEach(function(d){
   var at=1;bl.forEach(function(b,i){if(/^Animation/.test(b[0])) at=i+1});
   L.slice().reverse().forEach(function(n){bl.splice(at,0,labBlock(n,"Try it: "))});
 });
-var LABTAG={maps:"open tiles, search, routing, traffic and data",routelab:"Dijkstra vs A* vs bidirectional vs CH on a road map",tilemath:"place and zoom to tile name, quadkey and scale",search:"open ingest, index, shards, query and ranker",invidx:"type a query, see postings, AND/OR and BM25",shardtail:"why more shards means more slow queries",stream:"open the transcoder, CDN and player, level by level",cdn:"edge, regional cache, shield and origin",abrsim:"network, player rule, buffer and stalls",estimate:"QPS, storage and bandwidth with the math shown",ring:"add and remove nodes, count the keys that move",quorum:"N, R, W and stale reads",rate:"token bucket vs fixed window",lru:"LRU vs FIFO vs LFU on the same accesses",lfu:"scans, popularity shifts and loops: who wins",raft:"elections, replication, partitions and quorum loss",codec:"open the encoder and decoder, level by level",gop:"keyframes, B-frames, seek and delay",dct:"DCT, quantization and quality on a block",lb:"round robin vs least connections",heap:"push, pop, sift up and down",sort:"compares and swaps, step by step",bsearch:"halve the range; lower bound",window:"two pointers and sliding windows",dp:"edit distance table",topk:"size-k heap and running median",topo:"Kahn vs DFS, cycle detection",grid:"draw walls, BFS vs DFS",mono:"next greater, largest rectangle",mst:"Kruskal vs Prim",dijkstra:"priority queue, nearest first",queens:"N-Queens backtracking",race:"lost updates, locks and async",deadlock:"lock order, waiting cycles, try-lock",pc:"backpressure vs dropping vs unbounded",breaker:"closed, open, half-open",retry:"backoff, jitter and retry storms",bloom:"bits, hashes and false positives",hashmap:"chaining vs probing, load factor and resize"};
+var LABTAG={maps:"open tiles, search, routing, traffic and data",routelab:"Dijkstra vs A* vs bidirectional vs CH on a road map",zoomlab:"zoom to tile level, stretch and tiles per screen",tilemath:"place and zoom to tile name, quadkey and scale",search:"open ingest, index, shards, query and ranker",invidx:"type a query, see postings, AND/OR and BM25",shardtail:"why more shards means more slow queries",stream:"open the transcoder, CDN and player, level by level",cdn:"edge, regional cache, shield and origin",abrsim:"network, player rule, buffer and stalls",estimate:"QPS, storage and bandwidth with the math shown",ring:"add and remove nodes, count the keys that move",quorum:"N, R, W and stale reads",rate:"token bucket vs fixed window",lru:"LRU vs FIFO vs LFU on the same accesses",lfu:"scans, popularity shifts and loops: who wins",raft:"elections, replication, partitions and quorum loss",codec:"open the encoder and decoder, level by level",gop:"keyframes, B-frames, seek and delay",dct:"DCT, quantization and quality on a block",lb:"round robin vs least connections",heap:"push, pop, sift up and down",sort:"compares and swaps, step by step",bsearch:"halve the range; lower bound",window:"two pointers and sliding windows",dp:"edit distance table",topk:"size-k heap and running median",topo:"Kahn vs DFS, cycle detection",grid:"draw walls, BFS vs DFS",mono:"next greater, largest rectangle",mst:"Kruskal vs Prim",dijkstra:"priority queue, nearest first",queens:"N-Queens backtracking",race:"lost updates, locks and async",deadlock:"lock order, waiting cycles, try-lock",pc:"backpressure vs dropping vs unbounded",breaker:"closed, open, half-open",retry:"backoff, jitter and retry storms",bloom:"bits, hashes and false positives",hashmap:"chaining vs probing, load factor and resize"};
 var LAB_HOME={};
 Object.keys(LAB_AT).forEach(function(t){LAB_AT[t].forEach(function(n){(LAB_HOME[n]=LAB_HOME[n]||[]).push(t)})});
 (function(){
@@ -13218,7 +13400,7 @@ LABS.tilemath=function(el){
     var li='<li>Tile name: <b>'+z+'/'+x+'/'+y+'</b>, fetched as <code>/'+z+'/'+x+'/'+y+'.pbf</code></li>'
       +'<li>Tiles in the world at this zoom: <b>'+n.toLocaleString("en-US")+' &times; '+n.toLocaleString("en-US")+' = '+(n*n).toLocaleString("en-US")+'</b></li>'
       +'<li>One 256-pixel tile is about <b>'+(256*mpp/1000>=10?Math.round(256*mpp/1000):(256*mpp/1000).toFixed(2))+' km</b> wide here, so one pixel is about <b>'+(mpp>=10?Math.round(mpp):mpp.toFixed(2))+' m</b></li>'
-      +'<li>A phone screen (390 &times; 844 points) shows about <b>8 to 15</b> tiles, whatever the zoom: fetching stays cheap as you zoom in</li>'
+      +'<li>A phone screen (390 &times; 844 points) needs about <b>5 to 11</b> tiles on average (15 at most) with 256-point tiles, whatever the zoom: fetching stays cheap as you zoom in</li>'
       +'<li>Quadkey: <b>'+(qk||"(empty: the whole world)")+'</b>'+(z>0?' &middot; parent tile <b>'+(z-1)+'/'+(x>>1)+'/'+(y>>1)+'</b>':"")+'</li>';
     el.querySelector(".lstat").innerHTML=li;
     el.querySelector(".lsay").innerHTML="Zoom in one level and every tile splits into four. The parent of <b>"+z+"/"+x+"/"+y+"</b> is found by halving x and y, and the quadkey is the path down the tree: each digit picks one of four children. Two places that share a quadkey prefix are in the same tile, the same idea as a geohash prefix, so a quadkey can also be a spatial index. The cost of the screen stays flat because the number of pixels is fixed; only the area each tile covers shrinks. One pixel is narrower toward the poles because the map is stretched there (Web Mercator).";
@@ -13499,7 +13681,7 @@ DRILL.maps={
   crumb:"Maps",h:248,label:"A maps service: the app, CDN, tile service, place search, routing, traffic, live locations and map data",
   summary:"Four jobs: draw the map, find a place, find a route, and know the traffic. Click any box with an arrow to open it.",
   nodes:[
-    {id:"app",x:10,y:98,w:96,h:50,t:"Maps app",sub:"draws, asks",note:"The phone or browser. It draws the map from tiles, sends searches and route requests, and reports its own position now and then."},
+    {id:"app",x:10,y:98,w:96,h:50,t:"Maps app",sub:"draws, zooms",go:"zoom",note:"The phone or browser. It draws the map from tiles, handles pinch and zoom, sends searches and route requests, and reports its own position now and then. Open it to see how zoom works."},
     {id:"cdn",x:136,y:22,w:104,h:46,t:"CDN",sub:"tile cache",cls:"acc",note:"Tiles are the same for every user, so a CDN answers almost every request from a nearby cache. See <a href=\"#sd-v-cdn\">CDN</a>."},
     {id:"tiles",x:270,y:22,w:112,h:46,t:"Tile service",sub:"builds tiles",cls:"acc",note:"Builds a tile when the CDN does not have it."},
     {id:"data",x:430,y:98,w:130,h:50,t:"Map data",sub:"roads, places",go:"mapdata",note:"The source of truth: roads, buildings, addresses, places and rules such as one-way streets. Tiles, the search index and the routing graph are all built from it."},
@@ -13529,6 +13711,47 @@ DRILL.maps={
   ],
   fail:"Maps fail by being wrong more often than by being down. A road closed in reality but open in the graph sends drivers the wrong way, and a stale traffic layer makes every ETA optimistic. Watch ETA error, report rates and data age, not only latency and errors.",
   parts:{
+    zoom:{
+      name:"Zoom",h:206,label:"Inside map zoom: gesture, tile picker, cache, fetcher, CDN, prefetch, placeholder, renderer, labels and tile builder",
+      summary:"Zoom is a number the app changes every frame. Drawing follows the gesture at once; the network catches up behind it.",
+      nodes:[
+        {id:"gesture",x:8,y:34,w:112,h:48,t:"Gesture",sub:"pinch, scroll",note:"A pinch, a double tap or the scroll wheel changes a continuous zoom value such as 12.7. The point under the fingers is the anchor: the app moves the map center so that point stays still on screen."},
+        {id:"pick",x:134,y:34,w:112,h:48,t:"Pick tiles",sub:"level + range",cls:"acc",note:"The level is floor(zoom), or one lower for 512-pixel tiles. The tile range comes from the corners of the screen. Beyond the highest level that exists, the same tiles are reused and drawn larger (overzoom), which is only sharp for vector tiles."},
+        {id:"cache",x:260,y:34,w:112,h:48,t:"Tile cache",sub:"RAM+disk, LRU",cls:"acc",note:"Recent tiles are kept in memory and on disk, and the least recently used are dropped first. Panning back and forth, or zooming out and in again, costs no network at all."},
+        {id:"fetch",x:386,y:34,w:112,h:48,t:"Fetcher",sub:"queue, cancel",cls:"acc",note:"A small queue with priorities. Tiles near the center go first, only a handful of requests run at once, and requests for tiles that scrolled out of view are cancelled. Waiting a moment for the zoom to settle (debounce) skips the levels passed through on the way."},
+        {id:"cdn",x:512,y:34,w:112,h:48,t:"CDN edge",sub:"HIT about 99%",note:"Tiles are the same for everyone, so a nearby cache answers almost every request. See <a href='#sd-v-cdn'>CDN</a>."},
+        {id:"prefetch",x:8,y:130,w:112,h:48,t:"Prefetch",sub:"ring ahead",note:"Guesses what is needed next: a ring of tiles just outside the screen, more of them in the direction of travel, and the next level deeper at the focus. They are fetched at low priority so they never delay the visible tiles."},
+        {id:"fallback",x:134,y:130,w:112,h:48,t:"Placeholder",sub:"scaled parent",note:"While a tile is missing, draw its parent stretched (zooming in) or its children and parent (zooming out). The screen never shows a hole; it is only blurry for a moment, and the real tile fades in."},
+        {id:"draw",x:260,y:130,w:112,h:48,t:"Renderer",sub:"GPU, fade",cls:"acc",note:"Vector tiles are uploaded to the graphics chip once as buffers. A zoom change is then a matrix change, not new geometry, so it runs at the screen refresh rate. New tiles cross-fade over about 200 ms."},
+        {id:"labels",x:386,y:130,w:112,h:48,t:"Labels",sub:"collide, fade",note:"Names are placed after the tiles. Labels are tried in priority order, a label that overlaps one already placed is hidden, and the rest fade in. Placement runs off the main thread and is not redone on every frame."},
+        {id:"detail",x:512,y:130,w:112,h:48,t:"Tile builder",sub:"drop by zoom",note:"On a miss the origin builds the tile for its zoom: features get a minimum zoom (highways early, buildings late), shapes are simplified to what a pixel can show, and a size budget removes the least important features if a tile is too heavy."}
+      ],
+      edges:[["gesture","pick"],["pick","cache"],["cache","fetch"],["fetch","cdn"],["gesture","prefetch"],["pick","fallback"],["cache","draw"],["fallback","draw"],["labels","draw"],["cdn","detail"]],
+      facts:[
+        "A phone screen of 390 by 844 points needs only about 5 to 11 tiles of 256 points at any zoom, so the work per screen stays flat as you zoom. Try it in <a href='#lab-zoomlab'>the zoom lab</a>.",
+        "Because the stretch is always between 1 and 2, the number of tiles on screen rises and falls like a sawtooth, and jumps when the level changes."
+      ],
+      steps:[
+        {on:["gesture","pick"],msg:"A pinch changes a continuous zoom, say 12.7. The app picks level 12 and the tiles that cover the screen."},
+        {on:["pick","cache"],msg:"Each tile is looked up in memory, then on disk. A hit costs almost nothing."},
+        {on:["cache","draw"],msg:"Cached tiles are drawn at once, scaled by 2 to the power 0.7, about 1.62. Vector tiles stay sharp."},
+        {on:["pick","fallback"],msg:"A tile that is missing is covered by its stretched parent, so there is no blank square."},
+        {on:["cache","fetch"],msg:"Misses go to the fetcher: center first, a cap on requests in flight, stale requests cancelled."},
+        {on:["fetch","cdn"],msg:"The CDN edge answers about 99% of requests, and fresh tiles cross-fade over the placeholder."},
+        {on:["cdn","detail"],msg:"On a miss the origin builds the tile with only the detail that matters at this zoom."},
+        {on:["gesture","prefetch"],msg:"The speed and direction of the gesture predict the next tiles, fetched quietly in advance."},
+        {on:["labels","draw"],msg:"Labels are placed last: highest priority first, collisions hidden, the rest faded in."}
+      ],
+      metrics:[
+        ["Time to sharp","From the end of a zoom gesture until every visible tile is the real one","A few hundred ms on a good network","Rising: slow origin, a cold CDN or too many tiles per screen"],
+        ["Frame rate while zooming","Frames drawn per second during a pinch","Close to the screen refresh rate (60 or 120)","Dropped frames: too many labels or tiles per frame"],
+        ["Blank-tile rate","Frames where a hole is visible","Near zero","Any rise: the placeholder is not covering a gap"],
+        ["Client cache hit rate","Tiles served from memory or disk","High when users pan around","Falling: cache too small or memory pressure"],
+        ["Prefetch waste","Prefetched tiles that were never shown","Under about half","High: wasted data and battery"],
+        ["Cancelled requests","Requests cancelled before they finish","Common during fast zooms","Zero during fast zooms: stale tiles still downloading"]
+      ],
+      fail:"Zoom fails by feeling slow, not by erroring: a stretched blurry tile that stays for a second, labels that pop in late, or a hole while the next level loads. Measure time to sharp and dropped frames on real phones, and make sure a placeholder always covers a missing tile."
+    },
     tiles:{
       name:"Tile service",h:206,label:"Inside the tile service: request, CDN edge, tile store, tile builder, map data, updates, tile format and client",
       summary:"A tile is a small piece of the map named z/x/y. The service returns pre-built tiles when it can and builds the rest on demand.",
@@ -13722,6 +13945,95 @@ DRILL.maps={
     }
   }
 };
+/* ---- Zoom lab: tile level, stretch, tiles per screen, placeholder ---- */
+LABS.zoomlab=function(el){
+  var SC={phone:["Phone",390,844],tablet:["Tablet",820,1180],laptop:["Laptop",1440,900]};
+  var st={z:12.7,sc:"phone",ts:256,kind:"vector",load:"ready"};
+  el.innerHTML='<div class="lbtns" role="group" aria-label="Screen">'+Object.keys(SC).map(function(k){return '<button type="button" data-sc="'+k+'" aria-pressed="'+(k===st.sc)+'">'+SC[k][0]+' '+SC[k][1]+' &times; '+SC[k][2]+'</button>'}).join("")+'</div>'
+    +'<div class="lbtns" role="group" aria-label="Tile size and type">'
+    +'<button type="button" data-ts="256" aria-pressed="true">256-pixel tiles</button><button type="button" data-ts="512" aria-pressed="false">512-pixel tiles</button>'
+    +'<button type="button" data-kind="vector" aria-pressed="true">Vector tiles</button><button type="button" data-kind="raster" aria-pressed="false">Raster tiles</button>'
+    +'<button type="button" data-load="ready" aria-pressed="true">Tiles ready</button><button type="button" data-load="wait" aria-pressed="false">New level still loading</button></div>'
+    +lxRange("z","Zoom",0,22,0.1,st.z)
+    +'<div class="lscroll"><div class="ltl"></div></div><p class="lk"></p>'
+    +'<ul class="lstat"></ul><p class="lsay"></p>';
+  function calc(o){
+    var Z=o.z,S=o.ts,W=o.w,H=o.h;
+    var L=Math.max(0,Math.floor(Z+1e-9)-(S===512?1:0));
+    var size=256*Math.pow(2,Z-L);
+    var scale=size/S;
+    var n=Math.pow(2,L);
+    function cnt(sz,mode){
+      var a=W/sz,b=H/sz,cx,cy;
+      if(mode==="max"){cx=Math.ceil(a-1e-9)+1;cy=Math.ceil(b-1e-9)+1}else{cx=a+1;cy=b+1}
+      return Math.min(cx,n)*Math.min(cy,n);
+    }
+    var cxm=Math.min(Math.ceil(W/size-1e-9)+1,n),cym=Math.min(Math.ceil(H/size-1e-9)+1,n);
+    var ring=Math.min(cxm+2,n)*Math.min(cym+2,n)-cxm*cym;
+    return {L:L,size:size,scale:scale,typ:cnt(size,"typ"),max:cnt(size,"max"),cxm:cxm,cym:cym,ring:ring,
+      pscale:L>0?scale*2:null,n:n};
+  }
+  /* stretch at any zoom, for the chart */
+  function scaleAt(Z,S){var L=Math.max(0,Math.floor(Z+1e-9)-(S===512?1:0));return Math.pow(2,Z-L)*256/S}
+  function f2(v){return (Math.round(v*100)/100).toFixed(2)}
+  function draw(){
+    var sc=SC[st.sc],W=sc[1],H=sc[2],c=calc({z:st.z,ts:st.ts,w:W,h:H}),s="",i,j;
+    /* left: the screen with its tiles, to scale */
+    var k=Math.min(300/W,170/H),sw=W*k,sh=H*k,x0=10+(300-sw)/2,y0=10+(170-sh)/2,tz=c.size*k;
+    var off=0.35;
+    for(j=-1;j<Math.ceil(sh/tz)+2;j++)for(i=-1;i<Math.ceil(sw/tz)+2;i++){
+      var rx=x0+(i-off)*tz,ry=y0+(j-off)*tz;
+      /* cut each tile at the screen edge so nothing is drawn outside the picture */
+      var ax=Math.max(rx,x0),ay=Math.max(ry,y0),bx=Math.min(rx+tz,x0+sw),by=Math.min(ry+tz,y0+sh);
+      if(bx-ax<0.05||by-ay<0.05) continue;
+      s+='<rect class="nd '+(st.load==="wait"&&((i+j)%2===0)?"acc":"ok")+'" x="'+f2(ax)+'" y="'+f2(ay)+'" width="'+f2(bx-ax)+'" height="'+f2(by-ay)+'"/>';
+    }
+    s+='<rect x="'+f2(x0)+'" y="'+f2(y0)+'" width="'+f2(sw)+'" height="'+f2(sh)+'" style="fill:none;stroke:var(--ink);stroke-width:2"/>';
+    s+=T(160,194,"screen "+W+" &times; "+H+", tiles drawn to scale","s","middle");
+    /* right: the sawtooth */
+    var cx0=370,cx1=620,cy0=22,cy1=150,z0=Math.max(0,Math.min(Math.floor(st.z)-2,17)),zs=5;
+    function X(Z){return cx0+(Z-z0)/zs*(cx1-cx0)}
+    function Y(v){return cy1-(Math.min(2.05,Math.max(0.45,v))-0.45)/(2.05-0.45)*(cy1-cy0)}
+    s+='<rect class="az" x="'+cx0+'" y="'+cy0+'" width="'+(cx1-cx0)+'" height="'+(cy1-cy0)+'"/>';
+    [0.5,1,2].forEach(function(v){s+='<path d="M'+cx0+' '+f2(Y(v))+' L'+cx1+' '+f2(Y(v))+'" style="fill:none;stroke:var(--line);stroke-width:1"/>'+T(cx0-6,Y(v)+4,v===0.5?"0.5":v+"x","s","end")});
+    for(i=0;i<=zs;i++){s+=T(X(z0+i),cy1+16,String(z0+i),"s","middle")}
+    var d="",prevL=-1,Zs;
+    for(Zs=z0;Zs<=z0+zs+1e-9;Zs+=0.02){
+      var Zc=Math.min(Zs,z0+zs),L2=Math.max(0,Math.floor(Zc+1e-9)-(st.ts===512?1:0)),vv=scaleAt(Zc,st.ts);
+      d+=(L2!==prevL?" M":" L")+f2(X(Zc))+" "+f2(Y(vv));prevL=L2;
+    }
+    s+='<path d="'+d+'" style="fill:none;stroke:var(--accent);stroke-width:2.2"/>';
+    s+='<circle cx="'+f2(X(st.z))+'" cy="'+f2(Y(c.scale))+'" r="5.5" style="fill:var(--ink)"/>';
+    s+=T((cx0+cx1)/2,15,"Stretch of the tile image","b","middle")+T((cx0+cx1)/2,cy1+32,"zoom","s","middle");
+    el.querySelector(".ltl").innerHTML='<svg viewBox="0 0 640 202" role="img" aria-label="The tiles that cover a screen, and a chart of how much the tile image is stretched at each zoom">'+s+'</svg>';
+    el.querySelector(".lk").innerHTML="Left: the screen and the tiles that cover it, to scale"+(st.load==="wait"?" (the highlighted tiles are still loading and show their stretched parent)":"")+". Right: the tile image stretch at each zoom; the dot is the current zoom. The line resets every time the level changes. This lab assumes a tile level exists at every zoom; real services stop building tiles around level 14 to 16 and re-use them beyond that (overzoom).";
+    var li='<li>Zoom <b>'+(+st.z).toFixed(1)+'</b> uses tile level <b>'+c.L+'</b>'+(st.ts===512?' (512-pixel tiles are one level lower numbered, because each covers twice the width)':'')+'</li>'
+      +'<li>Each tile is drawn <b>'+Math.round(c.size)+' &times; '+Math.round(c.size)+'</b> screen points, from a <b>'+st.ts+'</b>-pixel image: stretched <b>&times;'+f2(c.scale)+'</b>'
+      +(st.kind==="vector"?', redrawn from shapes, so it stays sharp':(c.scale>1.05?', so a raster tile looks soft':(c.scale<0.95?', shrunk, so it stays crisp':', one-to-one, so it is sharp')))+'</li>'
+      +'<li>Tiles to cover this screen: about <b>'+(Math.round(c.typ*10)/10)+'</b> on average, <b>'+c.max+'</b> at most</li>'
+      +'<li>Prefetching one ring of tiles around the screen adds up to <b>'+c.ring+'</b> tiles (<b>'+Math.round(100*c.ring/(c.cxm*c.cym))+'%</b> more)</li>';
+    /* the sawtooth: tiles just before and after the next level change */
+    var Lb=Math.floor(st.z+1e-9),zb=Lb+1,before=calc({z:zb-0.001,ts:st.ts,w:W,h:H}),after=calc({z:zb,ts:st.ts,w:W,h:H});
+    if(zb<=22&&before.L!==after.L) li+='<li>At zoom <b>'+zb+'</b> the level changes: tiles on screen go from about <b>'+(Math.round(before.typ*10)/10)+'</b> to about <b>'+(Math.round(after.typ*10)/10)+'</b>, and the stretch drops from <b>&times;'+f2(before.scale)+'</b> back to <b>&times;'+f2(after.scale)+'</b></li>';
+    if(st.load==="wait"){
+      if(c.pscale===null) li+='<li>At level 0 there is no parent tile to stretch, so the app would show the background until the tile arrives</li>';
+      else li+='<li>Until level <b>'+c.L+'</b> arrives, its parent (level <b>'+(c.L-1)+'</b>) is stretched <b>&times;'+f2(c.pscale)+'</b>: blurry, but there is no hole. Four child tiles replace each parent.</li>';
+    }
+    el.querySelector(".lstat").innerHTML=li;
+    el.querySelector(".lsay").textContent="Zoom is a continuous number, but tiles exist only at whole levels. The app takes the level just below the zoom and stretches its tiles by 2 to the power of the fraction, a factor between 1 and 2. When the zoom reaches the next whole number the level changes, each tile is replaced by four, and the stretch snaps back to 1. That is why the number of tiles on screen rises and falls like a sawtooth, and why the work per screen stays bounded at every zoom. Larger 512-pixel tiles cut the requests per screen to about half or less, at the cost of more bytes per request. Raster tiles blur between levels; vector tiles are redrawn at the exact size and stay sharp. While a new level loads, its parent is drawn stretched at up to four times; prefetching a ring trades extra downloads for a smoother pan. On high-density screens raster tiles are also requested at two or three times the pixels, so that a stretch of 1 is still crisp.";
+  }
+  lxBind(el,st,draw);
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b||!el.contains(b)) return;
+    if(b.hasAttribute("data-sc")){st.sc=b.getAttribute("data-sc");lxPress(el,"[data-sc]",b);draw();return}
+    if(b.hasAttribute("data-ts")){st.ts=+b.getAttribute("data-ts");lxPress(el,"[data-ts]",b);draw();return}
+    if(b.hasAttribute("data-kind")){st.kind=b.getAttribute("data-kind");lxPress(el,"[data-kind]",b);draw();return}
+    if(b.hasAttribute("data-load")){st.load=b.getAttribute("data-load");lxPress(el,"[data-load]",b);draw()}
+  });
+  el.__api={calc:calc,scaleAt:scaleAt};
+  draw();
+};
+
 LABS.maps=function(el){lxDrill(el,DRILL.maps)};
 
 var pendingScroll=null;
