@@ -5488,6 +5488,67 @@ VIS.conpar=function(){
   for(var k=1;k<=6;k++)F.push([frame(k),caps[k-1]]);
   return FR(F,2.4,h,"Concurrency interleaves tasks on one core; parallelism runs them on separate cores at the same time");
 };
+VIS.cmodels=function(){
+  var u=24,x0=190,F=[];
+  function blk(y,lane,a,b,k){var x=x0+a*u,yy=y+lane*14;return '<rect class="'+(k==="w"?"az":"nd "+k)+'" x="'+(x+1)+'" y="'+yy+'" width="'+((b-a)*u-2)+'" height="11" rx="2"/>'}
+  function job(l,t,c){return [[l,t,t+1,c],[l,t+1,t+4,"w"],[l,t+4,t+5,c]]}
+  var IO=[
+    ["One thread","in order",[].concat(job(0,0,"acc"),job(1,5,"acc"),job(2,10,"acc")),15],
+    ["Threads (Python)","OS switches them",[].concat(job(0,0,"acc"),job(1,1,"acc"),job(2,2,"acc")),7],
+    ["Async","one thread, event loop",[].concat(job(0,0,"acc"),job(1,1,"acc"),job(2,2,"acc")),7],
+    ["3 processes","one per core",[].concat(job(0,0,"ok"),job(1,0,"ok"),job(2,0,"ok")),5]];
+  var CPU=[
+    ["One thread","in order",[[0,0,3,"acc"],[1,3,6,"acc"],[2,6,9,"acc"]],9],
+    ["Threads (Python)","take turns on the GIL",[[0,0,1,"acc"],[1,1,2,"acc"],[2,2,3,"acc"],[0,3,4,"acc"],[1,4,5,"acc"],[2,5,6,"acc"],[0,6,7,"acc"],[1,7,8,"acc"],[2,8,9,"acc"]],9],
+    ["Async","no await to yield at",[[0,0,3,"acc"],[1,3,6,"acc"],[2,6,9,"acc"]],9],
+    ["3 processes","one per core",[[0,0,3,"ok"],[1,0,3,"ok"],[2,0,3,"ok"]],3]];
+  function fr(head,rows,n,hl,cap){
+    var s=T(20,18,head,"b")+'<rect class="nd acc" x="452" y="8" width="14" height="11" rx="2"/>'+T(472,18,"CPU","s")+'<rect class="az" x="512" y="8" width="20" height="11" rx="2"/>'+T(538,18,"waiting","s");
+    rows.forEach(function(r,i){
+      var y=36+i*56,g=T(20,y+12,r[0],"b")+T(20,y+30,r[1],"s");
+      r[2].forEach(function(b){g+=blk(y,b[0],b[1],b[2],b[3])});
+      g+=T(x0+r[3]*u+8,y+26,r[3]+" units",i===hl?"b":"s");
+      s+=i<n?g:"";
+    });
+    F.push([s,cap]);
+  }
+  var h1="Waiting work: 3 requests, each CPU 1, wait 3, CPU 1",h2="Computing work: 3 jobs, each 3 units of pure CPU";
+  fr(h1,IO,1,0,"One thread, in order: each request sits idle while it waits. 15 units.");
+  fr(h1,IO,2,1,"Threads: while one waits on the network, another runs. The waits overlap: 7 units.");
+  fr(h1,IO,3,2,"Async: the same overlap on one thread. Each task gives way at its await.");
+  fr(h1,IO,4,3,"Processes: everything at once, 5 units, but each costs far more memory to start.");
+  fr(h2,CPU,1,0,"Pure computing: nothing to overlap. One thread needs 9 units.");
+  fr(h2,CPU,2,1,"Python threads take turns on the GIL: still 9. Java or Go threads would use 3 cores.");
+  fr(h2,CPU,3,2,"Async never reaches an await, so each job blocks the loop until it ends. 9 units.");
+  fr(h2,CPU,4,3,"Processes run on 3 cores at once: 3 units. Only parallelism speeds up computing.");
+  return FR(F,2.8,282,"The same work four ways: one thread, threads, async and processes, for waiting work and for computing work");
+};
+VIS.crace=function(){
+  var w=64,x0=110,F=[];
+  function lane(y,lab,items){var s=T(20,y+21,lab,"s");items.forEach(function(b){
+    if(b[2]==="w") s+='<rect class="az" x="'+(x0+b[0]*w+1)+'" y="'+y+'" width="'+(b[1]*w-2)+'" height="32" rx="4"/>'+T(x0+b[0]*w+b[1]*w/2,y+20,b[3],"s","middle");
+    else s+=CL(x0+b[0]*w+1,y,b[1]*w-2,32,b[3],b[2]);
+  });return s}
+  function fr(head,l1,a,l2,b,v,vc,cap){
+    var s=T(20,26,head,"b")+CL(520,8,100,28,"count "+v,vc)+lane(52,l1,a)+lane(100,l2,b);
+    F.push([s,cap]);
+  }
+  var h1="Two threads, no lock",h2="Two threads with a lock",h3="Two async tasks, one thread";
+  var t1=[[0,1,"","read 0"]],t2=[[1,1,"","read 0"]];
+  fr(h1,"thread 1",t1,"thread 2",[],0,"","count += 1 is three steps: read the value, add 1, write it back.");
+  fr(h1,"thread 1",t1,"thread 2",t2,0,"","The OS can switch threads mid-statement: thread 2 also reads 0.");
+  t1=t1.concat([[2,1,"","write 1"]]);
+  fr(h1,"thread 1",t1,"thread 2",t2,1,"","Thread 1 writes 1.");
+  t2=t2.concat([[3,1,"bad","write 1"]]);
+  fr(h1,"thread 1",t1,"thread 2",t2,1,"bad","Thread 2 writes 1 over it. Two increments, count is 1: a lost update, a race.");
+  var L1=[[0,1,"acc","lock"],[1,1,"","read 0"],[2,1,"","write 1"],[3,1,"acc","unlock"]];
+  fr(h2,"thread 1",L1,"thread 2",[[0,4,"w","blocked on the lock"]],1,"","A lock makes read, add and write one step. Thread 2 waits outside.");
+  fr(h2,"thread 1",L1,"thread 2",[[0,4,"w","blocked on the lock"],[4,1,"acc","lock"],[5,1,"","read 1"],[6,1,"ok","write 2"],[7,1,"acc","unlock"]],2,"ok","Then thread 2 reads 1 and writes 2. Correct, at the cost of waiting.");
+  var A=[[0,1,"","read 0"],[1,1,"","write 1"]],B=[[2,1,"","read 1"],[3,1,"ok","write 2"]];
+  fr(h3,"task A",A,"task B",B,2,"ok","Async switches only at await. No await inside count += 1, so no race, no lock.");
+  fr(h3,"task A",[[0,1,"","read 0"],[1,2,"w","await save()"],[3,1,"bad","write 1"]],"task B",[[1,1,"","read 0"],[2,1,"","write 1"]],1,"bad","An await between read and write lets B run: the race is back. Use asyncio.Lock.");
+  return FR(F,2.8,164,"Shared state: threads can be interrupted mid-update and need a lock; async tasks switch only at await");
+};
 VIS.strangler=function(){
   var P=12;
   var b=B(20,95,100,50,"Clients")+B(190,95,130,50,"Proxy","routes by rule","acc")+B(440,20,170,56,"Monolith","old orders code")+B(440,164,170,56,"Orders service","new","ok");
@@ -6779,7 +6840,7 @@ DOCS.push(
 );
 
 DOCS.push(
-["sd-conpar","Concurrency vs parallelism","interleaving vs simultaneous, I/O-bound vs CPU-bound, which tool when","conpar",[
+["sd-conpar","Concurrency, parallelism, threads & async","the ideas vs the tools: multithreading, async/await, multiprocessing","conpar",[
   ["Animation",vis("conpar")],
   ["The difference",
     table(["","Concurrency","Parallelism"],[
@@ -6790,6 +6851,26 @@ DOCS.push(
       ["Goal","Responsiveness and throughput while waiting","Finish one big job faster"],
       ["Example","A server handling 10,000 connections on a few threads","Resizing 1,000 images on 8 cores"]
     ])+'<p>Rob Pike&rsquo;s version: concurrency is dealing with many things at once; parallelism is doing many things at once.</p>'],
+  ["Four words, sorted out",
+    table(["Word","Kind","One line"],[
+      ["Concurrency","an idea","Many tasks in progress at once; they may take turns"],
+      ["Parallelism","an idea","Tasks running at the same instant on different cores"],
+      ["Multithreading","a tool","Several threads in one process, sharing memory. Gives concurrency, and parallelism where the runtime allows it"],
+      ["Async / await","a tool","One thread runs an event loop; a task pauses at each <code>await</code> so another can run. Concurrency, never parallelism by itself"],
+      ["Multiprocessing","a tool","Several processes, each with its own memory. Parallelism with isolation"]
+    ])+'<p>Concurrency and parallelism describe what happens. Threads, async and processes are ways to make it happen.</p>'],
+  ["Animation: threads vs async vs processes",vis("cmodels")],
+  ["Threads, async or processes",
+    table(["","Multithreading","Async / await","Multiprocessing"],[
+      ["Who switches tasks","The OS, at any instruction (preemptive)","Your code, only at <code>await</code> (cooperative)","The OS"],
+      ["Uses several cores?","Yes in Java, Go, C++, C#. Python: no, the GIL lets one thread run Python at a time","No: one thread","Yes"],
+      ["Memory","Shared: fast, but races need locks","Shared, but no switch between awaits, so far fewer races","Separate: data is copied (pickled) through queues or pipes"],
+      ["Cost per task","An OS thread reserves about 1 MB of stack; thousands is a lot","A few KB per task; 100,000 connections is normal","A whole interpreter: tens of MB and a slow start; about one per core"],
+      ["Best for","Blocking I/O with libraries that are not async; CPU work outside Python","Many network calls or open connections at once","CPU-heavy Python; isolating crashes"],
+      ["Main trap","Races, deadlocks, too many threads","One blocking call freezes every task; async spreads up the call chain","Copying cost; useless for tiny tasks"],
+      ["Python","<code>threading</code>, <code>ThreadPoolExecutor</code>","<code>asyncio</code>, <code>aiohttp</code>, <code>httpx</code>","<code>multiprocessing</code>, <code>ProcessPoolExecutor</code>"]
+    ])+'<p>Python 3.13 added an optional free-threaded build without the GIL; the default build still has it.</p>'],
+  ["Animation: shared state and races",vis("crace")],
   ["Four combinations",
     table(["","Parallel","Not parallel"],[
       ["<b>Concurrent</b>","Threads on many cores; goroutines on all cores","<code>asyncio</code> on one thread; one core switching between threads"],
@@ -6827,12 +6908,14 @@ DOCS.push(
       "<b>Blocking inside async code</b> (a sync HTTP call in a coroutine) freezes the whole event loop.",
       "<b>Parallelism needs independent chunks</b>. If each step needs the previous result, more cores do not help."
     ])],
-  ["Code: Python",codeBlk(["import asyncio, time", "", "async def fetch(n):", "    await asyncio.sleep(1)       # waiting: the thread is free", "    return n", "", "async def main():", "    return await asyncio.gather(fetch(1), fetch(2), fetch(3))", "", "t = time.time()", "asyncio.run(main())              # ~1s, not 3s: one thread, waits overlap", "print(round(time.time() - t))    # 1  -> concurrency, no parallelism", "", "from concurrent.futures import ProcessPoolExecutor", "", "def crunch(n):                   # CPU work: threads would not help (GIL)", "    return sum(i * i for i in range(n))", "", "if __name__ == \"__main__\":       # workers re-import this file", "    with ProcessPoolExecutor() as pool:             # one process per core", "        print(list(pool.map(crunch, [10**6] * 4)))  # truly in parallel"])],
+  ["Code: Python",codeBlk(["import asyncio, time", "", "async def fetch(n):", "    await asyncio.sleep(1)       # waiting: the thread is free", "    return n", "", "async def main():", "    return await asyncio.gather(fetch(1), fetch(2), fetch(3))", "", "t = time.time()", "asyncio.run(main())              # ~1s, not 3s: one thread, waits overlap", "print(round(time.time() - t))    # 1  -> concurrency, no parallelism", "", "from concurrent.futures import ThreadPoolExecutor", "", "def slow(n):                     # a blocking call, not async", "    time.sleep(1)                # the GIL is released while it waits", "    return n", "", "with ThreadPoolExecutor(8) as pool:", "    print(list(pool.map(slow, range(8))))   # ~1s, not 8s: threads overlap waits", "", "from concurrent.futures import ProcessPoolExecutor", "", "def crunch(n):                   # CPU work: threads would not help (GIL)", "    return sum(i * i for i in range(n))", "", "if __name__ == \"__main__\":       # workers re-import this file", "    with ProcessPoolExecutor() as pool:             # one process per core", "        print(list(pool.map(crunch, [10**6] * 4)))  # truly in parallel"])],
   ["Say it",
     ul([
       "&ldquo;Concurrency is about structuring work so many tasks make progress; parallelism is running them at the same instant on several cores.&rdquo;",
       "&ldquo;I check whether the job is waiting or computing. Waiting: overlap it with async or threads. Computing: add processes or cores.&rdquo;",
-      "&ldquo;In Python, threads give concurrency but not CPU parallelism, because of the GIL, so I use processes for CPU work.&rdquo;"
+      "&ldquo;In Python, threads give concurrency but not CPU parallelism, because of the GIL, so I use processes for CPU work.&rdquo;",
+      "&ldquo;Async is concurrency on one thread: cheap for thousands of connections, but it never uses a second core and one blocking call stalls it.&rdquo;",
+      "&ldquo;Threads share memory, so shared updates need a lock; processes share nothing, so they pay to copy data instead.&rdquo;"
     ])]
 ]]
 );
@@ -8797,7 +8880,7 @@ var DGROUPS=[
   ["Put it together",["sd-structures","sd-classics"]]
 ];
 var SUGGEST=["concurrency vs parallelism","binary search","reverse a string","hash map","sort by key","itertools","functools","lru_cache","closure","decorator","generator","lambda","try catch","bfs","heap","two pointers","type check"];
-var DSUGGEST=["try it","sorting","binary search","sliding window","dynamic programming","dijkstra","backtracking","topological sort","top k heap","monotonic stack","minimum spanning tree","prefix sums","concurrency vs parallelism","B-tree","B+ tree","AVL tree","heap","trie","union find","segment tree","BFS DFS","hash map","monolith to microservices","modular monolith","strangler fig","URL shortener","news feed","chat","SOLID","design patterns","parking lot","LRU cache","CAP theorem","retries","JWT","cookies","TLS","load balancer","cache","CDN","rate limit","DynamoDB","gRPC","protobuf","large file upload","geohash","blue green","kafka"];
+var DSUGGEST=["try it","sorting","binary search","sliding window","dynamic programming","dijkstra","backtracking","topological sort","top k heap","monotonic stack","minimum spanning tree","prefix sums","concurrency vs parallelism","threads vs async","B-tree","B+ tree","AVL tree","heap","trie","union find","segment tree","BFS DFS","hash map","monolith to microservices","modular monolith","strangler fig","URL shortener","news feed","chat","SOLID","design patterns","parking lot","LRU cache","CAP theorem","retries","JWT","cookies","TLS","load balancer","cache","CDN","rate limit","DynamoDB","gRPC","protobuf","large file upload","geohash","blue green","kafka"];
 var GIST={
 "sd-labs":["Estimate QPS, storage and bandwidth with the math shown","Watch keys move on a hash ring; fail replicas under a quorum","Drive a rate limiter, an LRU cache, a load balancer and a heap","Step through sorting, binary search, windows, edit distance, Dijkstra and N-Queens","Heaps for top k and the median, topological sort, maze BFS, monotonic stack, MST"],
 "sd-al-pick":["Read the clue: sorted means binary search, contiguous means window","Let n set the target: 10⁵ needs O(n log n)","Brute force first, then remove the repeated work"],
@@ -8872,7 +8955,7 @@ var GIST={
 "sd-l-creational":["Factory when callers should not name classes","Builder for many optional parts","Singleton: thread-safe, and sparingly"],
 "sd-l-structural":["Adapter changes the interface, decorator adds behavior","Facade simplifies, proxy controls access","Composite for trees"],
 "sd-l-behavioral":["Strategy swaps algorithms, State models a lifecycle","Observer: one event, many listeners","Command makes undo and queues possible"],
-"sd-conpar":["Concurrency: tasks take turns, even on one core","Parallelism: tasks run at the same instant","Waiting? overlap it. Computing? add cores"],
+"sd-conpar":["Concurrency: tasks take turns, even on one core","Parallelism: tasks run at the same instant","Threads share memory; async switches at await; processes use cores","Waiting? threads or async. Computing? processes or cores"],
 "sd-l-concurrency":["Lock the check-and-change, keep it short","Same lock order avoids deadlock","Bounded queue gives back pressure"],
 "sd-l-parking":["Smallest fitting spot, assigned under a lock","Pricing is an injected strategy","Scale: free-spot sets per size"],
 "sd-l-elevator":["SCAN: keep going, serve stops, reverse when none ahead","Dispatch by cost; rule is swappable","Per-car state: direction + set of stops"],
