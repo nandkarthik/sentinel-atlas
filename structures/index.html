@@ -6301,7 +6301,20 @@ DOCS.push(
 );
 
 DOCS.push(
-["sd-search","Search & typeahead","inverted index, Elasticsearch, ranking, autocomplete","",[
+["sd-search","Search & typeahead","inverted index, Elasticsearch, ranking, autocomplete","srch",[
+  ["Animation: page to result",vis("srch")],
+  ["Animation: inverted index",vis("invidx")],
+  ["Animation: fan-out to shards",vis("shardq")],
+  ["Animation: two-stage ranking",vis("srank")],
+  ["Search vs database",
+    table(["","Database query","Search engine"],[
+      ["Question","Give me the rows where a condition is exactly true","Give me the best matches for these words, best first"],
+      ["Result","An unordered set (unless you sort)","A ranked list with a relevance score"],
+      ["Text","LIKE '%cat%' scans every row; no stemming, no typo help","Analyzed words, stems, synonyms, typo tolerance, phrases"],
+      ["Structure","Tables and joins","Documents, denormalized, one per result"],
+      ["Consistency","Transactions, the source of truth","Eventually consistent copy, rebuilt from the source"],
+      ["Scale","Scale up, then shard by key","Shard by document; every query fans out to all shards"]
+    ])+'<p>Use the database for correctness and the search engine for discovery. Feed one from the other with <a href="#sd-pipeline">CDC</a>.</p>'],
   ["How full-text search works",
     ol([
       "<b>Analyze</b> text: lowercase, split into tokens, remove stop words, stem (&ldquo;running&rdquo; &rarr; &ldquo;run&rdquo;).",
@@ -6320,6 +6333,12 @@ DOCS.push(
       "Shard by document ID; each query fans out to all shards, then merges the top results.",
       "Reindexing: build a new index, then swap an alias, so there is no downtime."
     ])],
+  ["Relevance in plain words (BM25)",
+    '<p>BM25 is the classic score that most engines start from. For each query term in a document it multiplies two ideas:</p>'+ul([
+      "<b>How rare is the term?</b> A word in 3 documents out of a billion says a lot; a word in every document says nothing. Rare terms get a high weight (idf).",
+      "<b>How often does it appear here?</b> More occurrences help, but with diminishing returns (the curve flattens, controlled by <code>k1</code>, often 1.2). Ten mentions are not ten times better than one.",
+      "<b>How long is the document?</b> A match in a short document counts for more than the same match in a long one (controlled by <code>b</code>, often 0.75)."
+    ])+'<p>Add the scores for every query term and you have the document score. Open <a href="#lab-invidx">the inverted index lab</a> to see each term&#39;s contribution. Real engines then <b>re-rank</b> the best candidates with a learned model that adds freshness, popularity, clicks and quality.</p>'],
   ["Typeahead (autocomplete)",
     table(["Piece","Design"],[
       ["Data structure","Trie, or a prefix &rarr; top-K suggestions table"],
@@ -6327,7 +6346,30 @@ DOCS.push(
       ["Serve","Cache by prefix in Redis and at the CDN; short TTL"],
       ["Client","Debounce (wait about 100&ndash;200 ms after typing stops), cancel old requests, start after 2&ndash;3 characters"],
       ["Latency target","Under about 100 ms, or it feels slow"]
-    ])]
+    ])+'<p>Typeahead is its own small system. It searches a short list of popular queries, not your documents. The crawler that feeds a web index is walked through in <a href="#sd-w-crawler">Walkthrough: web crawler</a>.</p>'],
+  ["Is the search good? Quality metrics",
+    table(["Metric","What it asks","Example"],[
+      ["Precision@10","Of the 10 shown, how many are relevant?","7 relevant of 10 gives 0.7"],
+      ["Recall","Of all relevant documents, how many were found?","Found 7 of the 14 that exist: 0.5"],
+      ["NDCG@10","Are the best results near the top? Gains are discounted by position.","A great result at rank 1 beats the same result at rank 8"],
+      ["MRR","How far down is the first good result?","First good result at rank 3: 1/3"],
+      ["Click and reformulation","Did people click, stay, or type the query again?","Measured online in an A/B test"]
+    ])+ul([
+      "Offline metrics need <b>judged queries</b>: people rate results for a fixed set of queries. They are cheap to rerun on every change.",
+      "Online metrics show what real users do. Ship a ranking change only after an A/B test.",
+      "Precision and recall trade off: stemming and synonyms raise recall and can lower precision."
+    ])],
+  ["Metrics to watch",
+    table(["Metric","Tells you","Healthy","Alert when"],[
+      ["Query latency p50 / p99","Speed, and the slow tail","p50 under 100 ms; p99 within a few hundred ms","p99 climbing"],
+      ["Zero-result rate","Searches that find nothing","Low and stable","Rising after a deploy"],
+      ["Index freshness lag","Change at the source to searchable","Seconds to minutes","Growing or stuck"],
+      ["Slowest-shard time and partial-result rate","What a fan-out query waits for","Slowest shard near the median; partials under 0.1%","One shard far above the rest"],
+      ["Success and reformulation rate","Whether results help","Stable between releases","Success falls after a change"],
+      ["Shard size and balance","Even load","Within about 10&ndash;20%","One hot or oversized shard"]
+    ])+'<p>Search fails quietly: bad results still return HTTP 200. Quality metrics matter as much as latency and errors.</p>'],
+  ["Say it",
+    '<p class="lsay">Search is an inverted index: for every word, the sorted list of documents that contain it. Content is crawled or streamed in, analyzed into terms, and written to small immutable segments that merge in the background. The index is split into shards and copied. A query fans out to every shard, each returns its local top results, and a coordinator merges them. The best candidates (about a thousand) are re-ranked by a learned model that also learns from clicks. The index is a copy of the source of truth, so it is eventually consistent, and it fails quietly: watch zero-result rate, freshness and click-based quality.</p>']
 ]],
 ["sd-security","Security basics","authN vs authZ, JWT, OAuth, TLS, DDoS","",[
   ["Concepts, in plain words",
@@ -8953,6 +8995,7 @@ var LGROUPS=[
 ];
 var XGROUPS=[
   ["Scale & data",["lab-estimate","lab-ring","lab-quorum","lab-raft","lab-lru","lab-lfu","lab-lb"]],
+  ["Search & discovery",["lab-search","lab-invidx","lab-shardtail"]],
   ["Video & media",["lab-stream","lab-cdn","lab-abrsim","lab-codec","lab-gop","lab-dct"]],
   ["Reliability & traffic",["lab-rate","lab-breaker","lab-retry","lab-pc"]],
   ["Data structures",["lab-hashmap","lab-bloom","lab-heap","lab-topk"]],
@@ -8998,7 +9041,7 @@ var GIST={
 "sd-v-dynamo":["Partition key picks the partition","Design from access patterns; single table","Avoid hot keys; Scan is a smell"],
 "sd-cap":["During a partition choose consistency or availability","CP refuses. AP answers, maybe stale","No partition: latency vs consistency (PACELC)"],
 "sd-consistency":["Quorum: R + W > N","Raft or Paxos for consensus, sagas for workflows","Idempotency keys make retries safe"],
-"sd-search":["Inverted index: term \u2192 documents","Elasticsearch fed by CDC; eventually consistent","Typeahead: top-K per prefix, cached"],
+"sd-search":["Inverted index: term \u2192 documents, sharded; a query fans out to every shard","Retrieve about 1,000 with BM25, then re-rank with a learned model; clicks are the labels","Index is an eventually consistent copy; watch zero-result rate and freshness, not just latency"],
 "sd-pipeline":["OLTP runs the app, OLAP analyzes","CDC \u2192 Kafka \u2192 lake \u2192 warehouse","Batch for cost, stream for freshness"],
 "sd-count":["Leaderboard: Redis sorted set","Unique count: HyperLogLog. Top-K: Count-Min","Collaboration: OT or CRDT"],
 "sd-async":["A queue decouples and absorbs spikes","Kafka: ordered log per partition, replayable","At-least-once delivery, so be idempotent"],
@@ -9350,6 +9393,160 @@ VIS.cdnpath=function(){
   return FR(F,3.2,190,"Where a CDN request stops: edge, regional cache, origin shield or origin, and how request collapsing protects the origin");
 };
 
+VIS.srch=function(){
+  var st=[["Crawl","or feed"],["Analyze","tokens"],["Index","term to docs"],["Shards","split by doc"],["Query","fan out"],["Rank","best first"]];
+  var cap=[
+    "Content arrives: a crawler follows links, or a feed streams in database changes.",
+    "Analyze the text: lowercase, split into words, drop filler, reduce words to a stem.",
+    "Invert it: for each word, keep the list of documents that contain it.",
+    "The index is too big for one machine: documents are split into shards and copied.",
+    "A query visits every shard at once. Each answers from its own part of the index.",
+    "Merge the answers, score them, show the best first. Ranking is where quality is won."
+  ];
+  function row(cur){
+    var s="",i,w=92,g=14;
+    for(i=0;i<6;i++){
+      var x=9+i*(w+g);
+      s+=B(x,34,w,44,st[i][0],st[i][1],i===cur?"acc ov":"");
+      if(i<5) s+=AR(x+w+1,56,x+w+g-1,56);
+    }
+    return s;
+  }
+  var ex=[],F=[],i;
+  ex[0]=CL(10,106,86,28,"page A","ok")+AR(98,120,140,120)+CL(142,106,86,28,"page B","ok")+AR(230,120,272,120)+CL(274,106,86,28,"page C","ok")
+    +T(10,160,"Each page links to more pages. The crawler walkthrough covers politeness and dedup.","s");
+  ex[1]=T(10,114,"The cats sat on the mat","b")+AR(250,110,296,110)
+    +CL(304,96,60,26,"cat","ok")+CL(370,96,60,26,"sat","ok")+CL(436,96,60,26,"mat","ok")
+    +T(10,150,"lowercase; drop the and on; cats becomes cat. The query goes through the same steps.","s");
+  ex[2]=T(10,108,"cat","b")+AR(60,104,100,104)+T(110,108,"doc 1, doc 4, doc 9","s")
+    +T(10,130,"mat","b")+AR(60,126,100,126)+T(110,130,"doc 4, doc 7, doc 9","s")
+    +T(10,152,"sat","b")+AR(60,148,100,148)+T(110,152,"doc 1","s")
+    +T(330,130,"A word lookup is now one step.","s");
+  var sh="";
+  for(i=0;i<3;i++){
+    sh+=B(10+i*200,100,180,40,"Shard "+(i+1),"docs "+(i*3+1)+" to "+(i*3+3)+" (a third)")
+      +T(10+i*200+90,158,"+ replica copy","s","middle");
+  }
+  ex[3]=sh;
+  ex[4]=T(10,106,"query: cat mat","b")+AR(160,102,208,102,"acc")
+    +CL(212,90,84,26,"Shard 1","")+CL(212,122,84,26,"Shard 2","")+CL(212,154,84,26,"Shard 3","")
+    +AR(298,103,338,103,"acc")+AR(298,135,338,135,"acc")+AR(298,167,338,167,"acc")
+    +T(344,107,"its best 3","s")+T(344,139,"its best 3","s")+T(344,171,"its best 3","s");
+  var bars=[["doc 4",0.9],["doc 9",0.7],["doc 1",0.45]],b="";
+  bars.forEach(function(r,k){
+    b+=T(10,104+k*24,r[0],"s")+'<rect class="bw'+(k===0?" acc":"")+'" x="64" y="'+(95+k*24)+'" width="'+Math.round(r[1]*300)+'" height="12" rx="2"/>';
+  });
+  ex[5]=b+T(10,172,"score = word match + freshness + popularity + more","s");
+  for(i=0;i<6;i++) F.push([row(i)+ex[i],cap[i]]);
+  return FR(F,3,208,"Search from page to result: crawl or feed, analyze, build an inverted index, split into shards, fan a query out, rank");
+};
+
+VIS.invidx=function(){
+  var D=[["1","cat mat"],["2","cat dog"],["3","dog mat"],["4","cat dog mat"]];
+  var cap=[
+    "Four tiny documents, already analyzed. We will search them for cat AND mat.",
+    "Finding a word means reading every document. Fine for four, hopeless for billions.",
+    "Invert it: for each word, keep the sorted list of documents containing it (postings).",
+    "Query: look up the lists for cat and for mat. Two lookups, no scanning.",
+    "AND means intersect: walk both sorted lists together, keep ids found in both.",
+    "Score the survivors. Doc 1 is shorter than doc 4, so its matches count a little more."
+  ];
+  function docs(x0,y0,mark){
+    var s="",i;
+    for(i=0;i<4;i++){
+      var on=mark&&mark.indexOf(D[i][0])>=0;
+      s+=CL(x0,y0+i*34,200,28,"",on?"ok":"")+T(x0+10,y0+i*34+18,"doc "+D[i][0],"s")+T(x0+64,y0+i*34+18,D[i][1],"b");
+    }
+    return s;
+  }
+  var P={cat:["1","2","4"],dog:["2","3","4"],mat:["1","3","4"]};
+  function post(x0,y0,hi,common){
+    var s="",k=0;
+    ["cat","dog","mat"].forEach(function(w){
+      var y=y0+k*34,on=hi.indexOf(w)>=0;
+      s+=CL(x0,y,64,28,w,on?"acc":"")+AR(x0+66,y+14,x0+90,y+14);
+      P[w].forEach(function(d,j){
+        var c=common&&on&&common.indexOf(d)>=0?"ok":"";
+        s+=CL(x0+94+j*50,y,44,28,d,c);
+      });
+      k++;
+    });
+    return s;
+  }
+  var F=[];
+  F.push([T(10,24,"Documents after analysis","s")+docs(10,34),cap[0]]);
+  F.push([T(10,24,"Forward view: doc to words","s")+docs(10,34,["1","2","3","4"])+T(240,60,"Find mat: read doc 1, 2, 3, 4","s")+T(240,84,"Cost grows with every document.","s")+T(240,108,"Fine for 4 docs, hopeless for 4 billion.","s"),cap[1]]);
+  F.push([T(10,24,"Inverted index: word to docs","s")+post(10,34,[]),cap[2]]);
+  F.push([T(10,24,"Query: cat AND mat","s")+post(10,34,["cat","mat"])+T(360,60,"cat: 3 docs","s")+T(360,94,"mat: 3 docs","s"),cap[3]]);
+  F.push([T(10,24,"Intersect the two lists","s")+post(10,34,["cat","mat"],["1","4"])+T(360,60,"cat and mat both: doc 1 and doc 4","b ok")+T(360,94,"Doc 2 has cat only; doc 3 has mat only.","s"),cap[4]]);
+  F.push([T(10,24,"Rank the matches","s")+CL(10,40,70,28,"doc 1","acc")+'<rect class="bw acc" x="90" y="46" width="'+Math.round(0.747*300)+'" height="16" rx="2"/>'+T(90+Math.round(0.747*300)+8,58,"0.75","s")
+    +CL(10,78,70,28,"doc 4","")+'<rect class="bw" x="90" y="84" width="'+Math.round(0.628*300)+'" height="16" rx="2"/>'+T(90+Math.round(0.628*300)+8,96,"0.63","s")
+    +T(10,136,"BM25 with k1 1.2 and b 0.75 on these four docs.","s"),cap[5]]);
+  return FR(F,3,208,"Inverted index: documents become word to document lists, a query looks up and intersects them, then BM25 ranks the matches");
+};
+
+VIS.shardq=function(){
+  var cap=[
+    "A query reaches any node. That node becomes the coordinator for this request.",
+    "The coordinator sends the query to one copy of every shard, all at the same time.",
+    "Each shard scores only its own documents and returns its local top 3.",
+    "The coordinator merges 9 candidates into the global top 3, with no text read yet.",
+    "Only winners are fetched: snippets cost 3 reads, not 9. This is query then fetch.",
+    "One slow shard makes the whole query wait. A timeout or a second copy covers this."
+  ];
+  var SY=[36,96,156];
+  function base(hot,rep){
+    var s=B(10,86,112,48,"Coordinator","query node",hot===0||hot===3||hot===4?"acc ov":"");
+    for(var i=0;i<3;i++){
+      var cls=(hot===1||hot===2)?"acc ov":"";
+      if(rep===i) cls="bad ov";
+      s+=B(244,SY[i],112,40,"Shard "+(i+1),"1/3 of docs",cls);
+    }
+    return s;
+  }
+  function fan(c){return AR(124,100,242,SY[0]+20,c)+AR(124,110,242,SY[1]+20,c)+AR(124,120,242,SY[2]+20,c)}
+  var F=[];
+  F.push([T(10,48,"query: cat mat","b")+B(10,86,112,48,"Coordinator","query node","acc ov")+T(300,110,"Shards wait for work","s","middle"),cap[0]]);
+  F.push([base(1)+fan("acc"),cap[1]]);
+  var loc=["d4 .9  d1 .7  d8 .4","d9 .8  d5 .5  d6 .3","d12 .6  d11 .5 d10 .2"],t2="";
+  loc.forEach(function(l,k){t2+=T(366,SY[k]+24,l,"s")});
+  F.push([base(2)+fan("")+t2,cap[2]]);
+  F.push([base(3)+T(366,60,"merge 9 into the best 3:","s")+CL(366,72,60,26,"d4","acc")+CL(432,72,60,26,"d9","acc")+CL(498,72,60,26,"d1","acc")+T(366,124,"scores .9  .8  .7","s")+T(366,150,"ids and scores only; no text yet","s"),cap[3]]);
+  F.push([base(4)+T(366,60,"fetch text for only 3 docs","s")+CL(366,72,60,26,"d4","ok")+CL(432,72,60,26,"d9","ok")+CL(498,72,60,26,"d1","ok")+T(366,124,"title, snippet, highlights","s"),cap[4]]);
+  F.push([base(1,2)+fan("")+T(366,SY[2]+24,"slow: 10x the usual time","b bad")+T(366,SY[0]+24,"done in 8 ms","s")+T(366,SY[1]+24,"done in 9 ms","s")+T(10,166,"Wait, or hedge:","s")+T(10,182,"ask a replica.","s"),cap[5]]);
+  return FR(F,3,224,"Shard fan-out: a coordinator sends a query to every shard, each returns a local top three, the coordinator merges and fetches, and one slow shard delays everything");
+};
+
+VIS.srank=function(){
+  var cap=[
+    "Billions of documents. Scoring all of them for every query is far too slow.",
+    "Stage 1: the inverted index narrows billions of documents to about 1,000, fast.",
+    "Stage 2, ranking: a richer model scores only those thousand, using many signals.",
+    "Signals: word match, freshness, popularity, clicks, quality, location, language.",
+    "Stage 3: take the top 10, add snippets, spelling help and diversity, then return.",
+    "Clicks and skips come back as training data, so the ranking learns what people want."
+  ];
+  var X=[10,170,330,490],W=140;
+  var nm=[["All documents","billions"],["Candidates","about 1,000"],["Re-ranked","top 100"],["Shown","top 10"]];
+  function row(on){
+    var s="",i,hs=[56,44,32,20];
+    for(i=0;i<4;i++){
+      var x=X[i],y=60+(56-hs[i])/2;
+      s+=B(x,y,W,hs[i]+14,nm[i][0],nm[i][1],on.indexOf(i)>=0?"acc ov":"");
+      if(i<3) s+=AR(x+W+1,95,X[i+1]-1,95,on.indexOf(i)>=0&&on.indexOf(i+1)>=0?"acc":"");
+    }
+    return s;
+  }
+  var F=[];
+  F.push([row([0])+T(10,150,"A full scan for every query is far too slow.","s"),cap[0]]);
+  F.push([row([0,1])+T(10,150,"Cheap and wide: BM25 over the inverted index.","s"),cap[1]]);
+  F.push([row([1,2])+T(10,150,"Expensive and narrow: a learned model on features.","s"),cap[2]]);
+  F.push([row([2])+T(10,150,"BM25 + freshness + popularity + clicks + quality + location","s")+T(10,170,"Often combined by a learning-to-rank model.","s"),cap[3]]);
+  F.push([row([2,3])+T(10,150,"The ten blue links, with snippets and spelling help.","s"),cap[4]]);
+  F.push([row([3,0])+ARq(560,114,320,166,80,132,"acc")+T(10,160,"Click: the result helped. Skip: it did not.","s")+T(10,174,"Both become labels for the next model.","s"),cap[5]]);
+  return FR(F,3,208,"Two-stage ranking: cheap retrieval narrows billions of documents to about a thousand, a richer model re-ranks them, and clicks feed back as training data");
+};
+
 function lab(n){return '<div class="lab" data-lab="'+n+'"></div>'}
 var LABINFO={
   estimate:["Back-of-envelope estimator","Pick a preset or type your own numbers. Every result shows its math, so you can say it out loud."],
@@ -9378,6 +9575,9 @@ var LABINFO={
   hashmap:["Hash map: collisions and resize","Step through inserts with separate chaining or linear probing. Watch collisions, then a resize that doubles the table and rehashes every key."],
   raft:["Consensus (Raft)","Five scenarios on a small cluster: a leader crash and election, a split vote, replicating writes, a network partition, and losing a majority. Step through each and change the cluster size to see why a majority is the rule."],
   lfu:["LRU vs LFU","The same accesses go through both caches. LRU evicts what was used longest ago; LFU evicts what was used least often. Pick a workload: a scan, a shift in popularity or a loop bigger than the cache, and see which policy gets fooled."],
+  search:["Inside a search engine","Start with the whole engine, then open ingest, the indexer, the index shards, the query service or the ranker. Go one level deeper into text analysis, a postings list or a single shard. Every level steps through what happens and lists the metrics to watch."],
+  invidx:["Inverted index and BM25","Type a search and see it analyzed, looked up in the postings lists, intersected or merged, and scored. Turn stemming and stop words on and off, and switch between AND and OR."],
+  shardtail:["Fan-out and the slow shard","A query that touches many shards waits for the slowest one. See how fast the chance of a slow query grows with the number of shards, and what hedged requests and timeouts do about it."],
   stream:["Inside a streaming service","Start with the whole service, then open the transcoder, the CDN or the player, and go one more level into the edge cache or the adaptive bitrate logic. Every level steps through what happens and lists the metrics to watch."],
   cdn:["Inside a CDN","Follow one request from the viewer through the router, the edge cache, the regional cache and the origin shield to the origin. Click the edge to open it. Both levels list the metrics to watch."],
   abrsim:["Adaptive bitrate player","Pick a network and a player rule, then change the segment length. Watch the chosen quality, the buffer and any stalls. Compare fixed quality with the two common rules."],
@@ -9392,8 +9592,8 @@ var LAB_AT={"sd-numbers":["estimate"],"sd-v-qps":["estimate"],"sd-structures":["
   "sd-al-heap":["topk"],"sd-al-topo":["topo"],"sd-al-grid":["grid"],"sd-al-mono":["mono"],"sd-al-mst":["mst"],"sd-conpar":["race","deadlock"],"sd-l-concurrency":["race","deadlock"],
   "sd-v-queue":["pc"],"sd-async":["pc"],"sd-reliability":["breaker"],"sd-v-fault":["breaker"],"sd-retry":["retry"],
   "sd-ds-hash":["hashmap","bloom"],"sd-w-crawler":["bloom"],
-  "sd-v-codec":["codec","gop","dct"],"sd-video":["stream","abrsim"],"sd-v-cdn":["cdn"]};
-var DRL={codec:1,stream:1,cdn:1};
+  "sd-v-codec":["codec","gop","dct"],"sd-video":["stream","abrsim"],"sd-v-cdn":["cdn"],"sd-search":["search","invidx","shardtail"]};
+var DRL={codec:1,stream:1,cdn:1,search:1};
 function labBlock(n,pre){return [(DRL[n]?"Explore: ":(pre||""))+LABINFO[n][0],'<p>'+LABINFO[n][1]+'</p>'+lab(n)]}
 DOCS.forEach(function(d){
   var L=LAB_AT[d[0]];if(!L)return;
@@ -9401,7 +9601,7 @@ DOCS.forEach(function(d){
   var at=1;bl.forEach(function(b,i){if(/^Animation/.test(b[0])) at=i+1});
   L.slice().reverse().forEach(function(n){bl.splice(at,0,labBlock(n,"Try it: "))});
 });
-var LABTAG={stream:"open the transcoder, CDN and player, level by level",cdn:"edge, regional cache, shield and origin",abrsim:"network, player rule, buffer and stalls",estimate:"QPS, storage and bandwidth with the math shown",ring:"add and remove nodes, count the keys that move",quorum:"N, R, W and stale reads",rate:"token bucket vs fixed window",lru:"LRU vs FIFO vs LFU on the same accesses",lfu:"scans, popularity shifts and loops: who wins",raft:"elections, replication, partitions and quorum loss",codec:"open the encoder and decoder, level by level",gop:"keyframes, B-frames, seek and delay",dct:"DCT, quantization and quality on a block",lb:"round robin vs least connections",heap:"push, pop, sift up and down",sort:"compares and swaps, step by step",bsearch:"halve the range; lower bound",window:"two pointers and sliding windows",dp:"edit distance table",topk:"size-k heap and running median",topo:"Kahn vs DFS, cycle detection",grid:"draw walls, BFS vs DFS",mono:"next greater, largest rectangle",mst:"Kruskal vs Prim",dijkstra:"priority queue, nearest first",queens:"N-Queens backtracking",race:"lost updates, locks and async",deadlock:"lock order, waiting cycles, try-lock",pc:"backpressure vs dropping vs unbounded",breaker:"closed, open, half-open",retry:"backoff, jitter and retry storms",bloom:"bits, hashes and false positives",hashmap:"chaining vs probing, load factor and resize"};
+var LABTAG={search:"open ingest, index, shards, query and ranker",invidx:"type a query, see postings, AND/OR and BM25",shardtail:"why more shards means more slow queries",stream:"open the transcoder, CDN and player, level by level",cdn:"edge, regional cache, shield and origin",abrsim:"network, player rule, buffer and stalls",estimate:"QPS, storage and bandwidth with the math shown",ring:"add and remove nodes, count the keys that move",quorum:"N, R, W and stale reads",rate:"token bucket vs fixed window",lru:"LRU vs FIFO vs LFU on the same accesses",lfu:"scans, popularity shifts and loops: who wins",raft:"elections, replication, partitions and quorum loss",codec:"open the encoder and decoder, level by level",gop:"keyframes, B-frames, seek and delay",dct:"DCT, quantization and quality on a block",lb:"round robin vs least connections",heap:"push, pop, sift up and down",sort:"compares and swaps, step by step",bsearch:"halve the range; lower bound",window:"two pointers and sliding windows",dp:"edit distance table",topk:"size-k heap and running median",topo:"Kahn vs DFS, cycle detection",grid:"draw walls, BFS vs DFS",mono:"next greater, largest rectangle",mst:"Kruskal vs Prim",dijkstra:"priority queue, nearest first",queens:"N-Queens backtracking",race:"lost updates, locks and async",deadlock:"lock order, waiting cycles, try-lock",pc:"backpressure vs dropping vs unbounded",breaker:"closed, open, half-open",retry:"backoff, jitter and retry storms",bloom:"bits, hashes and false positives",hashmap:"chaining vs probing, load factor and resize"};
 var LAB_HOME={};
 Object.keys(LAB_AT).forEach(function(t){LAB_AT[t].forEach(function(n){(LAB_HOME[n]=LAB_HOME[n]||[]).push(t)})});
 (function(){
@@ -12376,6 +12576,463 @@ DRILL.stream={
   }
 };
 LABS.stream=function(el){lxDrill(el,DRILL.stream)};
+
+/* ---- Inverted index and BM25 lab ---- */
+LABS.invidx=function(el){
+  var DX=["Cats love sleeping on a warm mat","Running dogs chase cats in the park","The dog runs to the park every morning","Simple bread recipes for baking at home","Baking bread needs flour water and patience","Sleeping cats and running dogs share the mat","Search engines build an inverted index of every word","An inverted index maps each word to the pages containing it","Dogs love the park and the long morning run","Warm bread smells great at home"];
+  var STOP={a:1,an:1,and:1,at:1,"for":1,"in":1,is:1,it:1,of:1,on:1,the:1,to:1};
+  var K1=1.2,BB=0.75,N=DX.length;
+  var st={q:"running cats",m:"and",stem:1,stop:1};
+  var QQ=["running cats","inverted index","bread home","the mat","dogs park morning"];
+  el.innerHTML='<div class="lbtns"><label class="lin inl lwide"><span>Search</span><input type="text" data-q="1" maxlength="40" spellcheck="false" autocomplete="off" value="'+st.q+'"></label></div>'
+    +'<div class="lbtns" role="group" aria-label="Sample searches">'+QQ.map(function(q){return '<button type="button" data-qq="'+q+'">'+q+'</button>'}).join("")+'</div>'
+    +'<div class="lbtns" role="group" aria-label="Match mode"><button type="button" data-m="and" aria-pressed="true">AND: every term</button><button type="button" data-m="or" aria-pressed="false">OR: any term</button></div>'
+    +'<div class="lbtns" role="group" aria-label="Analysis options"><button type="button" data-t="stem" aria-pressed="true"></button><button type="button" data-t="stop" aria-pressed="true"></button></div>'
+    +'<details><summary class="lk">The 10 documents</summary><ol class="ldocs">'+DX.map(function(t){return '<li>'+t+'</li>'}).join("")+'</ol></details>'
+    +'<div class="lout"></div>';
+  var out=el.querySelector(".lout");
+  function stem(w){
+    var n=w.length;
+    if(n>4&&/ies$/.test(w)) return w.slice(0,-3)+"y";
+    if(n>5&&/ing$/.test(w)){w=w.slice(0,-3);if(/([^aeiouls])\1$/.test(w)) w=w.slice(0,-1);return w}
+    if(n>3&&/s$/.test(w)&&!/ss$/.test(w)) return w.slice(0,-1);
+    return w;
+  }
+  function words(t){return t.toLowerCase().match(/[a-z0-9]+/g)||[]}
+  function an(w){if(st.stop&&STOP[w]===1) return null;return st.stem?stem(w):w}
+  function build(){
+    var idx=Object.create(null),len=[],tot=0,posts=0,raw=0;
+    DX.forEach(function(t,i){
+      var c=Object.create(null),n=0,ws=words(t);
+      raw+=ws.length;
+      ws.forEach(function(w){var x=an(w);if(x===null) return;n++;c[x]=(c[x]||0)+1});
+      len[i]=n;tot+=n;
+      Object.keys(c).forEach(function(x){(idx[x]=idx[x]||[]).push([i,c[x]]);posts++});
+    });
+    return {idx:idx,len:len,avg:tot/N,posts:posts,terms:Object.keys(idx).length,raw:raw};
+  }
+  function f2(v){return v.toFixed(2)}
+  function draw(){
+    var ix=build(),terms=[],dropped=[],read=0,h="",i;
+    words(st.q).forEach(function(w){var x=an(w);if(x===null){dropped.push(w);return}if(terms.indexOf(x)<0) terms.push(x)});
+    el.querySelector('[data-t="stem"]').textContent="Stemming: "+(st.stem?"on":"off");
+    el.querySelector('[data-t="stem"]').setAttribute("aria-pressed",String(!!st.stem));
+    el.querySelector('[data-t="stop"]').textContent="Drop stop words: "+(st.stop?"on":"off");
+    el.querySelector('[data-t="stop"]').setAttribute("aria-pressed",String(!!st.stop));
+    if(!terms.length){
+      out.innerHTML='<p class="lsay">'+(dropped.length?"Every word in that search is a stop word, so nothing is left to look up. Turn off &ldquo;Drop stop words&rdquo; to see why engines remove them.":"Type a word or two, or pick a sample search above.")+'</p>';
+      return;
+    }
+    var cand={},info={};
+    terms.forEach(function(t){
+      var pl=ix.idx[t]||[],df=pl.length,idf=Math.log(1+(N-df+0.5)/(df+0.5));
+      info[t]={df:df,idf:idf,pl:pl};read+=df;
+      pl.forEach(function(p){
+        var d=p[0],tf=p[1],sc=idf*tf*(K1+1)/(tf+K1*(1-BB+BB*ix.len[d]/ix.avg));
+        var o=cand[d]||(cand[d]={n:0,s:0,p:[]});o.n++;o.s+=sc;o.p.push([t,sc]);
+      });
+    });
+    var res=Object.keys(cand).map(Number).filter(function(d){return st.m==="or"||cand[d].n===terms.length});
+    res.sort(function(a,b){return cand[b].s-cand[a].s||a-b});
+    function hl(t){return t.replace(/[A-Za-z0-9]+/g,function(w){var x=an(w.toLowerCase());return x!==null&&terms.indexOf(x)>=0?"<b>"+w+"</b>":w})}
+    h+='<p class="lk">Terms after analysis: <b>'+terms.join(", ")+'</b>'+(dropped.length?" &middot; dropped as stop words: "+dropped.join(", "):"")+'</p>';
+    h+='<p class="dh">Step 1: look up each term</p><div class="lscroll"><table class="ltab"><thead><tr><th>Term</th><th>In docs</th><th>Rarity (idf)</th><th>Postings (doc:count)</th></tr></thead><tbody>'
+      +terms.map(function(t){var o=info[t];return '<tr><th>'+t+'</th><td class="v">'+o.df+' of '+N+'</td><td class="v">'+(o.df?f2(o.idf):"&ndash;")+'</td><td>'+(o.df?o.pl.map(function(p){return (p[0]+1)+":"+p[1]}).join(", "):"none: no document has this term")+'</td></tr>'}).join("")
+      +'</tbody></table></div>';
+    h+='<p class="dh">Step 2: '+(st.m==="and"?"intersect the lists, then score":"merge the lists, then score")+'</p>';
+    if(!res.length){
+      h+='<p class="lk">No documents.</p>';
+    }else{
+      h+='<div class="lscroll"><table class="ltab"><thead><tr><th>#</th><th>Doc</th><th>Score</th><th>Text and what each term added</th></tr></thead><tbody>'
+        +res.map(function(d,k){var o=cand[d];return '<tr'+(k===0?' class="on"':"")+'><th>'+(k+1)+'</th><td class="v">'+(d+1)+'</td><td class="v">'+f2(o.s)+'</td><td>'+hl(DX[d])+'<br><span class="m">'+o.p.map(function(p){return p[0]+" "+f2(p[1])}).join(" &middot; ")+'</span></td></tr>'}).join("")
+        +'</tbody></table></div>';
+    }
+    h+='<ul class="lstat"><li>Index: <b>'+ix.terms+'</b> distinct terms, <b>'+ix.posts+'</b> postings, average document length <b>'+f2(ix.avg)+'</b> terms</li>'
+      +'<li>Matches: <b>'+res.length+'</b> of '+N+' documents ('+(st.m==="and"?"AND":"OR")+')</li>'
+      +'<li>Work: the index read <b>'+read+'</b> postings; scanning the raw text would read <b>'+ix.raw+'</b> words. With billions of documents this gap is the whole point.</li></ul>';
+    var say=[];
+    say.push(st.m==="and"?"AND keeps only documents that appear in every term's list.":"OR takes every document in any list; documents that match more terms, or rarer terms, score higher.");
+    var withDf=terms.filter(function(t){return info[t].df>0}).sort(function(a,b){return info[b].idf-info[a].idf});
+    if(withDf.length>1){
+      var r=withDf[0],c=withDf[withDf.length-1];
+      if(info[r].idf-info[c].idf>0.01) say.push("Rarer terms weigh more: &ldquo;"+r+"&rdquo; (in "+info[r].df+" docs, idf "+f2(info[r].idf)+") counts more than &ldquo;"+c+"&rdquo; (in "+info[c].df+" docs, idf "+f2(info[c].idf)+").");
+    }
+    var sw=words(st.q).filter(function(w){return STOP[w]===1});
+    if(!st.stop&&sw.length) say.push("Stop words are kept, so &ldquo;"+sw[0]+"&rdquo; has a long postings list and matches almost everything. Its idf is tiny, so it adds little score but a lot of work.");
+    var nostem=words(st.q).filter(function(w){return stem(w)!==w});
+    if(!st.stem&&nostem.length) say.push("Stemming is off, so &ldquo;"+nostem[0]+"&rdquo; and &ldquo;"+stem(nostem[0])+"&rdquo; are different terms. Turn it on to match both.");
+    if(st.m==="and"&&!res.length) say.push("No document has all the terms. Try OR, or fewer words.");
+    say.push("The stemmer here is a toy with a few suffix rules. Real engines use Porter or Snowball. Scores use BM25 with k1 1.2 and b 0.75.");
+    h+='<p class="lsay">'+say.join(" ")+'</p>';
+    out.innerHTML=h;
+  }
+  el.addEventListener("input",function(e){
+    if(e.target.hasAttribute("data-q")){st.q=e.target.value.slice(0,40);draw()}
+  });
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b||!el.contains(b)) return;
+    if(b.hasAttribute("data-qq")){st.q=b.getAttribute("data-qq");el.querySelector("[data-q]").value=st.q;draw();return}
+    if(b.hasAttribute("data-m")){st.m=b.getAttribute("data-m");lxPress(el,"[data-m]",b);draw();return}
+    if(b.hasAttribute("data-t")){var k=b.getAttribute("data-t");st[k]=st[k]?0:1;draw()}
+  });
+  draw();
+};
+
+/* ---- Fan-out and tail latency lab ---- */
+LABS.shardtail=function(el){
+  var st={n:30,p:1,mode:"none"};
+  var MODES={none:"No protection",hedge:"Hedged requests",tmo:"Timeout, partial results"};
+  el.innerHTML='<div class="lbtns" role="group" aria-label="Protection">'+Object.keys(MODES).map(function(k){return '<button type="button" data-md="'+k+'" aria-pressed="'+(k===st.mode)+'">'+MODES[k]+'</button>'}).join("")+'</div>'
+    +lxRange("n","Shards one query touches",1,200,1,st.n)
+    +lxRange("p","Chance a shard call is slow (%)",0.1,5,0.1,st.p)
+    +'<div class="lscroll"><div class="ltl"></div></div><p class="lk">Chance that a query is slow, against the number of shards it touches. The dots mark your setting. A query is slow when any one of its shard calls is slow, because it waits for the slowest.</p>'
+    +'<ul class="lstat"></ul><p class="lsay"></p>';
+  function pct(v){return v>=0.995?"99%+":v<0.0005?"under 0.1%":(v*100).toFixed(v<0.1?1:0)+"%"}
+  function none(n,q){return 1-Math.pow(1-q,n)}
+  function hedge(n,q){return 1-Math.pow(1-q*q,n)}
+  function draw(){
+    var q=st.p/100,X0=44,XW=586,yv=function(v){return 164-v*140},xv=function(n){return X0+(n-1)/199*XW},s="",i;
+    s+=LEG(X0,11,[["bw bad","No protection"],["bw acc","Hedged"]]);
+    [0,0.25,0.5,0.75,1].forEach(function(v){s+='<path class="ln d" style="opacity:.35" d="M'+X0+' '+yv(v).toFixed(1)+' L630 '+yv(v).toFixed(1)+'"/>'+T(X0-6,yv(v)+4,Math.round(v*100)+"%","s","end")});
+    [1,50,100,150,200].forEach(function(n){s+=T(xv(n).toFixed(1),182,String(n),"s","middle")});
+    s+=T(630,198,"shards touched by one query","s","end");
+    function curve(f,cls,on){
+      var d="";for(i=1;i<=200;i++){d+=(i>1?" L":"M")+xv(i).toFixed(1)+" "+yv(f(i,q)).toFixed(1)}
+      return '<path class="ln '+cls+'" style="stroke-width:'+(on?2.6:1.6)+';opacity:'+(on?1:0.4)+'" d="'+d+'"/>';
+    }
+    var hOn=st.mode==="hedge";
+    s+=curve(none,"bad",!hOn)+curve(hedge,"acc",hOn);
+    var a=none(st.n,q),b=hedge(st.n,q),x=xv(st.n);
+    s+='<path class="ln d" d="M'+x.toFixed(1)+' '+yv(1).toFixed(1)+' L'+x.toFixed(1)+' '+yv(0).toFixed(1)+'"/>';
+    s+='<circle cx="'+x.toFixed(1)+'" cy="'+yv(a).toFixed(1)+'" r="4.5" style="fill:var(--bad)"/><circle cx="'+x.toFixed(1)+'" cy="'+yv(b).toFixed(1)+'" r="4.5" style="fill:var(--accent)"/>';
+    var anc=st.n>150?"end":"start",dx=st.n>150?-9:9;
+    s+=T((x+dx).toFixed(1),Math.max(22,yv(a)-8).toFixed(1),pct(a),"b bad",anc);
+    if(Math.abs(yv(a)-yv(b))>18) s+=T((x+dx).toFixed(1),(yv(b)+16).toFixed(1),pct(b),"b",anc);
+    el.querySelector(".ltl").innerHTML='<svg viewBox="0 0 640 204" role="img" aria-label="Chance a query is slow against the number of shards">'+s+'</svg>';
+    var li;
+    if(st.mode==="none"){
+      li='<li>Chance a query is slow: <b>'+pct(a)+'</b> (it waits for the slowest of '+st.n+' shard'+(st.n>1?"s":"")+')</li>'
+        +'<li>Whether the 99th percentile is slow: <b>'+(a>0.01+1e-9?"yes, more than 1% of queries are slow":"no, 1% or fewer of queries are slow")+'</b></li>';
+    }else if(st.mode==="hedge"){
+      li='<li>Chance a query is slow: <b>'+pct(b)+'</b>, down from '+pct(a)+' (a shard is slow only if both copies are)</li>'
+        +'<li>Extra load: about <b>'+st.p+'%</b> more shard calls, because only calls slower than the hedge delay are repeated</li>';
+    }else{
+      li='<li>Latency is capped at the timeout, so no query is slow</li>'
+        +'<li>Chance the results are partial: <b>'+pct(a)+'</b>. On average <b>'+st.p+'%</b> of the index is missing from a result.</li>';
+    }
+    el.querySelector(".lstat").innerHTML=li;
+    var say;
+    if(st.mode==="none") say="A 1-in-100 slow call sounds rare, but a query that touches "+st.n+" shards makes "+st.n+" calls and waits for all of them. More shards means more chances to wait for a bad one. This is why large systems track the 99th percentile, not the average.";
+    else if(st.mode==="hedge") say="Send the same request to a second copy of the shard if the first has not answered after a short delay, and take whichever replies first. It costs a little extra load and removes most of the tail. It only works when the slowness is random, not when the data itself is slow.";
+    else say="Give the query a deadline. When a shard misses it, return what the other shards found and say the results are partial. Latency stays predictable, but results can be missing, so the engine has to decide whether that is acceptable. Search usually accepts it; payments never would.";
+    el.querySelector(".lsay").innerHTML=say;
+  }
+  lxBind(el,st,draw);
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button[data-md]");
+    if(b){st.mode=b.getAttribute("data-md");lxPress(el,"[data-md]",b);draw()}
+  });
+  draw();
+};
+
+/* ---- Drill-down specs: search engine ---- */
+DRILL.search={
+  crumb:"Search engine",h:234,label:"A search engine: content, ingest, indexer, index shards, query service and ranker",
+  summary:"Two paths. Publishing keeps the index fresh. Querying answers in a fraction of a second. Click any box with an arrow to open it.",
+  nodes:[
+    {id:"content",x:10,y:42,w:98,h:50,t:"Content",sub:"pages, rows",note:"What you want to search: web pages, product rows, support articles, files. The database or the web stays the source of truth; the search index is a copy built for fast lookup."},
+    {id:"ingest",x:124,y:42,w:98,h:50,t:"Ingest",sub:"crawl or feed",cls:"acc",note:"Gets content in."},
+    {id:"indexer",x:238,y:42,w:98,h:50,t:"Indexer",sub:"build index",cls:"acc",go:"index",note:"Turns documents into an inverted index."},
+    {id:"shards",x:366,y:42,w:118,h:148,t:"Index shards",sub:"split + copied",cls:"acc",note:"The index split across many machines."},
+    {id:"user",x:10,y:140,w:98,h:50,t:"User",sub:"types a query",note:"Types a few words. Many searches are typed as they go, so typeahead suggestions run first; see <a href=\"#sd-search\">Search &amp; typeahead</a> above."},
+    {id:"query",x:124,y:140,w:124,h:50,t:"Query service",sub:"parse, fan out",cls:"acc",note:"Receives the query and coordinates the answer."},
+    {id:"ranker",x:504,y:91,w:126,h:50,t:"Ranker",sub:"order matches",cls:"acc",go:"rank",note:"Orders the matches."}
+  ],
+  edges:[["content","ingest"],["ingest","indexer"],["indexer","shards"],["user","query"],["query","shards"],["shards","ranker"]],
+  notes:[[10,32,"PUBLISH: keep the index fresh","s"],[10,132,"QUERY: answer in a fraction of a second","s"],[10,222,"The index is a copy; the database stays the source of truth.","b"]],
+  steps:[
+    {on:["content","ingest"],msg:"Content is collected: a crawler follows links on the web, or a feed streams in row changes from a database."},
+    {on:["ingest","indexer"],msg:"The indexer analyzes each document and builds an inverted index: for every word, the documents that contain it."},
+    {on:["indexer","shards"],msg:"The index is split into shards so no machine holds all of it, and every shard is copied for safety and speed."},
+    {on:["user","query"],msg:"A user types a query. The query service cleans it up: spelling, synonyms, and the same analysis the documents got."},
+    {on:["query","shards"],msg:"It asks every shard at once. Each shard returns its own best matches."},
+    {on:["shards","ranker"],msg:"The best candidates go to the ranker, which scores them with more signals. The top results go back to the user."}
+  ],
+  metrics:[
+    ["Query latency (p50 and p99)","How fast answers feel, and how bad the slow ones are","p50 well under 100 ms; p99 within a few hundred ms","p99 climbing, or p50 doubling after a deploy"],
+    ["Query rate and error rate","Load, and whether queries fail or time out","Steady with the daily pattern; errors under 0.1%","Errors or timeouts over 1%"],
+    ["Zero-result rate","Searches that find nothing","Low and stable","Rising: an index gap, an analyzer change or a bad deploy"],
+    ["Index freshness lag","Time from a change at the source to being searchable","Seconds to minutes for a catalog; longer for a crawl","Lag growing, or stuck"],
+    ["Search success and reformulation rate","Whether results help: a click that stays, or a search typed again","Stable between releases","Success falls or reformulation rises after a change"],
+    ["Shard balance","Documents and load per shard","Within about 10&ndash;20% of each other","One shard much larger or hotter than the rest"]
+  ],
+  fail:"Search usually fails quietly. A broken analyzer, a stale index or a bad ranking change all return HTTP 200 with worse results. Watch zero-result rate, freshness lag and click-based quality, not only latency and errors.",
+  parts:{
+    ingest:{
+      name:"Ingest",h:206,label:"Inside ingest: sources, fetch, queue, parse, dedup and store",
+      summary:"Fetch content, queue it, extract the text, drop duplicates, and store clean documents. A web crawler also keeps a frontier of URLs still to visit.",
+      nodes:[
+        {id:"sources",x:8,y:34,w:112,h:48,t:"Sources",sub:"web, DB, files",note:"A web search engine crawls pages. Most product search reads its own database, either by bulk load or by streaming changes (CDC). See <a href=\"#sd-pipeline\">Pipelines &amp; CDC</a>."},
+        {id:"fetch",x:134,y:34,w:112,h:48,t:"Fetch",sub:"crawler or CDC",note:"Downloads pages politely (obeying robots.txt and a per-site delay) or reads change events from the database."},
+        {id:"queue",x:260,y:34,w:112,h:48,t:"Queue",sub:"absorbs bursts",note:"A buffer between fetching and parsing so a burst of content waits instead of overloading the parsers. See <a href=\"#sd-v-queue\">Queues and buffering</a>."},
+        {id:"parse",x:386,y:34,w:112,h:48,t:"Parse",sub:"text + links",cls:"acc",note:"Extracts the title, body text, links, language and dates from HTML, PDFs or rows. Links found here go back to the frontier."},
+        {id:"dedup",x:512,y:34,w:112,h:48,t:"Dedup",sub:"drop copies",note:"Exact copies are found by hashing the content. Near copies (the same article on two sites) by a fingerprint such as SimHash. Indexing copies wastes space and fills results with repeats."},
+        {id:"front",x:260,y:138,w:112,h:48,t:"URL frontier",sub:"next, politely",note:"Decides which URL to fetch next: important and fast-changing pages first, and only one request at a time per site. Details in <a href=\"#sd-w-crawler\">Walkthrough: web crawler</a>."},
+        {id:"store",x:512,y:138,w:112,h:48,t:"Doc store",sub:"clean documents",note:"Keeps the cleaned documents so the indexer can read them, and so the index can be rebuilt without crawling again."}
+      ],
+      edges:[["sources","fetch"],["fetch","queue"],["queue","parse"],["parse","dedup"],["dedup","store"],["front","fetch"],["parse","front"]],
+      steps:[
+        {on:["sources"],msg:"Two kinds of source. A web search engine crawls pages; most product search reads its own database."},
+        {on:["sources","fetch"],msg:"The fetcher downloads pages politely, or reads change events from the database."},
+        {on:["front","fetch"],msg:"For a crawler, the URL frontier decides what to fetch next and spaces requests per site."},
+        {on:["fetch","queue"],msg:"Fetched documents wait on a queue so a burst does not overload the parsers."},
+        {on:["queue","parse"],msg:"Parsers extract the text, title and links. New links go back to the frontier."},
+        {on:["parse","front"],msg:"Every link found is a new URL to consider, which is how a crawl spreads across the web."},
+        {on:["parse","dedup"],msg:"Duplicates are dropped: exact copies by hash, near copies by a fingerprint."},
+        {on:["dedup","store"],msg:"Clean documents are stored, and the indexer is told they are ready."}
+      ],
+      metrics:[
+        ["Documents fetched per second","Whether ingestion keeps up","Steady at the planned rate","Falls well below plan"],
+        ["Fetch error rate","Timeouts and failed downloads","Under about 5% for the open web; under 0.1% for your own database","Rising, or one site failing repeatedly"],
+        ["Queue lag","How far parsing is behind fetching","Seconds","Minutes and growing"],
+        ["Duplicate rate","Share of fetched content dropped","Stable","Sudden jump: a crawler trap or a bad source"],
+        ["Freshness of important pages","Age of the newest copy of key pages","Within the target (minutes to days)","Older than the target"],
+        ["Requests per host","Politeness","Within the site's limit","A single host getting a burst"]
+      ],
+      fail:"A crawler trap (an endless calendar, session ids in URLs) or one slow site can eat the whole fetch budget, and a stuck queue silently makes the index stale. Limit depth and pages per host, and alert on queue lag."
+    },
+    index:{
+      name:"Indexer",h:206,label:"Inside the indexer: analyze, postings, statistics, segments, refresh and merge",
+      summary:"Analyze the text, build postings lists, and write them into small read-only segments that merge in the background. Click Analyze or Postings to go deeper.",
+      nodes:[
+        {id:"doc",x:8,y:34,w:112,h:48,t:"Document",sub:"title, body",note:"A document is a set of fields: title, body, tags, date, author. Each field can have its own analysis, and a title can count for more than the body."},
+        {id:"analyze",x:134,y:34,w:112,h:48,t:"Analyze",sub:"words, stems",cls:"acc",note:"Turns text into the terms that go in the index."},
+        {id:"post",x:260,y:34,w:112,h:48,t:"Postings",sub:"word to docs",cls:"acc",go:"postings",note:"For each term, the list of documents that contain it."},
+        {id:"seg",x:386,y:34,w:112,h:48,t:"Segment",sub:"immutable",note:"A small, complete mini-index that is written once and never edited. Immutable files are easy to cache, copy and read without locks."},
+        {id:"refresh",x:512,y:34,w:112,h:48,t:"Refresh",sub:"searchable ~1 s",note:"Making a new segment visible to searches. In Elasticsearch the default is about a second, so search is near-real-time, not instant."},
+        {id:"stats",x:260,y:138,w:112,h:48,t:"Statistics",sub:"doc length, df",note:"Counters used by ranking: how many documents contain each term, and how long each document is. BM25 needs both."},
+        {id:"merge",x:386,y:138,w:112,h:48,t:"Merge",sub:"compact in bg",note:"In the background, small segments are combined into bigger ones. Fewer segments means faster queries, and deleted documents are finally dropped."},
+        {id:"upd",x:512,y:138,w:112,h:48,t:"Updates",sub:"delete + add",note:"A segment is never edited, so an update is a delete plus an add. The old version is hidden at query time and removed for good during a merge."}
+      ],
+      edges:[["doc","analyze"],["analyze","post"],["post","seg"],["seg","refresh"],["post","stats"],["seg","merge"],["upd","merge"]],
+      steps:[
+        {on:["doc"],msg:"A document arrives with fields: title, body, tags, date."},
+        {on:["doc","analyze"],msg:"Analysis turns text into terms. Query text goes through the same steps, so words match."},
+        {on:["analyze","post"],msg:"Each term gets a postings list: the documents that contain it, with counts and positions."},
+        {on:["post","stats"],msg:"Counts are kept for ranking: how many documents have each term, and how long each document is."},
+        {on:["post","seg"],msg:"New documents are written into a small, read-only segment. Segments are never edited in place."},
+        {on:["seg","refresh"],msg:"A refresh makes the new segment searchable, about a second later by default in Elasticsearch."},
+        {on:["seg","merge"],msg:"In the background, small segments merge into bigger ones. This keeps queries fast and reclaims space."},
+        {on:["upd","merge"],msg:"An update is a delete plus an add. The old version is hidden at query time and dropped for good in a merge."}
+      ],
+      metrics:[
+        ["Indexing rate","Documents per second written","Matches the incoming rate","Backlog growing"],
+        ["Index lag","Source change to searchable","Seconds to minutes","Growing, or stuck"],
+        ["Segments per shard","How fragmented the index is","A few dozen at most","Hundreds: merges are behind"],
+        ["Merge backlog and disk I/O","Whether background work keeps up","Low","Merges queue up while queries slow down"],
+        ["Indexing rejections","Writes refused under load","Zero","Any sustained rejections"],
+        ["Index size vs source size","Cost of the copy","Stable ratio","Sudden growth: a new field or analyzer"]
+      ],
+      fail:"Heavy indexing starves queries, because merges use disk and CPU. When writes outrun merges, segments pile up and queries slow down. Throttle bulk loads, and refresh less often while loading a lot."
+    },
+    analyze:{
+      name:"Analyze",h:206,label:"Inside text analysis: tokenize, lowercase, stop words, stem and synonyms",
+      summary:"A chain of small steps turns text into terms. The same chain must run on the query, or the words will not match.",
+      nodes:[
+        {id:"tok",x:8,y:34,w:112,h:48,t:"Tokenize",sub:"split to words",note:"Splits on spaces and punctuation. Languages without spaces, such as Chinese and Japanese, need a dictionary or a model to find word boundaries."},
+        {id:"low",x:134,y:34,w:112,h:48,t:"Lowercase",sub:"Cats to cats",note:"So &ldquo;Cats&rdquo; and &ldquo;cats&rdquo; are one term. Many analyzers also fold accents, so &ldquo;cafe&rdquo; matches &ldquo;caf&eacute;&rdquo;."},
+        {id:"stop",x:260,y:34,w:112,h:48,t:"Stop words",sub:"drop the, on, a",note:"Very common words carry little meaning and have huge postings lists. Many engines drop them; some keep them so that a phrase like &ldquo;to be or not to be&rdquo; still works."},
+        {id:"stem",x:386,y:34,w:112,h:48,t:"Stem",sub:"cats to cat",cls:"acc",note:"Cuts words to a common root so &ldquo;running&rdquo;, &ldquo;runs&rdquo; and &ldquo;run&rdquo; match. It boosts recall and sometimes hurts precision. Porter and Snowball are the usual stemmers."},
+        {id:"syn",x:512,y:34,w:112,h:48,t:"Synonyms",sub:"tv = television",note:"Optional. Map words that mean the same thing. Often applied only at query time so the index does not need rebuilding when the list changes."},
+        {id:"lang",x:8,y:138,w:112,h:48,t:"Language",sub:"picks the rules",note:"The right stop words and stemmer depend on the language, so each field uses an analyzer for its language."},
+        {id:"qry",x:512,y:138,w:112,h:48,t:"Query text",sub:"same steps",cls:"acc",note:"The query goes through the same chain as the documents. If the index was stemmed and the query is not, &ldquo;cats&rdquo; will never match the stored term &ldquo;cat&rdquo;."}
+      ],
+      edges:[["tok","low"],["low","stop"],["stop","stem"],["stem","syn"],["lang","tok"],["syn","qry"]],
+      code:"\"The Cats sat on THE mat!\"\ntokenize   The | Cats | sat | on | THE | mat\nlowercase  the | cats | sat | on | the | mat\nstop words cats | sat | mat\nstem       cat | sat | mat",
+      steps:[
+        {on:["lang","tok"],msg:"Pick the analyzer for the field's language, then split the text into tokens."},
+        {on:["tok","low"],msg:"Lowercase every token (and often fold accents)."},
+        {on:["low","stop"],msg:"Drop stop words such as the, on and a. They match everything and say little."},
+        {on:["stop","stem"],msg:"Stem what is left: cats becomes cat, running becomes run."},
+        {on:["stem","syn"],msg:"Optionally expand or map synonyms."},
+        {on:["syn","qry"],msg:"The query runs the same chain, so its terms line up with the stored terms."}
+      ],
+      metrics:[
+        ["Zero-result rate after an analyzer change","Whether words still match","Unchanged","Jumps up"],
+        ["Distinct terms (vocabulary size)","Index size and noise","Grows slowly with content","Sudden jump: bad tokenizing of codes or URLs"],
+        ["Average terms per document","Sanity check on parsing","Stable per content type","Drops: text is not being extracted"],
+        ["Mismatch between index and query analyzers","The classic silent bug","Zero","Any difference"]
+      ],
+      fail:"If the index and the query use different analysis, words silently stop matching. Changing an analyzer means rebuilding the index, so test it on sample queries first."
+    },
+    postings:{
+      name:"Postings",h:206,label:"Inside a postings list: dictionary, sorted ids, gaps, skips, counts and positions",
+      summary:"One term's list. It is sorted so two lists can be intersected in one pass, and stored as small gaps so it compresses well.",
+      nodes:[
+        {id:"term",x:8,y:34,w:112,h:48,t:"Term",sub:"cat",note:"One word after analysis."},
+        {id:"dict",x:134,y:34,w:112,h:48,t:"Dictionary",sub:"sorted terms",note:"All terms in sorted order, so a term is found by binary search or a prefix structure. It is small enough to keep in memory."},
+        {id:"list",x:260,y:34,w:112,h:48,t:"Postings list",sub:"doc ids, sorted",cls:"acc",note:"The ids of the documents that contain the term, in increasing order. Sorted lists can be intersected by walking both at once."},
+        {id:"delta",x:386,y:34,w:112,h:48,t:"Gaps",sub:"small numbers",note:"Store the difference from the previous id instead of the id. Gaps are small numbers, which compress well with variable-length codes."},
+        {id:"skip",x:512,y:34,w:112,h:48,t:"Skip pointers",sub:"jump ahead",note:"Markers every few hundred ids that let an intersection leap over runs that cannot match, instead of reading every entry."},
+        {id:"counts",x:260,y:138,w:112,h:48,t:"Counts",sub:"times in doc",note:"How many times the term appears in each document (term frequency). BM25 uses it."},
+        {id:"pos",x:386,y:138,w:112,h:48,t:"Positions",sub:"for phrases",note:"Where in the document the term appears. Phrase search (&ldquo;new york&rdquo;) needs them: the two words must be next to each other."}
+      ],
+      edges:[["term","dict"],["dict","list"],["list","delta"],["delta","skip"],["list","counts"],["counts","pos"]],
+      code:"cat : 3 8 21 22 90\nmat : 8 21 50 90\ncat AND mat : 8 21 90      # walk both lists, skip ahead\ngaps for cat : 3 5 13 1 68  # small numbers need fewer bits",
+      steps:[
+        {on:["term","dict"],msg:"Find the term in the sorted dictionary."},
+        {on:["dict","list"],msg:"The dictionary points at that term's postings list: the sorted ids of the documents that contain it."},
+        {on:["list","delta"],msg:"On disk the ids are stored as gaps, which are small numbers and compress well."},
+        {on:["delta","skip"],msg:"Skip pointers let an intersection jump past ids that cannot match."},
+        {on:["list","counts"],msg:"Each entry also keeps how often the term occurs in that document, for scoring."},
+        {on:["counts","pos"],msg:"Positions are stored too when phrase search is needed."}
+      ],
+      metrics:[
+        ["Index bytes per document","Cost and compression","Stable per content type","Grows after adding positions or fields"],
+        ["Postings read per query","The work a query costs","Hundreds to thousands","Millions: a query of very common words"],
+        ["Page-cache hit rate","Whether hot lists stay in memory","95% or more","Falls: the index no longer fits in RAM"],
+        ["Disk read latency","Speed when lists are not cached","Under a few ms on SSD","Rising: disk saturated by merges"]
+      ],
+      fail:"A very common term has a huge list, and reading it is the cost of the query. Stop words, skip pointers and early-stopping methods such as WAND avoid scanning it all. Positions make the index larger, so store them only for fields that need phrases."
+    },
+    shards:{
+      name:"Index shards",h:232,label:"Inside the index shards: coordinator, three shards, replicas and the fetch phase",
+      summary:"No machine holds the whole index. Documents are split over shards; every shard is copied. A query asks all shards at once. Click a shard to look inside.",
+      nodes:[
+        {id:"coord",x:8,y:86,w:112,h:48,t:"Coordinator",sub:"scatter, gather",cls:"acc",note:"Any node can take the query and act as its coordinator. It sends the query out, collects the answers and merges them."},
+        {id:"fetch",x:8,y:168,w:112,h:44,t:"Fetch phase",sub:"text of winners",note:"After merging, only the winning documents are fetched, for their title, snippet and highlights. Fetching nine candidates to show three would waste work."},
+        {id:"s1",x:190,y:30,w:120,h:46,t:"Shard 1",sub:"a third of docs",go:"shard",note:"Holds a third of the documents and a full inverted index of them."},
+        {id:"s2",x:190,y:98,w:120,h:46,t:"Shard 2",sub:"a third of docs",go:"shard",note:"A second slice of the documents."},
+        {id:"s3",x:190,y:166,w:120,h:46,t:"Shard 3",sub:"a third of docs",go:"shard",note:"The last slice."},
+        {id:"rep",x:380,y:98,w:150,h:46,t:"Replicas",sub:"copies of each",note:"Each shard has one or more copies on other machines. Copies add read capacity, protect against a machine failing, and give hedged requests a second place to ask."}
+      ],
+      edges:[["coord","s1"],["coord","s2"],["coord","s3"],["s1","rep"],["s2","rep"],["s3","rep"],["coord","fetch"]],
+      notes:[[380,44,"Where a document lives:","s"],[380,62,"hash(doc id) picks its shard","s"]],
+      steps:[
+        {on:["coord"],msg:"Any node can take the query and act as its coordinator."},
+        {on:["coord","s1","s2","s3"],msg:"Fan out: the query goes to one copy of every shard, all at the same time."},
+        {on:["s1","s2","s3"],msg:"Each shard searches only its own documents and returns its local best matches: ids and scores."},
+        {on:["s2","rep"],msg:"Every shard has copies. They share the read load and take over if a machine fails."},
+        {on:["coord"],msg:"The coordinator merges the lists into the global top results, still using only ids and scores."},
+        {on:["coord","fetch"],msg:"It then fetches the text of the winners only, for snippets and highlights."}
+      ],
+      metrics:[
+        ["Per-shard query time (p99)","Which shard is slow","Close to the median","One shard far above the rest"],
+        ["Slowest-shard time per query","What the query actually waits for","Within the latency target","Climbs as shards are added"],
+        ["Shard size and balance","Evenly sized, not too big or too small","Tens of GB each is a common target; similar sizes","One shard several times larger"],
+        ["Unassigned or lagging replicas","Whether copies exist and are current","Zero","Any shard with no healthy copy"],
+        ["Hot shard load","Whether one shard takes more traffic","Even across shards","One shard much busier"],
+        ["Partial-result rate","Queries that timed out on some shard","Under 0.1%","Rising"]
+      ],
+      fail:"The slowest shard sets the answer time, so one sick machine slows every query. Use replicas, hedged requests, timeouts with partial results, and even shard sizes. Try the <a href=\"#lab-shardtail\">fan-out lab</a> to see how the odds grow with the number of shards. Too many tiny shards waste memory; too few cannot spread the load."
+    },
+    shard:{
+      name:"One shard",h:206,label:"Inside one shard: parse, lookup, match, score and top-K",
+      summary:"A shard answers a query alone, from its own index: find the lists, intersect them, score the matches and keep the best K.",
+      nodes:[
+        {id:"parse",x:8,y:34,w:112,h:48,t:"Parse query",sub:"terms + filters",note:"Turns the query into terms (analyzed) and filters such as a date range or a category."},
+        {id:"look",x:134,y:34,w:112,h:48,t:"Lookup",sub:"postings lists",note:"Finds each term in the dictionary and opens its postings list."},
+        {id:"walk",x:260,y:34,w:112,h:48,t:"Match",sub:"intersect lists",cls:"acc",note:"Walks the sorted lists together to find documents that match. For OR it merges them instead."},
+        {id:"score",x:386,y:34,w:112,h:48,t:"Score",sub:"BM25 per doc",note:"Scores each matching document from term counts, term rarity and document length."},
+        {id:"heap",x:512,y:34,w:112,h:48,t:"Top-K heap",sub:"keep best K",note:"A small heap holds only the K best scores seen so far (for example K = 10 or 100). Millions of matches never need to be sorted."},
+        {id:"cache",x:134,y:138,w:112,h:48,t:"Caches",sub:"hot lists, RAM",note:"The operating system and the engine keep recently used postings lists and filters in memory. Hot terms are served without touching the disk."},
+        {id:"segs",x:260,y:138,w:112,h:48,t:"Segments",sub:"search each one",note:"A shard is made of several segments. The query runs on each and the results are combined, which is why fewer, bigger segments are faster."},
+        {id:"filt",x:386,y:138,w:112,h:48,t:"Filters",sub:"date, category",note:"Filters decide whether a document may appear. They do not affect the score, so their results can be cached and reused."}
+      ],
+      edges:[["parse","look"],["look","walk"],["walk","score"],["score","heap"],["cache","look"],["segs","walk"],["filt","score"]],
+      steps:[
+        {on:["parse"],msg:"Analyze the query into terms and separate out the filters."},
+        {on:["parse","look"],msg:"Look up each term's postings list."},
+        {on:["cache","look"],msg:"Hot lists come from memory, not from disk."},
+        {on:["look","walk"],msg:"Walk the sorted lists together to find documents that contain all the terms."},
+        {on:["segs","walk"],msg:"Do this in every segment of the shard, and combine."},
+        {on:["filt","score"],msg:"Apply filters. They only decide whether a document may appear."},
+        {on:["walk","score"],msg:"Score each match with BM25."},
+        {on:["score","heap"],msg:"Keep only the K best in a heap, then return those ids and scores."}
+      ],
+      metrics:[
+        ["Postings read per query","The work one query costs","Hundreds to thousands","Millions: a very broad query"],
+        ["Cache hit rate","Whether hot data is in memory","95% or more","Falls as the index outgrows RAM"],
+        ["Segments per shard","Fragmentation","A few dozen at most","Hundreds"],
+        ["Local query time (p99)","This shard's contribution","Under about 50 ms","Rising or spiky"],
+        ["CPU and disk reads","Resource headroom","Under about 70%","Saturated during merges"]
+      ],
+      fail:"A shard that must read huge lists, or many tiny segments, answers slowly. Merges, caches and early stopping keep the work per query small. Because the coordinator waits for the slowest shard, one slow shard is everyone's problem."
+    },
+    query:{
+      name:"Query service",h:206,label:"Inside the query service: parse, fix, cache, fan out, merge, re-rank, snippets and respond",
+      summary:"Clean up the query, try the cache, fan out, merge, re-rank, add snippets, and respond. Click Fan out or Re-rank to go deeper.",
+      nodes:[
+        {id:"raw",x:8,y:34,w:112,h:48,t:"Query",sub:"raw text",note:"What the user typed, which may have typos, odd spacing or operators."},
+        {id:"parse",x:134,y:34,w:112,h:48,t:"Parse",sub:"words, phrases",note:"Splits the text into words, quoted phrases, minus signs (exclude) and filters. Applies the same analysis as the index."},
+        {id:"fix",x:260,y:34,w:112,h:48,t:"Fix + expand",sub:"typos, synonyms",note:"Suggests &ldquo;did you mean&rdquo; for misspellings and adds synonyms. A cheap edit-distance lookup over known terms catches most typos."},
+        {id:"cache",x:386,y:34,w:112,h:48,t:"Result cache",sub:"popular queries",note:"Popular queries repeat a lot, so remembering the final result list for them saves most of the work. The cache needs a short lifetime so new content appears."},
+        {id:"fan",x:512,y:34,w:112,h:48,t:"Fan out",sub:"to all shards",cls:"acc",go:"shards",note:"Sends the query to every shard."},
+        {id:"merge",x:512,y:138,w:112,h:48,t:"Merge",sub:"best candidates",note:"Combines the shards' local top lists into one global candidate list."},
+        {id:"rank",x:386,y:138,w:112,h:48,t:"Re-rank",sub:"richer model",cls:"acc",note:"Rescores the best candidates with more signals."},
+        {id:"snip",x:260,y:138,w:112,h:48,t:"Snippets",sub:"highlights",note:"Fetches the text of the winners and cuts out the passage around the matching words, with those words highlighted."},
+        {id:"resp",x:134,y:138,w:112,h:48,t:"Respond",sub:"results page",note:"Returns the results, spelling suggestions and facets (counts by category, price range, brand)."}
+      ],
+      edges:[["raw","parse"],["parse","fix"],["fix","cache"],["cache","fan"],["fan","merge"],["merge","rank"],["rank","snip"],["snip","resp"]],
+      steps:[
+        {on:["raw"],msg:"A user types a query."},
+        {on:["raw","parse"],msg:"Parse it: words, quoted phrases, minus signs and filters."},
+        {on:["parse","fix"],msg:"Fix typos and add synonyms."},
+        {on:["fix","cache"],msg:"Popular queries are answered straight from a cache."},
+        {on:["cache","fan"],msg:"A cache miss goes to every shard."},
+        {on:["fan","merge"],msg:"Merge the shards' results into one candidate list."},
+        {on:["merge","rank"],msg:"Re-rank the best candidates with richer signals."},
+        {on:["rank","snip"],msg:"Fetch text for the winners and cut snippets with the matching words highlighted."},
+        {on:["snip","resp"],msg:"Return the page: results, spelling help and filters."}
+      ],
+      metrics:[
+        ["Latency per stage","Where the time goes","Each stage a small share of the total","One stage growing"],
+        ["Result cache hit rate","Work saved","High for popular queries","Falls after a change to cache keys"],
+        ["Zero-result rate","Searches that find nothing","Low and stable","Rising after a deploy"],
+        ["Timeout and partial rate","Queries missing some shards","Under 0.1%","Rising"],
+        ["Spelling-correction use","How often users take the suggestion","Stable","Sudden change: the suggester broke"],
+        ["Queries per second","Load","Follows the daily pattern","Unexpected spike: a bot or a retry storm"]
+      ],
+      fail:"A query made of very common words, or a very broad filter, touches huge lists and is slow for everyone queued behind it. Cap query length and breadth, and use a timeout that returns partial results rather than nothing."
+    },
+    rank:{
+      name:"Ranker",h:206,label:"Inside the ranker: candidates, features, model, top results, clicks, training and evaluation",
+      summary:"Score a short list of candidates with a model, learn from what users do, and check every change before shipping it.",
+      nodes:[
+        {id:"cand",x:8,y:34,w:112,h:48,t:"Candidates",sub:"about 1,000",note:"Retrieval (BM25 over the inverted index) cheaply narrows billions of documents to roughly a thousand. The ranker never sees the rest."},
+        {id:"feat",x:134,y:34,w:112,h:48,t:"Features",sub:"signals per doc",note:"Numbers about each candidate and the query: BM25 score, freshness, popularity, link or quality score, language, location, and for some products the user's history."},
+        {id:"model",x:260,y:34,w:112,h:48,t:"Model",sub:"learned score",cls:"acc",note:"Combines the features into one score. Many systems use gradient-boosted trees or neural networks trained to rank (learning to rank)."},
+        {id:"top",x:386,y:34,w:112,h:48,t:"Top 10",sub:"+ diversity",note:"Sorts by score, then nudges the list so ten near-identical results do not fill the page."},
+        {id:"serve",x:512,y:34,w:112,h:48,t:"Results",sub:"to the user",note:"The page the user sees, with snippets."},
+        {id:"click",x:386,y:138,w:112,h:48,t:"Clicks",sub:"what users did",note:"Clicks, skips, time spent, and whether the user searched again. Together they say whether the results helped."},
+        {id:"train",x:260,y:138,w:112,h:48,t:"Training",sub:"click labels",note:"Clicks become training labels, after correcting for position bias: a result near the top gets clicked more just for being near the top."},
+        {id:"eval",x:134,y:138,w:112,h:48,t:"Evaluate",sub:"NDCG, A/B test",note:"Offline: score the model on queries with human-judged results using NDCG (a score that rewards good results near the top). Online: run an A/B test against the current ranking before shipping."}
+      ],
+      edges:[["cand","feat"],["feat","model"],["model","top"],["top","serve"],["top","click"],["click","train"],["train","model"],["eval","train"]],
+      steps:[
+        {on:["cand"],msg:"Retrieval hands over about a thousand candidates."},
+        {on:["cand","feat"],msg:"For each candidate, compute features: text match, freshness, popularity, quality, language, location."},
+        {on:["feat","model"],msg:"A model combines the features into a single score."},
+        {on:["model","top"],msg:"Sort by score, then adjust for diversity so near-copies do not fill the page."},
+        {on:["top","serve"],msg:"The results go back to the user."},
+        {on:["top","click"],msg:"Users click, skip, or search again. Those actions are the feedback."},
+        {on:["click","train"],msg:"Clicks become training labels, corrected for position bias."},
+        {on:["eval","train"],msg:"Before shipping a new model, evaluate it offline on judged queries and online with an A/B test."},
+        {on:["train","model"],msg:"The trained model replaces the old one, and the loop repeats."}
+      ],
+      metrics:[
+        ["NDCG at 10 (offline)","Quality on judged queries","At least as good as the current model","Drops after a change"],
+        ["Successful search rate","Searches that end in a click that stays","Stable or rising","Falls after a release"],
+        ["Reformulation rate","Users typing the query again","Stable or falling","Rising: the results were not what they wanted"],
+        ["Abandonment rate","Searches with no click","Stable for the query mix","Rising"],
+        ["Ranker latency","Time to score the candidates","A small share of the total budget","Over its budget"],
+        ["Missing-feature rate","Features that failed to load","Near zero","Any jump"]
+      ],
+      fail:"Ranking changes fail without an error. A feature that silently goes missing, or a model trained on biased clicks, quietly lowers quality. Ship through A/B tests, keep a holdout group, and watch reformulation and abandonment alongside click-through."
+    }
+  }
+};
+LABS.search=function(el){lxDrill(el,DRILL.search)};
 
 var pendingScroll=null;
 function route(){
