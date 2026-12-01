@@ -253,6 +253,9 @@ td code{font-family:var(--font-mono);font-size:.85em;background:var(--code-bg);p
 .lab .nd.e{fill:none;stroke-dasharray:4 3}
 .lab .nd.att{fill:var(--bad-soft);stroke:var(--line)}
 .lab .nd.sq{fill:var(--surface)}
+.nd.wl{fill:var(--ink-faint);stroke:var(--ink-faint)}
+.lab [data-cell]{cursor:pointer}
+.lab [data-cell].wl:hover,.lab [data-cell]:hover{stroke:var(--accent);stroke-width:2}
 .lout:empty{display:none}
 .lin.inl.lwide input{width:15em;max-width:56vw}
 .ltab tr.cur th,.ltab tr.cur td{background:var(--accent-soft)}
@@ -7310,6 +7313,380 @@ DOCS.push(
 ]]
 );
 
+function ARt(x1,y1,x2,y2,c){var dx=x2-x1,dy=y2-y1,l=Math.sqrt(dx*dx+dy*dy)||1,r=function(v){return Math.round(v*10)/10};return AR(r(x1+dx*17/l),r(y1+dy*17/l),r(x2-dx*18/l),r(y2-dy*18/l),c)}
+function ARq(x1,y1,cx,cy,x2,y2,c){var a=Math.atan2(y2-cy,x2-cx),s=8,f=function(v){return v.toFixed(1)};return '<path class="ln '+(c||"")+'" d="M'+x1+' '+y1+' Q'+cx+' '+cy+' '+x2+' '+y2+'"/><path class="ah '+(c||"")+'" d="M'+x2+' '+y2+' L'+f(x2-s*Math.cos(a-0.4))+' '+f(y2-s*Math.sin(a-0.4))+' L'+f(x2-s*Math.cos(a+0.4))+' '+f(y2-s*Math.sin(a+0.4))+' Z"/>'}
+VIS.altopk=function(){
+  var S=[5,1,9,3,7,2,8],x=145,w=50,F=[];
+  function fr(i,h,hi,cap){
+    var s=T(20,52,"stream","s");
+    S.forEach(function(v,k){var c=CL(x+k*w,30,w-4,32,v,k===i?(hi.skip?"bad":"acc"):"");s+=(i>=0&&k>i)?OFF(c):c});
+    s+=T(20,124,"min-heap","b")+T(20,142,"k = 3","s");
+    s+=h.length?HP(h,hi,120,52,220,false):T(320,124,"empty","s","middle");
+    F.push([s,cap]);
+  }
+  fr(-1,[],{},"Top 3 of a stream: keep a min-heap of at most 3. Its root is the cutoff to beat.");
+  fr(0,[5],{0:"acc"},"5: the heap has room. Push.");
+  fr(1,[1,5],{0:"acc"},"1: room left. Push; it sifts up to the root.");
+  fr(2,[1,5,9],{2:"acc"},"9: push. The heap is full at 3 items.");
+  fr(3,[3,5,9],{0:"acc"},"3 > root 1: pop 1, push 3. 1 can never be in the top 3.");
+  fr(4,[5,7,9],{0:"acc",1:"acc"},"7 > root 3: replace the root; 7 sifts down below 5.");
+  fr(5,[5,7,9],{skip:1,0:"acc"},"2 < root 5: below the cutoff. Skip it, no heap work.");
+  fr(6,[7,8,9],{0:"acc",1:"acc"},"8 > root 5: replace; 8 sifts down. The root is now 7.");
+  fr(7,[7,8,9],{0:"ok",1:"ok",2:"ok"},"Top 3 = 9, 8, 7. O(n log k) time and O(k) memory, even for a huge stream.");
+  return FR(F,2.4,224,"Top k: a min-heap of size k keeps the best k seen so far");
+};
+VIS.almed=function(){
+  var S=[5,15,1,3,8,7],x=170,w=50,F=[];
+  function fr(i,lo,hi,med,cap){
+    var s=T(20,52,"stream","s");
+    S.forEach(function(v,k){var c=CL(x+k*w,30,w-4,32,v,k===i?"acc":"");s+=(i>=0&&k>i)?OFF(c):c});
+    s+=T(312,100,"low: max-heap","s","end")+T(328,100,"high: min-heap","s")+ED(320,88,320,158,"d");
+    lo.slice().sort(function(a,b){return b-a}).forEach(function(v,j){s+=CL(312-(j+1)*48+4,112,44,34,v,j===0?"acc":"")});
+    hi.slice().sort(function(a,b){return a-b}).forEach(function(v,j){s+=CL(328+j*48,112,44,34,v,j===0?"acc":"")});
+    if(med!=="") s+=T(320,186,"median "+med,"b","middle");
+    F.push([s,cap]);
+  }
+  fr(-1,[],[],"","Running median: low half in a max-heap, high half in a min-heap. The tops meet.");
+  fr(0,[5],[],"5","5 goes to low. Odd count: the median is low's top, 5.");
+  fr(1,[5],[15],"10","15 > 5 goes to high. Even count: (5 + 15) / 2 = 10.");
+  fr(2,[1,5],[15],"5","1 goes to low. Low has one extra: median 5.");
+  fr(3,[1,3],[5,15],"4","3 goes to low; low is 2 bigger, so its top 5 moves to high. (3 + 5) / 2 = 4.");
+  fr(4,[1,3,5],[8,15],"5","8 goes to high; high is now bigger, so its top 5 moves back. Median 5.");
+  fr(5,[1,3,5],[7,8,15],"6","7 goes to high. Equal sizes: (5 + 7) / 2 = 6. Each add is O(log n).");
+  return FR(F,2.6,226,"Running median: two heaps split the numbers into a low half and a high half");
+};
+var KP={A:[80,56],B:[80,156],C:[240,56],D:[240,156],E:[400,106],F:[560,106]},KE=[["A","C"],["B","C"],["B","D"],["C","E"],["D","E"],["E","F"]];
+VIS.alkahn=function(){
+  var F=[],I0={A:0,B:0,C:2,D:1,E:2,F:1};
+  function I(o){return Object.assign({},I0,o)}
+  function fr(ind,gone,act,cur,q,out,cap){
+    var s="";
+    KE.forEach(function(e){var a=KP[e[0]],b=KP[e[1]],k=e[0]+e[1],ar=ARt(a[0],a[1],b[0],b[1],act.indexOf(k)>=0?"acc":"");s+=(gone.indexOf(k)>=0&&act.indexOf(k)<0)?OFF(ar):ar});
+    for(var n in KP){
+      var p=KP[n];
+      s+=ND(p[0],p[1],n,n===cur?"acc":out.indexOf(n)>=0?"ok":q.indexOf(n)>=0?"ov":"");
+      s+=T(p[0],p[1]>120?p[1]+34:p[1]-25,"in "+ind[n],"s","middle");
+    }
+    s+=T(20,231,"queue","b");q.forEach(function(v,k){s+=CL(96+k*40,212,34,28,v,"")});
+    s+=T(20,269,"order","b");out.forEach(function(v,k){s+=CL(96+k*40,250,34,28,v,"ok")});
+    F.push([s,cap]);
+  }
+  var G1=["AC"],G2=G1.concat(["BC","BD"]),G3=G2.concat(["CE"]),G4=G3.concat(["DE"]),G5=G4.concat(["EF"]);
+  fr(I({}),[],[],"",["A","B"],[],"Kahn: count incoming arrows (in). A and B have 0, so they start the queue.");
+  fr(I({C:1}),G1,["AC"],"A",["B"],["A"],"Pop A into the order and remove its arrows: C drops to 1.");
+  fr(I({C:0,D:0}),G2,["BC","BD"],"B",["C","D"],["A","B"],"Pop B. C and D drop to 0, so both join the queue.");
+  fr(I({C:0,D:0,E:1}),G3,["CE"],"C",["D"],["A","B","C"],"Pop C. E drops to 1: it still waits for D.");
+  fr(I({C:0,D:0,E:0}),G4,["DE"],"D",["E"],["A","B","C","D"],"Pop D. E drops to 0: queue it.");
+  fr(I({C:0,D:0,E:0,F:0}),G5,["EF"],"E",["F"],["A","B","C","D","E"],"Pop E. F drops to 0.");
+  fr(I({C:0,D:0,E:0,F:0}),G5,[],"",[],["A","B","C","D","E","F"],"All 6 placed. If fewer than V come out, the rest sit on a cycle. O(V + E).");
+  return FR(F,2.6,306,"Kahn's algorithm: repeatedly take a node with no remaining prerequisites");
+};
+VIS.altopodfs=function(){
+  var F=[];
+  function fr(col,stk,fin,lab,cyc,cap){
+    var s="";
+    KE.forEach(function(e){var a=KP[e[0]],b=KP[e[1]];s+=ARt(a[0],a[1],b[0],b[1],"")});
+    if(cyc) s+=ARq(546,96,420,0,257,51,"bad");
+    for(var n in KP) s+=ND(KP[n][0],KP[n][1],n,col[n]==="g"?"acc":col[n]==="b"?"ok":col[n]==="x"?"bad":"");
+    s+=T(20,231,"call stack","b");stk.forEach(function(v,k){s+=CL(110+k*40,212,34,28,v,"acc")});
+    s+=T(20,269,lab,"b");fin.forEach(function(v,k){s+=CL(110+k*40,250,34,28,v,"ok")});
+    F.push([s,cap]);
+  }
+  var B4={A:"b",C:"b",E:"b",F:"b"},B6={A:"b",B:"b",C:"b",D:"b",E:"b",F:"b"};
+  fr({A:"g"},["A"],[],"finished",0,"DFS: a node is gray while its call is open, green once it finishes.");
+  fr({A:"g",C:"g",E:"g",F:"g"},["A","C","E","F"],[],"finished",0,"A → C → E → F, going deeper each time. F has no arrows out.");
+  fr(B4,[],["F","E","C","A"],"finished",0,"F finishes first, then E, C and A. Record each one as it finishes.");
+  fr(B6,[],["F","E","C","A","D","B"],"finished",0,"Start B. C is already green: skip. B → D; D → E is green. D, then B finish.");
+  fr(B6,[],["B","D","A","C","E","F"],"order",0,"Reverse the finish list: B, D, A, C, E, F. Every arrow points forward.");
+  fr({A:"g",C:"x",E:"g",F:"g"},["A","C","E","F"],[],"finished",1,"Add F → C. From F, C is still gray (on the stack): a back edge, so a cycle.");
+  return FR(F,2.8,306,"Topological sort by DFS: reverse the finish order; an edge to a gray node is a cycle");
+};
+VIS.algrid=function(){
+  var G=["..#....#.","..#..#.#.","S.#..#..E",".....#...","..#......"],R=5,C=9,c=36,x0=158,y0=12,F=[];
+  var dist={},prev={},q=[[2,0]],K=function(r,cc){return r+","+cc};dist[K(2,0)]=0;
+  while(q.length){var u=q.shift();[[0,1],[1,0],[-1,0],[0,-1]].forEach(function(d){var r=u[0]+d[0],cc=u[1]+d[1];if(r>=0&&r<R&&cc>=0&&cc<C&&G[r][cc]!=="#"&&dist[K(r,cc)]==null){dist[K(r,cc)]=dist[K(u[0],u[1])]+1;prev[K(r,cc)]=K(u[0],u[1]);q.push([r,cc])}})}
+  var D=dist[K(2,8)],path={},x=K(2,8);while(x){path[x]=1;x=prev[x]}
+  function fr(d,showPath,cap){
+    var s="";
+    for(var r=0;r<R;r++) for(var cc=0;cc<C;cc++){
+      var k=K(r,cc),ch=G[r][cc],X=x0+cc*c,Y=y0+r*c,dd=dist[k],cl="",lab="";
+      if(ch==="#") cl="wl";
+      else if(showPath){cl=path[k]?"acc":"";lab=dd}
+      else if(dd!=null&&dd<=d){cl=dd===d?"acc":"ok";lab=dd}
+      if(ch==="S"){lab="S";cl+=" ov"}
+      if(ch==="E"){lab=(dd!=null&&dd<=d&&!showPath)?dd:"E";cl+=" ov"}
+      s+=CL(X,Y,c-2,c-2,"",cl)+(lab===""||lab==null?"":T(X+c/2-1,Y+c/2+4,lab,"s","middle"));
+    }
+    F.push([s,cap]);
+  }
+  fr(0,false,"BFS from S. The queue spreads one ring of cells at a time; the number is the step count.");
+  var step=Math.ceil(D/6);
+  for(var d=step;d<D;d+=step) fr(d,false,"Ring "+d+": every open cell "+d+" steps from S. Walls block the spread.");
+  fr(D,false,"E reached at step "+D+". BFS reaches every cell first by a shortest route.");
+  fr(D,true,"Walk back from E along "+(D-1)+", "+(D-2)+", "+(D-3)+" … to rebuild the path. O(rows × cols).");
+  return FR(F,2.2,230,"Grid BFS: cells are nodes; the search spreads in rings, so the first arrival is the shortest");
+};
+VIS.alisland=function(){
+  var G=["1100011001","1001001001","0011100011","0001001000"],R=4,C=10,c=40,x0=120,y0=12,F=[],id={},isl=[];
+  for(var r=0;r<R;r++) for(var cc=0;cc<C;cc++){
+    if(G[r][cc]!=="1"||id[r*C+cc]) continue;
+    var n=isl.length+1,st=[[r,cc]],cells=[];id[r*C+cc]=n;
+    while(st.length){var u=st.pop();cells.push(u);[[0,1],[1,0],[-1,0],[0,-1]].forEach(function(d){var a=u[0]+d[0],b=u[1]+d[1];if(a>=0&&a<R&&b>=0&&b<C&&G[a][b]==="1"&&!id[a*C+b]){id[a*C+b]=n;st.push([a,b])}})}
+    isl.push({r:r,c:cc,cells:cells});
+  }
+  function fr(upto,cap){
+    var s="";
+    for(var r=0;r<R;r++) for(var cc=0;cc<C;cc++){
+      var X=x0+cc*c,Y=y0+r*c,k=id[r*C+cc];
+      if(G[r][cc]!=="1"){s+=OFF(CL(X,Y,c-2,c-2,"",""));continue}
+      s+=CL(X,Y,c-2,c-2,k<=upto?k:"",k<=upto?(k===upto?"acc":"ok"):"ov");
+    }
+    F.push([s,cap]);
+  }
+  fr(0,"Count islands: scan every cell. Each unvisited land cell starts a flood fill.");
+  isl.forEach(function(o,j){fr(j+1,"Island "+(j+1)+": DFS from ("+o.r+", "+o.c+") floods its "+o.cells.length+" connected land cell"+(o.cells.length>1?"s":"")+".")});
+  fr(isl.length+1,isl.length+" islands. Each cell is visited once: O(rows × cols).");
+  return FR(F,2.4,206,"Number of islands: a flood fill from each unvisited land cell, counting the starts");
+};
+VIS.almono=function(){
+  var A=[2,7,3,1,5,8],x=170,w=50,F=[];
+  function fr(i,stk,ans,pop,cap){
+    var s=T(20,52,"nums","s")+T(20,102,"next greater","s")+T(20,160,"stack","s")+T(20,176,"bottom → top","s");
+    A.forEach(function(v,k){
+      s+=CL(x+k*w,30,w-4,32,v,k===i?"acc":"");
+      s+=CL(x+k*w,80,w-4,32,ans[k]==null?"":ans[k],pop.indexOf(k)>=0?"ok":"");
+    });
+    stk.forEach(function(j,k){s+=CL(x+k*w,138,w-4,32,A[j],"")});
+    F.push([s,cap]);
+  }
+  fr(-1,[],{},[],"Next greater element: a stack holds the items still waiting for a bigger one.");
+  fr(0,[0],{},[],"2: nothing is waiting. Push it.");
+  fr(1,[1],{0:7},[0],"7 beats 2: pop 2, whose answer is 7. Push 7.");
+  fr(2,[1,2],{0:7},[],"3 < 7: push. Values in the stack only go down from bottom to top.");
+  fr(3,[1,2,3],{0:7},[],"1 < 3: push.");
+  fr(4,[1,4],{0:7,2:5,3:5},[3,2],"5 beats 1 and 3: pop both; their answer is 5. 7 is bigger: stop. Push 5.");
+  fr(5,[5],{0:7,1:8,2:5,3:5,4:8},[4,1],"8 beats 5 and 7: pop both. Push 8.");
+  fr(6,[],{0:7,1:8,2:5,3:5,4:8,5:"−1"},[5],"8 is never beaten: −1. Each item is pushed once and popped once: O(n).");
+  return FR(F,2.4,214,"Monotonic stack: each new value resolves every smaller value still waiting on the stack");
+};
+VIS.alkrus=function(){
+  var P={A:[70,110],B:[200,36],C:[200,184],D:[360,110],E:[510,36],F:[510,184]},
+    E=[["E","F",1],["B","C",2],["A","C",3],["D","F",3],["A","B",4],["B","D",5],["C","D",6],["D","E",7],["B","E",8]],F=[];
+  function fr(k,take,rej,cap){
+    var s="",inT={};
+    E.forEach(function(e,i){
+      var a=P[e[0]],b=P[e[1]],tk=take.indexOf(i)>=0,rj=rej.indexOf(i)>=0,c=i===k?(rj?"bad":"acc"):tk?"ok":"",l=EDt(a[0],a[1],b[0],b[1],c);
+      s+=(rj&&i!==k)?OFF(l):l;
+      var mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;
+      s+=a[0]===b[0]?T(mx+8,my+4,e[2],"b"):T(mx,my-7,e[2],"b","middle");
+      if(tk){inT[e[0]]=1;inT[e[1]]=1}
+    });
+    for(var n in P) s+=ND(P[n][0],P[n][1],n,inT[n]?"ok":"");
+    s+=T(24,218,"edges sorted by weight","s");
+    E.forEach(function(e,i){var tk=take.indexOf(i)>=0,rj=rej.indexOf(i)>=0;s+=CL(24+i*66,226,60,26,e[0]+e[1]+" "+e[2],i===k?(rj?"bad":"acc"):tk?"ok":rj?"bad":"")});
+    F.push([s,cap]);
+  }
+  fr(-1,[],[],"Kruskal: sort the edges by weight, then take each one that joins two separate groups.");
+  fr(0,[0],[],"EF 1: E and F are in different groups. Take it.");
+  fr(1,[0,1],[],"BC 2: take it.");
+  fr(2,[0,1,2],[],"AC 3: A joins the B, C group. Take it.");
+  fr(3,[0,1,2,3],[],"DF 3: D joins E, F. Take it.");
+  fr(4,[0,1,2,3],[4],"AB 4: A and B are already connected. It would close a cycle: skip.");
+  fr(5,[0,1,2,3,5],[4],"BD 5 joins the two groups. 5 edges for 6 nodes: the tree is complete.");
+  fr(-1,[0,1,2,3,5],[4],"Total 1 + 2 + 3 + 3 + 5 = 14. Union-find checks the groups; sorting makes it O(E log E).");
+  return FR(F,2.6,294,"Kruskal's algorithm: cheapest edges first, skipping any that would close a cycle");
+};
+VIS.alpre=function(){
+  var A=[3,1,4,1,5,9,2],Pp=[0,3,4,8,9,14,23,25],w=56,x=124,F=[];
+  function fr(nP,ha,hp,cap){
+    var s=T(20,52,"a","b")+T(20,132,"P","b");
+    A.forEach(function(v,k){s+=CL(x+k*w,30,w-4,34,v,ha[k]||"")+IX(x+k*w,80,w-4,k)});
+    Pp.forEach(function(v,k){var px=x-w/2+k*w;s+=CL(px,110,w-4,34,k<nP?v:"",hp[k]||"")+IX(px,160,w-4,k)});
+    F.push([s,cap]);
+  }
+  fr(1,{},{0:"acc"},"Prefix sums: P[i] is the sum of the first i items. P[0] = 0.");
+  fr(4,{2:"acc"},{2:"ok",3:"acc"},"P[i + 1] = P[i] + a[i]: P[3] = 4 + 4 = 8. One pass builds it, O(n).");
+  fr(8,{},{},"Built. P has one more slot than a.");
+  fr(8,{2:"acc",3:"acc",4:"acc",5:"acc"},{2:"ok",6:"ok"},"Sum of a[2..5] = P[6] − P[2] = 23 − 4 = 19. Any range costs O(1).");
+  fr(8,{2:"acc",3:"acc",4:"acc"},{2:"ok",5:"ok"},"k = 10: at P = 14, a hash map finds an earlier P = 4. So a[2..4] sums to 10.");
+  return FR(F,2.8,210,"Prefix sums: build once, then any range sum is a subtraction");
+};
+
+DOCS.push(
+["sd-al-heap","Heap patterns","top k, k-way merge, running median, scheduling","altopk",[
+  ["Animation: top k with a size-k heap",vis("altopk")],
+  ["Animation: running median with two heaps",vis("almed")],
+  ["Patterns",
+    table(["Pattern","The heap holds","Cost"],[
+      ["Top k largest","min-heap of size k; pop when it grows past k","O(n log k)"],
+      ["K-th largest","the same heap; the answer is its root","O(n log k)"],
+      ["K closest points","max-heap of size k keyed on distance","O(n log k)"],
+      ["Merge k sorted lists","(value, list, index) of each list&rsquo;s next item","O(N log k)"],
+      ["Running median","max-heap for the low half, min-heap for the high half","O(log n) per add"],
+      ["Meeting rooms: minimum rooms","min-heap of end times; reuse a room if its end &le; the next start","O(n log n)"],
+      ["Task scheduler, CPU jobs","max-heap by remaining count or priority","O(n log n)"],
+      ["Dijkstra, Prim, A*","(cost, node)","O((V + E) log V)"]
+    ])],
+  ["Heap, sort or quickselect?",
+    ul([
+      "Only the top k of n: a heap costs O(n log k) instead of O(n log n), and it works on a stream that never ends.",
+      "Everything in order once: just sort.",
+      "Quickselect finds the k-th in O(n) on average, but it needs the whole array in memory and reorders it.",
+      "Heapify a list in O(n); n separate pushes cost O(n log n).",
+      "Python&rsquo;s <code>heapq</code> is a min-heap: push <code>-x</code> for a max-heap, and push <code>(priority, counter, item)</code> so ties never compare the items."
+    ])],
+  ["Code",codeBlk(["import heapq", "", "def top_k(nums, k):                  # k largest, O(n log k)", "    h = []", "    for x in nums:", "        heapq.heappush(h, x)", "        if len(h) > k:", "            heapq.heappop(h)         # drop the smallest", "    return sorted(h, reverse=True)", "", "def merge_k(lists):                  # O(N log k)", "    h = [(l[0], i, 0) for i, l in enumerate(lists) if l]", "    heapq.heapify(h)", "    out = []", "    while h:", "        v, i, j = heapq.heappop(h)", "        out.append(v)", "        if j + 1 < len(lists[i]):", "            heapq.heappush(h, (lists[i][j + 1], i, j + 1))", "    return out", "", "class Median:                        # add O(log n), median O(1)", "    def __init__(self):", "        self.lo, self.hi = [], []    # lo is a max-heap (negated)", "    def add(self, x):", "        if not self.lo or x <= -self.lo[0]:", "            heapq.heappush(self.lo, -x)", "        else:", "            heapq.heappush(self.hi, x)", "        if len(self.lo) > len(self.hi) + 1:          # rebalance", "            heapq.heappush(self.hi, -heapq.heappop(self.lo))", "        elif len(self.hi) > len(self.lo):", "            heapq.heappush(self.lo, -heapq.heappop(self.hi))", "    def median(self):", "        if len(self.lo) > len(self.hi):", "            return -self.lo[0]", "        return (-self.lo[0] + self.hi[0]) / 2"])],
+  ["Say it",
+    ul([
+      "&ldquo;For the top k I keep a min-heap of size k. Anything below its root can be ignored, so it is O(n log k) with O(k) memory.&rdquo;",
+      "&ldquo;For a running median I keep two heaps whose tops meet in the middle and rebalance so their sizes differ by at most one.&rdquo;"
+    ])]
+]],
+
+["sd-al-topo","Topological sort","Kahn&rsquo;s in-degree queue, DFS finish order, cycle detection","alkahn",[
+  ["Animation: Kahn&rsquo;s algorithm",vis("alkahn")],
+  ["Animation: DFS order and cycles",vis("altopodfs")],
+  ["Kahn or DFS",
+    table(["","Kahn (BFS)","DFS"],[
+      ["Idea","take nodes with no remaining prerequisites","reverse of the finish order"],
+      ["Keeps","in-degree counts and a queue","three colors and the call stack"],
+      ["Cycle check","fewer than V nodes come out","an edge into a gray node"],
+      ["Extras","a min-heap instead of the queue gives the smallest order; each round of the queue is one parallel stage","fits recursion; the same idea finds strongly connected parts (Tarjan, Kosaraju)"],
+      ["Cost","O(V + E)","O(V + E)"]
+    ])],
+  ["Where it shows up",
+    table(["Problem","Nodes","Arrow means"],[
+      ["Course schedule: can you finish, and in what order?","courses","prerequisite &rarr; course"],
+      ["Build systems, package installs","targets, packages","dependency &rarr; dependent"],
+      ["Spreadsheet recalculation","cells","referenced cell &rarr; formula cell"],
+      ["Alien dictionary","letters","first differing letter of two adjacent words"],
+      ["Minimum semesters, parallel stages","tasks","Kahn level by level: each round is one stage"],
+      ["Longest or shortest path in a DAG","any DAG","relax edges in topological order: O(V + E), negative weights allowed"]
+    ])],
+  ["Details",
+    ul([
+      "The order is not unique. Any order where every arrow points forward is correct.",
+      "Only a DAG has one. A cycle means no valid order, so report it instead of looping.",
+      "Undirected graphs need a different cycle check: a visited neighbor that is not the parent, or union-find.",
+      "Recursive DFS on a long chain can hit Python&rsquo;s recursion limit; Kahn has no recursion."
+    ])],
+  ["Code",codeBlk(["from collections import deque", "", "def kahn(n, edges):                  # edge (a, b): a before b", "    out, indeg = [[] for _ in range(n)], [0] * n", "    for a, b in edges:", "        out[a].append(b)", "        indeg[b] += 1", "    q = deque(i for i in range(n) if indeg[i] == 0)", "    order = []", "    while q:", "        u = q.popleft()", "        order.append(u)", "        for v in out[u]:", "            indeg[v] -= 1", "            if indeg[v] == 0:", "                q.append(v)", "    return order if len(order) == n else None    # None: cycle", "", "def topo_dfs(n, out):", "    WHITE, GRAY, BLACK = 0, 1, 2", "    color, order = [WHITE] * n, []", "    def visit(u):", "        color[u] = GRAY", "        for v in out[u]:", "            if color[v] == GRAY:", "                raise ValueError(\"cycle\")      # back edge", "            if color[v] == WHITE:", "                visit(v)", "        color[u] = BLACK", "        order.append(u)                        # finished", "    for u in range(n):", "        if color[u] == WHITE:", "            visit(u)", "    return order[::-1]"])],
+  ["Say it",
+    ul([
+      "&ldquo;Kahn&rsquo;s algorithm: queue every node with in-degree 0, pop one, and decrement its neighbors. If not every node comes out, there is a cycle.&rdquo;",
+      "&ldquo;Each node and edge is handled once, so it is O(V + E).&rdquo;"
+    ])]
+]],
+
+["sd-al-grid","Grid BFS & DFS","shortest path in a maze, islands, multi-source BFS, flood fill","algrid",[
+  ["Animation: BFS through a maze",vis("algrid")],
+  ["Animation: counting islands",vis("alisland")],
+  ["Problems",
+    table(["Problem","Technique","Note"],[
+      ["Shortest path in a maze","BFS from the start","the first time you reach the exit is the minimum"],
+      ["Number of islands, flood fill","DFS or BFS from each unvisited land cell","the number of starts is the answer"],
+      ["Rotting oranges, walls and gates","multi-source BFS: queue every source at step 0","one pass, O(rows &times; cols)"],
+      ["Distance to the nearest X, for every cell","multi-source BFS from all X at once","not one BFS per cell"],
+      ["Shortest path with up to k walls broken","BFS over (row, col, breaks left)","the state carries the extra variable"],
+      ["Surrounded regions, Pacific-Atlantic","search inward from the border","whatever the border reaches survives"],
+      ["Cells with costs","Dijkstra; 0-1 BFS when costs are 0 or 1","plain BFS assumes every step costs the same"]
+    ])],
+  ["Grid tips",
+    ul([
+      "Each cell is a node with up to 4 neighbors: <code>for dr, dc in ((1,0), (-1,0), (0,1), (0,-1))</code>.",
+      "Mark a cell visited when you push it, not when you pop it, or it gets queued many times.",
+      "Bounds check first: <code>0 &lt;= r &lt; R and 0 &lt;= c &lt; C</code>.",
+      "Recursive DFS on a 1000 &times; 1000 grid overflows Python&rsquo;s stack; use an explicit stack or BFS.",
+      "If you are allowed to change the grid, overwrite visited land instead of keeping a visited set."
+    ])],
+  ["Code",codeBlk(["from collections import deque", "", "def shortest(grid, start, end):      # '#' is a wall", "    R, C = len(grid), len(grid[0])", "    q, dist = deque([start]), {start: 0}", "    while q:", "        r, c = q.popleft()", "        if (r, c) == end:", "            return dist[(r, c)]", "        for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):", "            nr, nc = r + dr, c + dc", "            if 0 <= nr < R and 0 <= nc < C and grid[nr][nc] != '#':", "                if (nr, nc) not in dist:", "                    dist[(nr, nc)] = dist[(r, c)] + 1   # mark on push", "                    q.append((nr, nc))", "    return -1", "", "def islands(grid):                   # grid of '1' and '0'", "    R, C, count = len(grid), len(grid[0]), 0", "    for r in range(R):", "        for c in range(C):", "            if grid[r][c] != '1':", "                continue", "            count += 1", "            grid[r][c] = '0'", "            stack = [(r, c)]", "            while stack:", "                i, j = stack.pop()", "                for a, b in ((i+1, j), (i-1, j), (i, j+1), (i, j-1)):", "                    if 0 <= a < R and 0 <= b < C and grid[a][b] == '1':", "                        grid[a][b] = '0'", "                        stack.append((a, b))", "    return count"])],
+  ["Say it",
+    ul([
+      "&ldquo;Each cell is a node with four edges, so BFS is O(rows &times; cols) and gives the fewest steps.&rdquo;",
+      "&ldquo;With many sources I put all of them in the queue at distance 0 and run one BFS.&rdquo;"
+    ])]
+]],
+
+["sd-al-mono","Monotonic stack","next greater element, daily temperatures, largest rectangle","almono",[
+  ["Animation: next greater element",vis("almono")],
+  ["When to use it",
+    table(["Problem","The stack keeps","Pop when"],[
+      ["Next greater element, daily temperatures","decreasing values, waiting for a bigger one","the new value is bigger: the top&rsquo;s answer is the new value"],
+      ["Next smaller element","increasing values","the new value is smaller"],
+      ["Previous greater or smaller","the same stacks","after popping, the top left on the stack is the answer"],
+      ["Stock span","decreasing prices with their spans","the new price is &ge; the top: absorb its span"],
+      ["Largest rectangle in a histogram","increasing heights","a shorter bar arrives: the popped bar&rsquo;s rectangle ends here"],
+      ["Trapping rain water","decreasing heights","a taller bar arrives: water fills above the popped bar"],
+      ["Remove k digits for the smallest number","increasing digits","the new digit is smaller and k &gt; 0"],
+      ["Sliding window maximum","a decreasing deque","pop the back while smaller; pop the front when it leaves the window"]
+    ])],
+  ["Why it is O(n)",
+    ul([
+      "Each index is pushed once and popped at most once: 2n operations in total, even with the inner while loop.",
+      "Store indexes, not values: widths and distances need positions.",
+      "Brute force is O(n&sup2;): for each item, scan right until something bigger appears."
+    ])],
+  ["Code",codeBlk(["def next_greater(nums):              # -1 when there is none", "    ans, stack = [-1] * len(nums), []    # stack holds indexes", "    for i, x in enumerate(nums):", "        while stack and nums[stack[-1]] < x:", "            ans[stack.pop()] = x", "        stack.append(i)", "    return ans", "", "def largest_rectangle(h):", "    best, stack = 0, []              # indexes, heights increasing", "    for i, x in enumerate(h + [0]):  # the 0 flushes the stack", "        while stack and h[stack[-1]] > x:", "            height = h[stack.pop()]", "            left = stack[-1] + 1 if stack else 0", "            best = max(best, height * (i - left))", "        stack.append(i)", "    return best"])],
+  ["Say it",
+    ul([
+      "&ldquo;I keep a stack of indexes still waiting for a bigger value; each new value resolves every smaller one it beats.&rdquo;",
+      "&ldquo;Every index is pushed and popped at most once, so it is O(n) despite the nested loop.&rdquo;"
+    ])]
+]],
+
+["sd-al-mst","Minimum spanning tree","Kruskal with union-find, Prim with a heap","alkrus",[
+  ["Animation: Kruskal",vis("alkrus")],
+  ["Kruskal or Prim",
+    table(["","Kruskal","Prim"],[
+      ["Idea","the cheapest edge anywhere that joins two different groups","the cheapest edge leaving the tree built so far"],
+      ["Keeps","edges sorted by weight, plus union-find","a min-heap of (weight, node)"],
+      ["Cost","O(E log E)","O(E log V)"],
+      ["Best for","sparse graphs, an edge list","dense graphs, an adjacency list"]
+    ])],
+  ["Facts",
+    ul([
+      "A spanning tree of V nodes has exactly V &minus; 1 edges and no cycle.",
+      "Cut property: the cheapest edge crossing any split of the nodes is always safe to take. Both algorithms rely on it.",
+      "Not the same as shortest paths: an MST minimizes the total weight, not the distance from one node.",
+      "Uses: the cheapest network, road or cable layout; clustering (stop k &minus; 1 edges early); an approximate travelling salesman tour.",
+      "On a disconnected graph Kruskal returns a forest, so check the edge count."
+    ])],
+  ["Code",codeBlk(["def kruskal(n, edges):               # edges: (w, a, b)", "    parent = list(range(n))", "    def find(x):", "        while parent[x] != x:", "            parent[x] = parent[parent[x]]    # path halving", "            x = parent[x]", "        return x", "    total, used = 0, []", "    for w, a, b in sorted(edges):", "        ra, rb = find(a), find(b)", "        if ra != rb:                 # different groups: no cycle", "            parent[ra] = rb", "            total += w", "            used.append((a, b, w))", "            if len(used) == n - 1:", "                break", "    return total, used", "", "import heapq", "", "def prim(n, adj, start=0):           # adj[u] = [(v, w), ...]", "    seen, total = set(), 0", "    pq = [(0, start)]", "    while pq and len(seen) < n:", "        w, u = heapq.heappop(pq)", "        if u in seen:", "            continue                 # stale entry", "        seen.add(u)", "        total += w", "        for v, wv in adj[u]:", "            if v not in seen:", "                heapq.heappush(pq, (wv, v))", "    return total"])],
+  ["Say it",
+    ul([
+      "&ldquo;Kruskal: sort the edges and take each one that joins two components, checked with union-find. O(E log E).&rdquo;",
+      "&ldquo;Prim grows one tree with a heap of edges leaving it, like Dijkstra but keyed on the edge weight alone.&rdquo;"
+    ])]
+]],
+
+["sd-al-prefix","Prefix sums","range sums in O(1), subarray sum equals k, difference arrays","alpre",[
+  ["Animation",vis("alpre")],
+  ["Patterns",
+    table(["Problem","Trick","Cost"],[
+      ["Sum of a[l..r], many queries","P[r + 1] &minus; P[l]","O(n) build, O(1) per query"],
+      ["Count subarrays that sum to k","hash map of how often each P has appeared; add count[P &minus; k]","O(n)"],
+      ["Longest subarray that sums to k","hash map of the first index of each P","O(n)"],
+      ["Subarray sums divisible by k","count each P mod k","O(n)"],
+      ["Equal numbers of 0s and 1s","count 0 as &minus;1, then look for equal P values","O(n)"],
+      ["Many range additions, read once at the end","difference array: d[l] += v, d[r + 1] &minus;= v, then prefix-sum it","O(n + q)"],
+      ["2-D region sums","P[r][c] with inclusion-exclusion","O(1) per query"],
+      ["Product of all except self","prefix products times suffix products","O(n)"]
+    ])],
+  ["Notes",
+    ul([
+      "Make P one longer than the array with P[0] = 0; that removes the special case for l = 0.",
+      "Works with negative numbers, where a sliding window does not: a window needs all-positive values.",
+      "Updates between queries? Use a Fenwick tree or segment tree (see Data structures)."
+    ])],
+  ["Code",codeBlk(["from itertools import accumulate", "from collections import defaultdict", "", "a = [3, 1, 4, 1, 5, 9, 2]", "P = [0] + list(accumulate(a))        # [0, 3, 4, 8, 9, 14, 23, 25]", "", "def range_sum(l, r):                 # inclusive, O(1)", "    return P[r + 1] - P[l]", "", "def count_sum_k(nums, k):            # subarrays summing to k, O(n)", "    seen, s, count = defaultdict(int), 0, 0", "    seen[0] = 1", "    for x in nums:", "        s += x", "        count += seen[s - k]", "        seen[s] += 1", "    return count", "", "def apply_ranges(n, updates):        # difference array", "    d = [0] * (n + 1)", "    for l, r, v in updates:", "        d[l] += v", "        d[r + 1] -= v", "    return list(accumulate(d))[:n]"])],
+  ["Say it",
+    ul([
+      "&ldquo;I precompute prefix sums in O(n), so every range sum is one subtraction.&rdquo;",
+      "&ldquo;For subarrays summing to k I store how often each prefix sum appeared, then look up the current sum minus k.&rdquo;"
+    ])]
+]]
+);
+
 DOCS.push(
 ["sd-w-url","Walkthrough: URL shortener","short codes, redirects, ID generation, caching, analytics","url",[
   ["Animation: a redirect",vis("url")],
@@ -8410,7 +8787,7 @@ var DGROUPS=[
   ["Messaging, APIs & networking",["sd-async","sd-v-queue","sd-api","sd-http","sd-net","sd-proto"]],
   ["Modularity & splitting services",["sd-modular","sd-split","sd-micro"]],
   ["Data structures: what you can do",["sd-ds-linear","sd-ds-hash","sd-ds-heap","sd-ds-bst","sd-ds-btree","sd-ds-trie","sd-ds-range","sd-ds-uf","sd-ds-graph"]],
-  ["Algorithms: how they work",["sd-al-pick","sd-al-sort","sd-al-bsearch","sd-al-twoptr","sd-al-greedy","sd-al-dp","sd-al-dijkstra","sd-al-backtrack"]],
+  ["Algorithms: how they work",["sd-al-pick","sd-al-sort","sd-al-bsearch","sd-al-twoptr","sd-al-greedy","sd-al-dp","sd-al-dijkstra","sd-al-backtrack","sd-al-heap","sd-al-topo","sd-al-grid","sd-al-mono","sd-al-mst","sd-al-prefix"]],
   ["Web, auth & network",["sd-web","sd-auth","sd-tls","sd-netdesign","sd-security"]],
   ["Reliability & deployment",["sd-reliability","sd-retry","sd-v-fault","sd-v-region","sd-v-bg","sd-v-eks","sd-arch","sd-v-qps"]],
   ["Specialised systems",["sd-geo","sd-video","sd-upload"]],
@@ -8420,9 +8797,9 @@ var DGROUPS=[
   ["Put it together",["sd-structures","sd-classics"]]
 ];
 var SUGGEST=["concurrency vs parallelism","binary search","reverse a string","hash map","sort by key","itertools","functools","lru_cache","closure","decorator","generator","lambda","try catch","bfs","heap","two pointers","type check"];
-var DSUGGEST=["try it","sorting","binary search","sliding window","dynamic programming","dijkstra","backtracking","concurrency vs parallelism","B-tree","B+ tree","AVL tree","heap","trie","union find","segment tree","BFS DFS","hash map","monolith to microservices","modular monolith","strangler fig","URL shortener","news feed","chat","SOLID","design patterns","parking lot","LRU cache","CAP theorem","retries","JWT","cookies","TLS","load balancer","cache","CDN","rate limit","DynamoDB","gRPC","protobuf","large file upload","geohash","blue green","kafka"];
+var DSUGGEST=["try it","sorting","binary search","sliding window","dynamic programming","dijkstra","backtracking","topological sort","top k heap","monotonic stack","minimum spanning tree","prefix sums","concurrency vs parallelism","B-tree","B+ tree","AVL tree","heap","trie","union find","segment tree","BFS DFS","hash map","monolith to microservices","modular monolith","strangler fig","URL shortener","news feed","chat","SOLID","design patterns","parking lot","LRU cache","CAP theorem","retries","JWT","cookies","TLS","load balancer","cache","CDN","rate limit","DynamoDB","gRPC","protobuf","large file upload","geohash","blue green","kafka"];
 var GIST={
-"sd-labs":["Estimate QPS, storage and bandwidth with the math shown","Watch keys move on a hash ring; fail replicas under a quorum","Drive a rate limiter, an LRU cache, a load balancer and a heap","Step through sorting, binary search, windows, edit distance, Dijkstra and N-Queens"],
+"sd-labs":["Estimate QPS, storage and bandwidth with the math shown","Watch keys move on a hash ring; fail replicas under a quorum","Drive a rate limiter, an LRU cache, a load balancer and a heap","Step through sorting, binary search, windows, edit distance, Dijkstra and N-Queens","Heaps for top k and the median, topological sort, maze BFS, monotonic stack, MST"],
 "sd-al-pick":["Read the clue: sorted means binary search, contiguous means window","Let n set the target: 10⁵ needs O(n log n)","Brute force first, then remove the repeated work"],
 "sd-al-sort":["Merge: O(n log n) always, stable, O(n) space","Quick: fast in place, O(n²) with bad pivots","Libraries: Timsort (Python, Java objects), introsort (C++), pdqsort (Go)"],
 "sd-al-bsearch":["Halve the range each step: O(log n)","Lower bound: first index with a[i] ≥ t","Search the answer when the check is monotonic"],
@@ -8431,6 +8808,12 @@ var GIST={
 "sd-al-dp":["Name the state in words, then the transition","Coin change, knapsack, LIS, LCS, edit distance","Top-down memo or bottom-up table"],
 "sd-al-dijkstra":["No weights: BFS; weights ≥ 0: Dijkstra","Pop the closest; skip stale entries","Negative edges: Bellman-Ford"],
 "sd-al-backtrack":["Choose, explore, undo","Prune early: check rules before recursing","Subsets 2ⁿ, permutations n!"],
+"sd-al-heap":["Top k: min-heap of size k, O(n log k)","Median: max-heap low half, min-heap high half","Merge k sorted lists with a heap of heads"],
+"sd-al-topo":["Kahn: queue in-degree 0, decrement neighbors","DFS: reverse the finish order","Fewer than V out, or a gray neighbor: cycle"],
+"sd-al-grid":["Cells are nodes with 4 neighbors","BFS gives fewest steps; mark visited on push","Multi-source BFS: queue all sources at 0"],
+"sd-al-mono":["Stack of indexes waiting for a bigger value","Next greater, daily temperatures, histogram","Each index pushed and popped once: O(n)"],
+"sd-al-mst":["V − 1 edges, no cycle, least total weight","Kruskal: sorted edges plus union-find","Prim: heap of edges leaving the tree"],
+"sd-al-prefix":["P[r + 1] − P[l] is any range sum in O(1)","Sum equals k: count map of earlier prefixes","Difference array for many range updates"],
 "sd-approach":["Clarify requirements and scale first","Estimate QPS, storage and bandwidth","Draw boxes, then deep-dive the bottleneck"],
 "sd-numbers":["Memory 100 ns · SSD 100 \u00b5s · same-zone hop 0.5 ms","Disk seek 10 ms · cross-continent 150 ms","1 M requests a day is about 12 QPS"],
 "sd-pick":["SQL vs NoSQL, cache vs database, queue vs stream","Each row: pick this when, because that"],
@@ -8541,12 +8924,18 @@ var LABINFO={
   bsearch:["Binary search stepper","Each step halves the range. Switch to “first index ≥ target” for the lower-bound version that interviews ask for."],
   window:["Two pointers and sliding window","Type your own string or numbers and watch the pointers move. Each pointer only moves forward, so the whole scan is O(n)."],
   dp:["Edit distance table","Type two words and watch the table fill. Each cell takes the cheapest of replace, delete or insert; the path back shows the edits."],
+  topk:["Top k and running median","Stream numbers through a size-k min-heap, or through two heaps that keep the median at their tops. Change k or type your own numbers."],
+  topo:["Topological sort","Run Kahn&rsquo;s in-degree queue or DFS finish order on a dependency graph. Add the edge G &rarr; D to see how each one detects the cycle."],
+  grid:["Maze BFS vs DFS","Click squares to draw walls, then watch BFS spread in rings and DFS dive deep. BFS always returns the shortest path."],
+  mono:["Monotonic stack","Next greater element and the largest rectangle in a histogram. Each index goes on the stack once and comes off once."],
+  mst:["Minimum spanning tree","Kruskal takes the cheapest edges that join two groups; Prim grows one tree with a heap. Randomize the weights to compare."],
   dijkstra:["Dijkstra stepper","Pick a start node and watch the priority queue settle nodes nearest first. Randomize the weights to try another graph."],
   queens:["N-Queens backtracking","Place queens row by row; when a row has no safe column, undo the last choice. Raise N to see how fast the work grows."]
 };
 var LAB_AT={"sd-numbers":["estimate"],"sd-v-qps":["estimate"],"sd-structures":["ring"],"sd-v-dynamo":["ring","quorum"],"sd-w-kv":["ring","quorum"],
   "sd-consistency":["quorum"],"sd-v-rate":["rate"],"sd-v-cache":["lru"],"sd-l-lru":["lru"],"sd-v-lb":["lb"],"sd-ds-heap":["heap"],
-  "sd-al-sort":["sort"],"sd-al-bsearch":["bsearch"],"sd-al-twoptr":["window"],"sd-al-dp":["dp"],"sd-al-dijkstra":["dijkstra"],"sd-al-backtrack":["queens"]};
+  "sd-al-sort":["sort"],"sd-al-bsearch":["bsearch"],"sd-al-twoptr":["window"],"sd-al-dp":["dp"],"sd-al-dijkstra":["dijkstra"],"sd-al-backtrack":["queens"],
+  "sd-al-heap":["topk"],"sd-al-topo":["topo"],"sd-al-grid":["grid"],"sd-al-mono":["mono"],"sd-al-mst":["mst"]};
 function labBlock(n,pre){return [(pre||"")+LABINFO[n][0],'<p>'+LABINFO[n][1]+'</p>'+lab(n)]}
 DOCS.forEach(function(d){
   var L=LAB_AT[d[0]];if(!L)return;
@@ -9768,6 +10157,403 @@ LABS.queens=function(el){
   S=lxStepper(el,head,build,render);
   lxBind(el,st,function(){S.reset()});
   S.reset();
+};
+
+// ---- Heap patterns: top k and running median ----
+function lxNums(s,max){return s.split(/[^0-9-]+/).map(function(x){return parseInt(x,10)}).filter(function(x){return isFinite(x)}).slice(0,max)}
+LABS.topk=function(el){
+  var st={mode:"top",nums:"5, 1, 9, 3, 7, 2, 8, 6, 4",k:3},S;
+  var head='<div class="lbtns"><button type="button" data-m="top">Top k largest</button><button type="button" data-m="med">Running median</button></div>'
+    +'<div class="lbtns"><label class="lin inl lwide"><span>Numbers</span><input type="text" data-hv="1" maxlength="60" spellcheck="false" autocomplete="off"></label><button type="button" data-a="run">Run</button><button type="button" data-a="rand">Random</button></div>'
+    +'<div data-kw="1">'+lxRange("k","k",1,5,1,st.k)+'</div>';
+  function up(h,i){while(i>0){var p=(i-1)>>1;if(h[p]<=h[i]) break;var t=h[p];h[p]=h[i];h[i]=t;i=p}}
+  function down(h,i){for(;;){var l=2*i+1,r=l+1,m=i;if(l<h.length&&h[l]<h[m]) m=l;if(r<h.length&&h[r]<h[m]) m=r;if(m===i) break;var t=h[m];h[m]=h[i];h[i]=t;i=m}}
+  function build(){
+    var a=lxNums(st.nums,12),s=[];
+    if(!a.length) return [{a:a,i:-1,h:[],msg:"Type some numbers, separated by commas."}];
+    if(st.mode==="top"){
+      var k=st.k,h=[];
+      s.push({a:a,i:-1,h:[],msg:"Keep a min-heap of at most "+k+". Its root is the smallest of the best "+k+": the cutoff a new number must beat."});
+      a.forEach(function(x,i){
+        var m,sk=false;
+        if(h.length<k){h.push(x);up(h,h.length-1);m=x+": the heap has room ("+h.length+" of "+k+"). Push it."}
+        else if(x>h[0]){var o=h[0];h[0]=x;down(h,0);m=x+" > root "+o+": pop "+o+", push "+x+". "+o+" can no longer be in the top "+k+"."}
+        else{sk=true;m=x+" ≤ root "+h[0]+": below the cutoff. Skip it, no heap work."}
+        s.push({a:a,i:i,h:h.slice(),skip:sk,msg:m});
+      });
+      var top=h.slice().sort(function(x,y){return y-x});
+      s.push({a:a,i:a.length,h:h.slice(),f:1,msg:"<b>Top "+Math.min(k,a.length)+": "+top.join(", ")+"</b>. "+a.length+" pushes or skips at O(log "+k+") each, and only "+k+" numbers in memory."});
+    }else{
+      var lo=[],hi=[];
+      function srt(){lo.sort(function(x,y){return y-x});hi.sort(function(x,y){return x-y})}
+      function med(){return lo.length>hi.length?lo[0]:(lo[0]+hi[0])/2}
+      s.push({a:a,i:-1,lo:[],hi:[],msg:"Low half in a max-heap, high half in a min-heap. Keep low the same size as high or one bigger."});
+      a.forEach(function(x,i){
+        var m;
+        if(!lo.length||x<=lo[0]){m=x+(lo.length?" ≤ low’s top "+lo[0]:"")+": add to low.";lo.push(x)}
+        else{hi.push(x);m=x+" > low’s top "+lo[0]+": add to high."}
+        srt();
+        s.push({a:a,i:i,lo:lo.slice(),hi:hi.slice(),msg:m});
+        if(lo.length>hi.length+1){var v=lo.shift();hi.push(v);srt();s.push({a:a,i:i,lo:lo.slice(),hi:hi.slice(),mv:v,msg:"Low is 2 bigger: move its top "+v+" to high."})}
+        else if(hi.length>lo.length){var v2=hi.shift();lo.push(v2);srt();s.push({a:a,i:i,lo:lo.slice(),hi:hi.slice(),mv:v2,msg:"High is bigger: move its top "+v2+" to low."})}
+        var md=med();
+        s[s.length-1].med=md;
+        s[s.length-1].msg+=" Median <b>"+md+"</b>"+(lo.length>hi.length?" (low’s top).":" (the two tops averaged).");
+      });
+      s[s.length-1].f=1;
+      s.push({a:a,i:a.length,lo:lo.slice(),hi:hi.slice(),med:med(),f:1,msg:"Each add is O(log n); reading the median is O(1). Sorting after every add would cost O(n log n) each time."});
+    }
+    return s;
+  }
+  function render(p,i,all,view,out){
+    var a=p.a,n=a.length,w=Math.min(50,560/Math.max(n,1)),x0=(640-n*w)/2,s="";
+    a.forEach(function(v,k){var c=CL(x0+k*w,10,w-4,32,v,k===p.i?(p.skip?"bad":"acc"):"");s+=(p.i>=0&&k>p.i)?'<g class="dim">'+c+'</g>':c});
+    var H=150;
+    if(st.mode==="top"){
+      s+=T(20,82,"min-heap","b")+T(20,100,"size ≤ "+st.k,"s");
+      if(p.h.length){var hi={};if(p.f) p.h.forEach(function(v,k){hi[k]="ok"});else hi[0]="acc";s+=HP(p.h,hi,84,52,Math.min(400,90*Math.pow(2,Math.floor(Math.log(p.h.length)/Math.LN2))),false)}
+      else s+=T(320,90,"empty","s","middle");
+      H=84+Math.floor(Math.log(Math.max(1,p.h.length))/Math.LN2+1e-9)*52+34;
+      H=Math.max(H,124);
+    }else{
+      s+=T(312,74,"low: max-heap","s","end")+T(328,74,"high: min-heap","s")+ED(320,62,320,132,"d");
+      var cw=Math.min(48,300/Math.max(p.lo.length,p.hi.length,1));
+      p.lo.forEach(function(v,j){s+=CL(312-(j+1)*cw+4,86,cw-4,34,v,v===p.mv&&j===0?"acc ov":j===0?(p.f?"ok":"acc"):"")});
+      p.hi.forEach(function(v,j){s+=CL(328+j*cw,86,cw-4,34,v,v===p.mv&&j===0?"acc ov":j===0?(p.f?"ok":"acc"):"")});
+      if(p.med!=null) s+=T(320,154,"median "+p.med,"b","middle");
+      H=166;
+    }
+    view.innerHTML='<svg viewBox="0 0 640 '+H+'" role="img" aria-label="'+(st.mode==="top"?"Size-k min-heap over a stream":"Two heaps for a running median")+'">'+s+'</svg>';
+    out.innerHTML="";
+  }
+  S=lxStepper(el,head,build,render);
+  var inp=el.querySelector("[data-hv]");inp.value=st.nums;
+  function sync(){lxPress(el,"[data-m]",el.querySelector('[data-m="'+st.mode+'"]'));el.querySelector("[data-kw]").hidden=st.mode!=="top"}
+  function apply(){st.nums=inp.value;S.reset()}
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b||b.hasAttribute("data-s")) return;
+    if(b.hasAttribute("data-m")){st.mode=b.getAttribute("data-m");sync();S.reset()}
+    else if(b.getAttribute("data-a")==="run") apply();
+    else if(b.getAttribute("data-a")==="rand"){var r=[];for(var j=0;j<10;j++) r.push(lxInt(1,30));inp.value=r.join(", ");apply()}
+  });
+  inp.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();apply()}});
+  inp.addEventListener("change",apply);
+  lxBind(el,st,function(){S.reset()});
+  sync();S.reset();
+};
+
+// ---- Topological sort ----
+LABS.topo=function(el){
+  var P={A:[70,60],B:[70,200],C:[210,60],D:[210,200],E:[350,130],F:[490,60],G:[490,200],H:[600,130]},N=Object.keys(P),
+    E0=[["A","C"],["A","D"],["B","D"],["C","E"],["D","E"],["C","F"],["E","F"],["E","G"],["F","H"],["G","H"]],
+    st={mode:"kahn",cyc:false},S;
+  var head='<div class="lbtns"><button type="button" data-m="kahn">Kahn (in-degree queue)</button><button type="button" data-m="dfs">DFS finish order</button>'
+    +'<span class="lsep"></span><button type="button" data-a="cyc" aria-pressed="false">Add edge G → D (cycle)</button></div>';
+  function edges(){return st.cyc?E0.concat([["G","D"]]):E0}
+  function build(){
+    var E=edges(),out={},s=[];N.forEach(function(n){out[n]=[]});E.forEach(function(e){out[e[0]].push(e[1])});
+    if(st.mode==="kahn"){
+      var ind={},q=[],order=[],gone={};
+      N.forEach(function(n){ind[n]=0});E.forEach(function(e){ind[e[1]]++});
+      N.forEach(function(n){if(!ind[n]) q.push(n)});
+      function P2(o){o.ind=Object.assign({},ind);o.q=q.slice();o.order=order.slice();o.gone=Object.assign({},gone);s.push(o)}
+      P2({msg:"Count the arrows into each node. "+q.join(" and ")+" have in-degree 0, so they start the queue."});
+      while(q.length){
+        q.sort();var u=q.shift(),fresh=[],act=[];order.push(u);
+        out[u].forEach(function(v){gone[u+v]=1;act.push(u+v);if(--ind[v]===0){q.push(v);fresh.push(v)}});
+        P2({cur:u,act:act,msg:"Pop "+u+" into the order"+(act.length?" and remove its arrows":"; it has no arrows out")+"."+(fresh.length?" "+fresh.join(" and ")+" drop"+(fresh.length>1?"":"s")+" to 0: queue "+(fresh.length>1?"them":"it")+".":act.length?" Nothing new reaches 0.":"")});
+      }
+      if(order.length===N.length) P2({f:1,msg:"<b>All "+N.length+" placed: "+order.join(" ")+"</b>. Every arrow points forward in this order. O(V + E)."});
+      else{var left=N.filter(function(n){return order.indexOf(n)<0});P2({bad:left,msg:"<b>Stuck</b>: the queue is empty but only "+order.length+" of "+N.length+" came out. "+left.join(", ")+" still have arrows in, because G → D closes the loop D → E → G → D. No valid order exists."})}
+    }else{
+      var col={},stack=[],fin=[],stop=false;
+      function P3(o){o.col=Object.assign({},col);o.stack=stack.slice();o.fin=fin.slice();s.push(o)}
+      P3({msg:"DFS from each unvisited node in turn. Gray means its call is still open; green means it has finished."});
+      function visit(u){
+        col[u]="g";stack.push(u);P3({cur:u,msg:"Enter "+u+": mark it gray."});
+        for(var j=0;j<out[u].length&&!stop;j++){
+          var v=out[u][j];
+          if(col[v]==="g"){stop=true;P3({cur:u,edge:u+v,bad:[v],msg:u+" → "+v+": "+v+" is gray, still on the call stack. <b>Back edge: a cycle</b> ("+stack.slice(stack.indexOf(v)).join(" → ")+" → "+v+"). No topological order exists."});return}
+          if(col[v]==="b"){P3({cur:u,edge:u+v,msg:u+" → "+v+": "+v+" has already finished. Skip it."});continue}
+          visit(v);
+        }
+        if(stop) return;
+        col[u]="b";stack.pop();fin.push(u);P3({done:u,msg:u+" has no unvisited arrows left: it finishes. Add it to the finish list."});
+      }
+      for(var k=0;k<N.length&&!stop;k++) if(!col[N[k]]) visit(N[k]);
+      if(!stop) P3({rev:1,f:1,msg:"<b>Reverse the finish list: "+fin.slice().reverse().join(" ")+"</b>. A node finishes only after everything it points to, so reversing puts it first. O(V + E)."});
+    }
+    return s;
+  }
+  function render(p,i,all,view){
+    var s="",E=edges(),dfs=st.mode==="dfs";
+    E.forEach(function(e){
+      var a=P[e[0]],b=P[e[1]],k=e[0]+e[1],cyc=e[0]==="G"&&e[1]==="D";
+      var c=(p.act&&p.act.indexOf(k)>=0)||p.edge===k?(p.bad&&p.edge===k?"bad":"acc"):cyc?"bad":"";
+      var ar=ARt(a[0],a[1],b[0],b[1],c);
+      s+=(!dfs&&p.gone[k]&&!(p.act&&p.act.indexOf(k)>=0))?'<g class="dim">'+ar+'</g>':ar;
+    });
+    N.forEach(function(n){
+      var c;
+      if(dfs) c=p.bad&&p.bad.indexOf(n)>=0?"bad":n===p.cur?"acc ov":p.col[n]==="g"?"acc":p.col[n]==="b"?"ok":"";
+      else c=p.bad&&p.bad.indexOf(n)>=0?"bad":n===p.cur?"acc":p.order.indexOf(n)>=0?"ok":p.q.indexOf(n)>=0?"acc ov":"";
+      s+=ND(P[n][0],P[n][1],n,c);
+      if(!dfs) s+=T(P[n][0],P[n][1]>150?P[n][1]+34:P[n][1]-25,"in "+p.ind[n],p.ind[n]===0?"s":"b","middle");
+    });
+    var r1=dfs?p.stack:p.q,r2=dfs?(p.rev?p.fin.slice().reverse():p.fin):p.order;
+    s+=T(20,272,dfs?"call stack":"queue","b");
+    r1.forEach(function(v,k){s+=CL(118+k*42,254,36,28,v,"acc")});
+    if(!r1.length) s+=T(118,272,"empty","s");
+    s+=T(20,310,dfs?(p.rev?"order":"finished"):"order","b");
+    r2.forEach(function(v,k){s+=CL(118+k*42,292,36,28,v,"ok")});
+    view.innerHTML='<svg viewBox="0 0 640 330" role="img" aria-label="Directed graph, topological sort by '+(dfs?"DFS":"Kahn’s algorithm")+'">'+s+'</svg>';
+  }
+  S=lxStepper(el,head,build,render);
+  function sync(){lxPress(el,"[data-m]",el.querySelector('[data-m="'+st.mode+'"]'));el.querySelector('[data-a="cyc"]').setAttribute("aria-pressed",String(st.cyc))}
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b||b.hasAttribute("data-s")) return;
+    if(b.hasAttribute("data-m")) st.mode=b.getAttribute("data-m");
+    else if(b.getAttribute("data-a")==="cyc") st.cyc=!st.cyc;
+    else return;
+    sync();S.reset();
+  });
+  sync();S.reset();
+};
+
+// ---- Grid BFS and DFS ----
+LABS.grid=function(el){
+  var R=8,C=14,SC=[0,0],EC=[7,13],DEF=["....#.........","..#.#..####...","..#....#......","..####.#.###..","......##...#..","..#.......#...","..#..####.#.#.","..#.......#.#."],
+    st={mode:"bfs",W:null},S;
+  function fromRows(rows){var w={};rows.forEach(function(r,i){for(var j=0;j<C;j++) if(r[j]==="#") w[i+","+j]=1});return w}
+  st.W=fromRows(DEF);
+  var head='<div class="lbtns"><button type="button" data-m="bfs">BFS (queue)</button><button type="button" data-m="dfs">DFS (stack)</button>'
+    +'<span class="lsep"></span><button type="button" data-a="rand">Random walls</button><button type="button" data-a="clear">Clear walls</button><button type="button" data-a="reset">Reset</button></div>'
+    +'<p class="lk">Click a square to add or remove a wall. S is the start, E the exit.</p>';
+  var K=function(r,c){return r+","+c},D4=[[0,1],[1,0],[0,-1],[-1,0]];
+  function open(r,c){return r>=0&&r<R&&c>=0&&c<C&&!st.W[K(r,c)]}
+  function bfsLen(W){var seen={},q=[[SC[0],SC[1],0]];seen[K(SC[0],SC[1])]=1;while(q.length){var u=q.shift();if(u[0]===EC[0]&&u[1]===EC[1]) return u[2];D4.forEach(function(d){var r=u[0]+d[0],c=u[1]+d[1];if(r>=0&&r<R&&c>=0&&c<C&&!W[K(r,c)]&&!seen[K(r,c)]){seen[K(r,c)]=1;q.push([r,c,u[2]+1])}})}return -1}
+  function build(){
+    var s=[],seen={},prev={},fr=[],dist={},sk=K(SC[0],SC[1]),ek=K(EC[0],EC[1]),bfs=st.mode==="bfs",cnt=1,found=false;
+    seen[sk]=1;dist[sk]=0;fr.push(sk);
+    function P2(o){o.seen=Object.assign({},seen);o.fr=fr.slice();o.dist=Object.assign({},dist);s.push(o)}
+    P2({msg:bfs?"BFS: the queue holds S. Each step below pops one full ring, the cells at the same distance.":"DFS: the stack holds S. Each step pops the newest cell and pushes its open neighbors."});
+    if(bfs){
+      var lvl=0;
+      while(fr.length&&!found){
+        var nx=[];
+        fr.forEach(function(k){var p=k.split(",").map(Number);D4.forEach(function(d){var r=p[0]+d[0],c=p[1]+d[1],q=K(r,c);if(open(r,c)&&!seen[q]){seen[q]=1;prev[q]=k;dist[q]=lvl+1;nx.push(q);cnt++;if(q===ek) found=true}})});
+        lvl++;fr=nx;
+        if(fr.length) P2({lvl:lvl,msg:"Ring "+lvl+": "+fr.length+" new cell"+(fr.length>1?"s":"")+", each "+lvl+" step"+(lvl>1?"s":"")+" from S."+(found?" <b>E is in this ring.</b>":"")});
+      }
+    }else{
+      var stk=[sk],pops=0;fr=stk;
+      while(stk.length&&!found){
+        var k=stk.pop(),p=k.split(",").map(Number),add=[];pops++;
+        D4.slice().reverse().forEach(function(d){var r=p[0]+d[0],c=p[1]+d[1],q=K(r,c);if(open(r,c)&&!seen[q]){seen[q]=1;prev[q]=k;dist[q]=dist[k]+1;stk.push(q);add.push(q);cnt++;if(q===ek) found=true}});
+        fr=stk;P2({cur:k,msg:"Pop ("+p[0]+", "+p[1]+") and push "+add.length+" open neighbor"+(add.length===1?"":"s")+"."+(found?" <b>E found.</b>":add.length?" The newest is explored next, so the search dives deep.":" Dead end: the next pop backs up.")});
+      }
+    }
+    var path={},n=0,x=ek;
+    if(found){while(x){path[x]=1;x=prev[x];n++}}
+    var best=bfsLen(st.W);
+    P2({path:path,f:1,msg:found?(bfs?"<b>Shortest path: "+(n-1)+" steps</b>, after visiting "+cnt+" cells. BFS reaches each cell by a shortest route first."
+      :"<b>DFS found a path of "+(n-1)+" steps</b> after visiting "+cnt+" cells. "+(best===n-1?"Here it matches BFS, but DFS gives no guarantee: it takes whichever route it dives into first.":"BFS finds "+best+" steps: DFS proves a path exists but does not give the shortest."))
+      :"<b>No path</b>: E is walled off. "+(cnt===1?"Only S itself is":cnt+" cells were")+" reachable from S."});
+    return s;
+  }
+  function render(p,i,all,view){
+    var c=36,x0=(640-C*c)/2,y0=4,s="",fr={};p.fr.forEach(function(k){fr[k]=1});
+    for(var r=0;r<R;r++) for(var cc=0;cc<C;cc++){
+      var k=K(r,cc),X=x0+cc*c,Y=y0+r*c,isS=r===SC[0]&&cc===SC[1],isE=r===EC[0]&&cc===EC[1],cl="",lab="";
+      if(st.W[k]) cl="wl";
+      else if(p.f&&p.path[k]) cl="acc";
+      else if(k===p.cur) cl="acc ov";
+      else if(fr[k]&&!p.f) cl="acc";
+      else if(p.seen[k]) cl="ok";
+      if(p.seen[k]&&st.mode==="bfs") lab=p.dist[k];
+      if(isS) lab="S";if(isE) lab=p.seen[k]&&st.mode==="bfs"?p.dist[k]:"E";
+      if(isS||isE) cl+=" ov";
+      s+='<rect class="nd '+cl+'" data-cell="'+k+'" x="'+(X+1)+'" y="'+(Y+1)+'" width="'+(c-2)+'" height="'+(c-2)+'" rx="4"/>';
+      if(lab!=="") s+=T(X+c/2,Y+c/2+4,lab,isS||isE?"b":"s","middle");
+    }
+    view.innerHTML='<svg viewBox="0 0 640 '+(R*c+8)+'" role="img" aria-label="Grid maze, '+st.mode.toUpperCase()+' from S to E">'+s+'</svg>';
+    var seen=0;for(var q in p.seen) seen++;
+    return "visited "+seen;
+  }
+  S=lxStepper(el,head,build,render);
+  function sync(){lxPress(el,"[data-m]",el.querySelector('[data-m="'+st.mode+'"]'))}
+  el.addEventListener("click",function(e){
+    var cell=e.target.closest("[data-cell]");
+    if(cell){var k=cell.getAttribute("data-cell");if(k===K(SC[0],SC[1])||k===K(EC[0],EC[1])) return;if(st.W[k]) delete st.W[k];else st.W[k]=1;S.reset();return}
+    var b=e.target.closest("button");if(!b||b.hasAttribute("data-s")) return;
+    var a=b.getAttribute("data-a");
+    if(b.hasAttribute("data-m")) st.mode=b.getAttribute("data-m");
+    else if(a==="clear") st.W={};
+    else if(a==="reset") st.W=fromRows(DEF);
+    else if(a==="rand"){
+      for(var t=0;t<60;t++){var w={};for(var r=0;r<R;r++) for(var c=0;c<C;c++) if(Math.random()<0.3) w[K(r,c)]=1;delete w[K(SC[0],SC[1])];delete w[K(EC[0],EC[1])];if(bfsLen(w)>=0){st.W=w;break}}
+    }
+    else return;
+    sync();S.reset();
+  });
+  sync();S.reset();
+};
+
+// ---- Monotonic stack ----
+LABS.mono=function(el){
+  var st={mode:"next",next:"2, 7, 3, 1, 5, 8, 4, 6",hist:"2, 1, 5, 6, 2, 3"},S;
+  var head='<div class="lbtns"><button type="button" data-m="next">Next greater element</button><button type="button" data-m="hist">Largest rectangle in a histogram</button></div>'
+    +'<div class="lbtns"><label class="lin inl lwide"><span>Numbers</span><input type="text" data-mv="1" maxlength="60" spellcheck="false" autocomplete="off"></label><button type="button" data-a="run">Run</button><button type="button" data-a="rand">Random</button></div>';
+  function build(){
+    var s=[];
+    if(st.mode==="next"){
+      var a=lxNums(st.next,11),ans=a.map(function(){return null}),stk=[];
+      if(!a.length) return [{a:a,ans:ans,stk:[],msg:"Type some numbers."}];
+      s.push({a:a,ans:ans.slice(),stk:[],i:-1,msg:"The stack holds indexes still waiting for a bigger value. Their values only go down from bottom to top."});
+      a.forEach(function(x,i){
+        var pop=[];
+        while(stk.length&&a[stk[stk.length-1]]<x){var j=stk.pop();ans[j]=x;pop.push(j)}
+        stk.push(i);
+        s.push({a:a,ans:ans.slice(),stk:stk.slice(),i:i,pop:pop,msg:x+(pop.length?" beats "+pop.map(function(j){return a[j]}).join(" and ")+": pop "+(pop.length>1?"them":"it")+"; "+(pop.length>1?"their":"its")+" answer is "+x+".":stk.length>1?" ≤ the top "+a[stk[stk.length-2]]+": nothing to resolve.":": the stack is empty.")+" Push "+x+"."});
+      });
+      stk.forEach(function(j){ans[j]="−1"});
+      s.push({a:a,ans:ans.slice(),stk:[],i:a.length,pop:stk.slice(),f:1,msg:"End: "+(stk.length?stk.map(function(j){return a[j]}).join(", ")+" never got beaten, so −1. ":"")+"Each index was pushed once and popped at most once: O(n)."});
+    }else{
+      var h=lxNums(st.hist,10).map(function(x){return Math.max(0,Math.min(x,12))}),stk2=[],best=0,bb=null;
+      if(!h.length) return [{h:h,stk:[],msg:"Type some bar heights."}];
+      s.push({h:h,stk:[],i:-1,best:0,msg:"The stack holds bar indexes with heights going up. A shorter bar ends the rectangles of every taller bar above it."});
+      for(var i=0;i<=h.length;i++){
+        var x=i<h.length?h[i]:0;
+        while(stk2.length&&h[stk2[stk2.length-1]]>x){
+          var j=stk2.pop(),left=stk2.length?stk2[stk2.length-1]+1:0,area=h[j]*(i-left),nb=area>best;
+          if(nb){best=area;bb=[left,i-1,h[j]]}
+          s.push({h:h,stk:stk2.slice(),i:i,cand:[left,i-1,h[j]],bb:bb,best:best,msg:(i<h.length?"Bar "+i+" ("+x+")":"The end")+" is shorter than "+h[j]+": pop bar "+j+". Its rectangle spans bars "+left+" to "+(i-1)+": "+h[j]+" × "+(i-left)+" = "+area+"."+(nb?" <b>New best</b>.":"")});
+        }
+        if(i<h.length){stk2.push(i);s.push({h:h,stk:stk2.slice(),i:i,bb:bb,best:best,msg:"Push bar "+i+" (height "+x+")."})}
+      }
+      s.push({h:h,stk:[],i:h.length,bb:bb,best:best,f:1,msg:"<b>Largest rectangle: "+best+"</b>"+(bb?", bars "+bb[0]+" to "+bb[1]+" at height "+bb[2]:"")+". A height-0 bar at the end flushed the stack. O(n)."});
+    }
+    return s;
+  }
+  function render(p,i,all,view){
+    var s="";
+    if(st.mode==="next"){
+      var a=p.a,n=a.length,w=Math.min(52,520/Math.max(n,1)),x0=130,pop=p.pop||[];
+      s+=T(20,32,"nums","s")+T(20,78,"next greater","s")+T(20,124,"stack","s")+T(20,140,"bottom → top","s");
+      a.forEach(function(v,k){
+        var c=CL(x0+k*w,10,w-4,32,v,k===p.i?"acc":"");s+=(p.i>=0&&k>p.i)?'<g class="dim">'+c+'</g>':c;
+        s+=CL(x0+k*w,56,w-4,32,p.ans[k]==null?"":p.ans[k],pop.indexOf(k)>=0?"ok":"");
+      });
+      p.stk.forEach(function(j,k){s+=CL(x0+k*w,102,w-4,32,a[j],k===p.stk.length-1&&j===p.i?"acc":"")});
+      view.innerHTML='<svg viewBox="0 0 640 150" role="img" aria-label="Monotonic stack, next greater element">'+s+'</svg>';
+    }else{
+      var h=p.h,n2=h.length,bw=Math.min(52,520/Math.max(n2,1)),bx=(640-n2*bw)/2,base=200,u=14;
+      if(p.bb) s+='<rect class="nd ok e" x="'+(bx+p.bb[0]*bw-1)+'" y="'+(base-p.bb[2]*u-1)+'" width="'+((p.bb[1]-p.bb[0]+1)*bw-2)+'" height="'+(p.bb[2]*u+2)+'" rx="2"/>';
+      h.forEach(function(v,k){
+        var inS=p.stk.indexOf(k)>=0,c=k===p.i?"acc":inS?"ov":"";
+        s+='<rect class="nd '+c+'" x="'+(bx+k*bw+2)+'" y="'+(base-v*u)+'" width="'+(bw-4)+'" height="'+(v*u)+'" rx="2"/>'+T(bx+k*bw+bw/2,base-v*u-6,v,"s","middle")+IX(bx+k*bw,base+16,bw,k);
+      });
+      if(p.cand) s+='<rect class="nd acc e" x="'+(bx+p.cand[0]*bw)+'" y="'+(base-p.cand[2]*u)+'" width="'+((p.cand[1]-p.cand[0]+1)*bw)+'" height="'+(p.cand[2]*u)+'" rx="2"/>';
+      s+=T(20,246,"stack","b");p.stk.forEach(function(j,k){s+=CL(80+k*40,228,34,26,j,"")});
+      if(!p.stk.length) s+=T(80,246,"empty","s");
+      s+=T(620,246,"best "+p.best,"b","end");
+      view.innerHTML='<svg viewBox="0 0 640 262" role="img" aria-label="Histogram, largest rectangle with a monotonic stack">'+s+'</svg>';
+    }
+  }
+  S=lxStepper(el,head,build,render);
+  var inp=el.querySelector("[data-mv]");
+  function sync(){lxPress(el,"[data-m]",el.querySelector('[data-m="'+st.mode+'"]'));inp.value=st[st.mode]}
+  function apply(){st[st.mode]=inp.value;S.reset()}
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b||b.hasAttribute("data-s")) return;
+    if(b.hasAttribute("data-m")){st.mode=b.getAttribute("data-m");sync();S.reset()}
+    else if(b.getAttribute("data-a")==="run") apply();
+    else if(b.getAttribute("data-a")==="rand"){var r=[];for(var j=0;j<8;j++) r.push(lxInt(1,st.mode==="hist"?10:20));inp.value=r.join(", ");apply()}
+  });
+  inp.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();apply()}});
+  inp.addEventListener("change",apply);
+  sync();S.reset();
+};
+
+// ---- Minimum spanning tree ----
+LABS.mst=function(el){
+  var P={A:[70,130],B:[200,50],C:[200,210],D:[340,130],E:[470,50],F:[470,210],G:[590,130]},
+    E0=[["A","B",4],["A","C",2],["C","B",1],["B","D",5],["C","D",8],["C","F",10],["D","E",2],["D","F",6],["E","G",3],["F","G",1]],
+    st={mode:"kruskal",E:E0.map(function(e){return e.slice()})},S,N=Object.keys(P);
+  var head='<div class="lbtns"><button type="button" data-m="kruskal">Kruskal (sorted edges)</button><button type="button" data-m="prim">Prim (heap from A)</button>'
+    +'<span class="lsep"></span><button type="button" data-a="rand">Random weights</button><button type="button" data-a="reset">Reset weights</button></div>';
+  function ek(a,b){return a<b?a+b:b+a}
+  function build(){
+    var s=[],tree={},total=0;
+    if(st.mode==="kruskal"){
+      var E=st.E.map(function(e,i){return e.concat([i])}).sort(function(x,y){return x[2]-y[2]||x[3]-y[3]}),par={},rej={};
+      N.forEach(function(n){par[n]=n});
+      function find(x){while(par[x]!==x){par[x]=par[par[x]];x=par[x]}return x}
+      function groups(){var g={};N.forEach(function(n){var r=find(n);(g[r]=g[r]||[]).push(n)});return Object.keys(g).map(function(k){return g[k].join("")})}
+      function P2(o){o.tree=Object.assign({},tree);o.rej=Object.assign({},rej);o.list=E;o.total=total;o.groups=groups();s.push(o)}
+      P2({k:-1,msg:"Sort the edges by weight. Every node starts in its own group."});
+      for(var k=0;k<E.length;k++){
+        var e=E[k],ra=find(e[0]),rb=find(e[1]),key=ek(e[0],e[1]),cnt=Object.keys(tree).length;
+        if(cnt===N.length-1) break;
+        if(ra!==rb){par[ra]=rb;tree[key]=1;total+=e[2];P2({k:k,e:key,msg:e[0]+e[1]+" "+e[2]+": "+e[0]+" and "+e[1]+" are in different groups. <b>Take it</b> and join the groups."})}
+        else{rej[key]=1;P2({k:k,e:key,bad:1,msg:e[0]+e[1]+" "+e[2]+": "+e[0]+" and "+e[1]+" are already connected. It would close a cycle: skip."})}
+      }
+      P2({k:-1,f:1,msg:"<b>Total weight "+total+"</b> with "+(N.length-1)+" edges for "+N.length+" nodes. Sorting dominates: O(E log E)."});
+    }else{
+      var adj={},seen={},pq=[];
+      N.forEach(function(n){adj[n]=[]});
+      st.E.forEach(function(e){adj[e[0]].push([e[1],e[2]]);adj[e[1]].push([e[0],e[2]])});
+      function srt(){pq.sort(function(x,y){return x[0]-y[0]||(x[1]<y[1]?-1:1)})}
+      function P3(o){o.tree=Object.assign({},tree);o.seen=Object.assign({},seen);o.pq=pq.map(function(x){return x.slice()});o.total=total;s.push(o)}
+      seen.A=1;adj.A.forEach(function(x){pq.push([x[1],x[0],"A"])});srt();
+      P3({cur:"A",msg:"Start the tree at A. Push every edge leaving A onto the heap as (weight, node)."});
+      while(pq.length&&Object.keys(seen).length<N.length){
+        var t=pq.shift(),w=t[0],v=t[1],u=t[2];
+        if(seen[v]){P3({e:ek(u,v),bad:1,msg:"Pop "+u+v+" "+w+": "+v+" is already in the tree. Skip this stale entry."});continue}
+        seen[v]=1;tree[ek(u,v)]=1;total+=w;
+        adj[v].forEach(function(x){if(!seen[x[0]]) pq.push([x[1],x[0],v])});srt();
+        P3({cur:v,e:ek(u,v),msg:"Pop "+u+v+" "+w+", the cheapest edge leaving the tree. <b>Add "+v+"</b> and push its edges to nodes outside the tree."});
+      }
+      P3({f:1,msg:"<b>Total weight "+total+"</b>. Every node joined through the cheapest edge leaving the tree at that moment. O(E log V)."});
+    }
+    return s;
+  }
+  function render(p,i,all,view,out){
+    var s="",kr=st.mode==="kruskal";
+    st.E.forEach(function(e){
+      var a=P[e[0]],b=P[e[1]],k=ek(e[0],e[1]),cur=p.e===k,c=cur?(p.bad?"bad":"acc"):p.tree[k]?"ok":"",l=EDt(a[0],a[1],b[0],b[1],c);
+      s+=(kr&&p.rej[k]&&!cur)||(p.f&&!p.tree[k])?'<g class="dim">'+l+'</g>':l;
+      var mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;
+      s+=a[0]===b[0]?T(mx+8,my+4,e[2],"b"):T(mx,my-7,e[2],"b","middle");
+    });
+    N.forEach(function(n){
+      var c=kr?(Object.keys(p.tree).some(function(k){return k.indexOf(n)>=0})?"ok":""):(n===p.cur?"acc":p.seen[n]?"ok":"");
+      s+=ND(P[n][0],P[n][1],n,c);
+    });
+    if(kr){
+      p.list.forEach(function(e,k){var key=ek(e[0],e[1]);s+=CL(14+k*62,256,58,26,e[0]+e[1]+" "+e[2],k===p.k?(p.bad?"bad":"acc"):p.tree[key]?"ok":p.rej[key]?"bad":"")});
+      s+=T(20,248,"edges by weight","s");
+    }else{
+      s+=T(20,274,"heap","b");
+      p.pq.slice(0,7).forEach(function(x,k){s+=CL(80+k*72,256,66,26,x[2]+x[1]+" "+x[0],k===0?"acc":p.seen[x[1]]?"bad":"")});
+      if(p.pq.length>7) s+=T(80+7*72+4,274,"+"+(p.pq.length-7),"s");
+      if(!p.pq.length) s+=T(80,274,"empty","s");
+    }
+    view.innerHTML='<svg viewBox="0 0 640 294" role="img" aria-label="Weighted graph, minimum spanning tree by '+(kr?"Kruskal":"Prim")+'">'+s+'</svg>';
+    out.innerHTML=kr&&!p.f?'<ul class="lstat"><li>Groups: '+p.groups.map(function(g){return '<span class="chip">'+g+'</span>'}).join(" ")+'</li></ul>':"";
+    return "total "+p.total;
+  }
+  S=lxStepper(el,head,build,render);
+  function sync(){lxPress(el,"[data-m]",el.querySelector('[data-m="'+st.mode+'"]'))}
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b||b.hasAttribute("data-s")) return;
+    if(b.hasAttribute("data-m")) st.mode=b.getAttribute("data-m");
+    else if(b.getAttribute("data-a")==="rand") st.E.forEach(function(x){x[2]=lxInt(1,9)});
+    else if(b.getAttribute("data-a")==="reset") st.E=E0.map(function(x){return x.slice()});
+    else return;
+    sync();S.reset();
+  });
+  sync();S.reset();
 };
 
 var pendingScroll=null;
