@@ -227,6 +227,8 @@ td code{font-family:var(--font-mono);font-size:.85em;background:var(--code-bg);p
 .ltab tr.on td{color:var(--ink);font-weight:600}
 .ltab .v{font-family:var(--font-mono);font-variant-numeric:tabular-nums;white-space:nowrap}
 .ltab .m{font-family:var(--font-mono);font-size:.74rem;color:var(--ink-faint)}
+.dmet tbody th{white-space:normal;min-width:7.5rem}
+.dmet td{min-width:9rem}
 .lsay{margin:0;padding:.6rem .8rem;background:var(--accent-soft);border-radius:6px;max-width:82ch}
 .lmsg{margin:0;font-family:var(--font-mono);font-size:.8rem;color:var(--ink-soft);min-height:1.3em}
 .lmsg b{color:var(--ink)}
@@ -6185,6 +6187,26 @@ DOCS.push(
 ]],
 ["sd-video","Video streaming","transcoding, HLS, adaptive bitrate, CDN, live","abr",[
   ["Animation: adaptive bitrate",vis("abr")],
+  ["Animation: upload to playback",vis("vpipe")],
+  ["Animation: live delay",vis("vlive")],
+  ["Video on demand vs live",
+    '<p>YouTube and Netflix share one design. The differences are in the details below. The CDN part is covered in <a href="#sd-v-cdn">CDN</a>, the codec part in <a href="#sd-v-codec">Video encoding &amp; decoding</a>, and uploads in <a href="#sd-upload">Large file uploads</a>.</p>'+table(["","On demand (VOD)","Live"],[
+      ["Transcoding","Offline, once per video, can take its time","Real time on every stream; must keep up with the camera"],
+      ["Segments","All exist before anyone watches","Created every 2&ndash;6 s; viewers chase the newest one"],
+      ["CDN caching","Segments cached for a long time","Playlists change every few seconds, so short TTLs and request collapsing"],
+      ["Latency","Not an issue","Plain HLS 6&ndash;30 s; LL-HLS 2&ndash;5 s; WebRTC under 1 s"],
+      ["Seeking","Jump anywhere","Only within a short rolling window, unless recorded"],
+      ["Failure","Retry a chunk","A missed frame is gone; add a second ingest path"]
+    ])],
+  ["YouTube and Netflix compared",
+    table(["","YouTube","Netflix"],[
+      ["Catalog","Huge and long-tailed; millions of uploads a day","Small and curated; every title is studied"],
+      ["Encoding","Fast ladder first, more rungs and codecs for popular videos","Heavy per-title and per-shot encoding before release"],
+      ["CDN","Google's own network, with cache nodes placed in ISPs (commonly described)","Open Connect appliances placed in ISPs and exchange points, filled during off-peak hours (commonly described)"],
+      ["Control plane","Google infrastructure","Runs on AWS; video bytes do not"],
+      ["Live","Large part of the product","Occasional events"]
+    ])+'<p>The common idea: the app decides, the CDN delivers. Control traffic is tiny; video traffic is almost the entire bandwidth bill.</p>'],
+
   ["Pipeline: upload to playback",
     ol([
       "<b>Upload</b> the original (resumable, direct to object storage).",
@@ -6222,7 +6244,19 @@ DOCS.push(
       ["720p","about 2.5 Mbps","about 1.1 GB"],
       ["1080p","about 5 Mbps","about 2.25 GB"],
       ["4K","about 15&ndash;25 Mbps","about 7&ndash;11 GB"]
-    ])+'<p>Data per hour = Mbps &divide; 8 &times; 3,600 &divide; 1,000 gives GB. Example: 5 Mbps &rarr; 0.625 MB/s &rarr; 2.25 GB an hour.</p>']
+    ])+'<p>Data per hour = Mbps &divide; 8 &times; 3,600 &divide; 1,000 gives GB. Example: 5 Mbps &rarr; 0.625 MB/s &rarr; 2.25 GB an hour.</p>'],
+  ["Metrics to watch",
+    table(["Metric","Tells you","Healthy","Alert when"],[
+      ["Playback start success","Did pressing play work","99.9% or more","Below 99.5%, or one device or region"],
+      ["Startup time","Wait for the first frame","Median under about 2 s","p95 over about 5 s"],
+      ["Rebuffer ratio","Stalled time divided by watch time","Under 0.5&ndash;1%","Over 1%"],
+      ["Average delivered bitrate","Quality people actually get","Stable by device and network","Drops 10% or more with no network change"],
+      ["CDN hit ratio and origin offload","Cost and origin safety","95% or more","Sudden drop"],
+      ["Time to publish / live delay","Creator wait, or how far behind live","Minutes / within target","Backlog or delay growing"],
+      ["Cost per hour streamed","Mostly CDN egress","Flat or falling","Rising"]
+    ])+'<p>Slice every metric by country, ISP, device and player version. A global average hides a single bad site.</p>'],
+  ["Say it",
+    '<p class="lsay">Upload once, then split into keyframe-aligned chunks and encode each into a ladder of qualities on a pool of workers. Package the results as a manifest plus short segments, store them in object storage, and let a CDN serve them from edge caches near viewers. The player reads the manifest and picks each segment\'s quality from its measured speed and buffer. The app servers only decide who may watch; the CDN carries the bytes. Live uses the same segments, made on the fly, so the cost is delay.</p>']
 ]],
 ["sd-upload","Large file uploads","multipart, presigned URL, resumable, dedupe","upload",[
   ["Animation: multipart upload",vis("upload")],
@@ -6531,12 +6565,15 @@ VIS.cdn=function(){
 DOCS.push(
 ["sd-v-cdn","CDN (content delivery network)","edge cache, Cache-Control, invalidation, origin shield","cdn",[
   ["Animation: miss, then hit",vis("cdn")],
+  ["Animation: where a request stops",vis("cdnpath")],
+
   ["What a CDN does",
     ul([
       "Hundreds of <b>edge locations</b> (PoPs) around the world keep copies of your content close to users.",
       "DNS or anycast sends each user to the nearest edge. A <b>hit</b> is answered there; a <b>miss</b> goes to the <b>origin</b> (your servers or S3) and the result is cached.",
       "Wins: lower latency, less origin load and bandwidth, absorbs traffic spikes and DDoS, terminates TLS near the user.",
-      "Examples: CloudFront, Cloudflare, Fastly, Akamai."
+      "Examples: CloudFront, Cloudflare, Fastly, Akamai.",
+      "Video is the biggest user: see <a href=\"#sd-video\">Video streaming</a> for how a CDN carries nearly all the bytes."
     ])],
   ["Pick: what to put on a CDN",
     table(["Content","Cache it?","How"],[
@@ -6574,7 +6611,16 @@ DOCS.push(
       ["Request collapsing","If 1,000 users ask for the same missing file, send one request to the origin and share the answer"],
       ["Edge compute","Run small code at the edge (Lambda@Edge, Workers) for redirects, A/B tests, auth checks"],
       ["Protect private files","Signed URLs or signed cookies with an expiry"]
-    ])+'<p>Layers of caching: browser, CDN edge, origin shield, app cache (Redis), database. Each layer lowers the load on the next.</p>']
+    ])+'<p>Layers of caching: browser, CDN edge, origin shield, app cache (Redis), database. Each layer lowers the load on the next.</p>'],
+  ["Metrics to watch",
+    table(["Metric","Tells you","Healthy","Alert when"],[
+      ["Cache hit ratio","Requests served without going upstream","95% or more for popular video; 90% or more for static assets","Below 90%, or a sudden drop"],
+      ["Origin offload (bytes)","Share of bytes the origin never served","98% or more for video","Below 95%"],
+      ["Time to first byte","What the user feels","Hit: tens of ms","p95 over 200 ms on hits"],
+      ["5xx rate","Edge or origin failing","Under 0.1%","Over 1%, or one region"],
+      ["Egress vs capacity","Headroom at peak","Under about 70%","Over about 85%"],
+      ["Origin request rate","Misses leaking through","Flat with traffic","Spikes with no traffic spike"]
+    ])]
 ]]
 );
 
@@ -8907,7 +8953,7 @@ var LGROUPS=[
 ];
 var XGROUPS=[
   ["Scale & data",["lab-estimate","lab-ring","lab-quorum","lab-raft","lab-lru","lab-lfu","lab-lb"]],
-  ["Video & media",["lab-codec","lab-gop","lab-dct"]],
+  ["Video & media",["lab-stream","lab-cdn","lab-abrsim","lab-codec","lab-gop","lab-dct"]],
   ["Reliability & traffic",["lab-rate","lab-breaker","lab-retry","lab-pc"]],
   ["Data structures",["lab-hashmap","lab-bloom","lab-heap","lab-topk"]],
   ["Algorithms",["lab-sort","lab-bsearch","lab-window","lab-mono","lab-dp","lab-queens","lab-grid","lab-topo","lab-dijkstra","lab-mst"]],
@@ -9012,7 +9058,7 @@ var GIST={
 "sd-arch":["Services, release strategy, monitoring, security","Observability: logs, metrics, traces","Pick the simplest architecture that fits"],
 "sd-v-qps":["Average QPS = requests a day \u00f7 86,400","Watch latency, traffic, errors, saturation","SLO and error budget drive alerts"],
 "sd-geo":["Geohash, S2, H3 turn a location into a cell ID","Search the cell plus its 8 neighbors","A* and contraction hierarchies for routes"],
-"sd-video":["Transcode into a ladder, package as HLS","Player adapts quality to bandwidth","CDN is the main cost saver"],
+"sd-video":["Chunk, transcode into a ladder, package as HLS or DASH","Player adapts quality to speed and buffer","CDN carries the bytes; the API only decides who may watch"],
 "sd-v-codec":["Predict, transform, quantize, entropy-code","I, P and B frames; keyframes start segments","More encoder effort saves bits; live gets less"],
 "sd-upload":["Split into parts, one presigned URL each","Retry only the failed part","S3: parts 5 MiB\u20135 GiB, up to 10,000"],
 "sd-structures":["Consistent hashing, Bloom filter, sketches","Tries, geo indexes, skip lists","Know what each one buys you"],
@@ -9188,6 +9234,122 @@ DOCS.push(["sd-v-codec","Video encoding & decoding","codecs, frames, GOP, bitrat
     '<p class="lsay">A codec removes redundancy. It predicts each block from neighbors or from other frames, stores only the difference, turns that into frequencies, rounds away the detail people will not miss (the only lossy step), and codes the rest compactly. I-frames are standalone, P and B frames point at others, so streams cut segments at keyframes so players can switch quality. More effort in the encoder, like more B-frames or a newer codec, saves bits but costs time and delay, so on-demand gets the heavy settings and live gets the light ones. Related: <a href="#sd-video">Video streaming</a>, <a href="#sd-v-cdn">CDN</a>, <a href="#sd-upload">Large file uploads</a>.</p>']
 ]]);
 
+VIS.vpipe=function(){
+  var st=[["Upload","one original"],["Chunk","at keyframes"],["Transcode","the ladder"],["Package","manifest"],["CDN","near viewers"],["Player","adapts"]];
+  var cap=[
+    "A creator uploads one big original, in resumable pieces, straight to object storage.",
+    "Cut into chunks that start at keyframes, so many workers can encode in parallel.",
+    "Transcode every chunk into a ladder of qualities. Bar length is bitrate.",
+    "Package: a manifest listing the rungs, and small segments of 2 to 6 seconds.",
+    "Copy it through the CDN so the bytes travel a short way to the viewer.",
+    "The player reads the manifest, then fetches segments at a quality it can sustain."
+  ];
+  function row(cur){
+    var s="",i,w=92,g=14;
+    for(i=0;i<6;i++){
+      var x=9+i*(w+g);
+      s+=B(x,34,w,44,st[i][0],st[i][1],i===cur?"acc ov":"");
+      if(i<5) s+=AR(x+w+1,56,x+w+g-1,56);
+    }
+    return s;
+  }
+  var F=[],i,ex=[];
+  ex[0]=T(10,110,"Original master: 1 file. 4K at about 100 Mbps for a film, much less from a phone.","s")
+    +T(10,128,"The app servers hand out an upload URL; the bytes never pass through them.","s");
+  var c="";
+  for(i=0;i<6;i++) c+=CL(10+i*100,106,92,26,"chunk "+(i+1),i%2?"":"ok");
+  ex[1]=c+T(10,152,"Each chunk is a whole number of GOPs, so it can be encoded alone.","s");
+  var lad=[["240p",0.4],["480p",1],["720p",2.5],["1080p",5],["4K",15]],b="";
+  lad.forEach(function(r,k){
+    b+=T(10,115+k*15,r[0],"s")+'<rect class="bw'+(k===3?" acc":"")+'" x="64" y="'+(107+k*15)+'" width="'+Math.round(r[1]*26)+'" height="9" rx="2"/>'+T(64+Math.round(r[1]*26)+8,115+k*15,r[1]+" Mbps","s");
+  });
+  ex[2]=b;
+  ex[3]=B(10,108,118,32,"master.m3u8","list of rungs")+AR(130,124,162,124)+B(164,108,118,32,"1080p.m3u8","list of segments")+AR(284,124,316,124)
+    +CL(318,108,64,32,"seg 1","ok")+CL(388,108,64,32,"seg 2","ok")+CL(458,108,64,32,"seg 3","ok")+T(530,128,"2&ndash;6 s each","s")
+    +T(10,164,"HLS uses .m3u8 and DASH uses .mpd; the idea is the same: a menu, then small files.","s");
+  ex[4]=B(10,106,92,30,"Origin","storage")+AR(104,121,170,121)+B(172,106,104,30,"Regional","cache")+AR(278,121,344,121)
+    +B(346,106,92,30,"Edge","in an ISP","acc")+T(450,118,"copies near viewers","s")+T(450,132,"so bytes travel less","s")
+    +T(10,164,"The next sections open this box.","s");
+  ex[5]=T(10,112,"1. GET master.m3u8      (which rungs exist?)","s")+T(10,130,"2. GET 480p/seg1.ts      (start low, appear fast)","s")
+    +T(10,148,"3. GET 1080p/seg2.ts     (bandwidth is fine, climb)","s")+T(10,166,"4. Repeat; measure speed after each segment.","s");
+  for(i=0;i<6;i++) F.push([row(i)+ex[i],cap[i]]);
+  return FR(F,3,208,"From upload to playback: upload, chunk, transcode into a ladder, package, distribute on a CDN, and an adaptive player");
+};
+
+VIS.vlive=function(){
+  var st=[["Capture","+ encode"],["Ingest","RTMP / SRT"],["Transcode","+ package"],["CDN","edge"],["Player","buffer"]];
+  var dly=[0.5,1,3,0.5,4],K=30;
+  var cap=[
+    "Camera and encoder: about 0.5 s to capture and compress. Nothing is sooner.",
+    "Ingest over RTMP or SRT to the platform: about 1 s more.",
+    "The packager waits for a whole segment, then encodes the ladder. Short segments help.",
+    "The CDN carries the newest segment to the edge; collapsing handles the rush.",
+    "The player buffers segments so a hiccup does not stall: here 2 segments, 4 s.",
+    "Total is the sum. HLS 6 to 30 s; LL-HLS 2 to 5 s; WebRTC under 1 s (illustrative)."
+  ];
+  function row(cur){
+    var s="",i,w=112,g=10;
+    for(i=0;i<5;i++){
+      var x=10+i*(w+g);
+      s+=B(x,34,w,44,st[i][0],st[i][1],i===cur?"acc ov":"");
+      if(i<4) s+=AR(x+w+1,56,x+w+g-1,56);
+    }
+    return s;
+  }
+  function strip(n){
+    var s="",x=20,i,cum=0;
+    s+=T(20,112,"Delay added so far (illustrative; 2-second segments)","s");
+    for(i=0;i<=n;i++){
+      var wd=dly[i]*K;
+      s+='<rect class="bw'+(i===n?" acc":"")+'" x="'+x+'" y="122" width="'+wd+'" height="18" rx="2"/>';
+      x+=wd;cum+=dly[i];
+    }
+    s+=T(Math.min(x+8,500),135,"+"+dly[n]+" s &rarr; "+(Math.round(cum*10)/10)+" s","b","start");
+    s+='<path class="ln d" d="M20 148 L620 148"/>'+T(20,164,"0 s","s")+T(320,164,"10 s","s","middle")+T(620,164,"20 s","s","end");
+    return s;
+  }
+  var F=[],i;
+  for(i=0;i<5;i++) F.push([row(i)+strip(i),cap[i]]);
+  var cmp=[["Plain HLS",18,"about 18 s (6&ndash;30)"],["LL-HLS / LL-DASH",3,"about 3 s (2&ndash;5)"],["WebRTC",0.5,"under 1 s"]],c="";
+  cmp.forEach(function(r,k){
+    var y=104+k*32;
+    c+=T(20,y,r[0]+": "+r[2],"s")+'<rect class="bw'+(k===0?" bad":k===1?" acc":"")+'" x="20" y="'+(y+6)+'" width="'+Math.max(6,r[1]*K)+'" height="12" rx="2"/>';
+  });
+  F.push([row(-1)+c,cap[5]]);
+  return FR(F,3,208,"Live streaming delay: capture, ingest, transcode and package, CDN, player buffer, and how HLS, low-latency HLS and WebRTC compare");
+};
+
+VIS.cdnpath=function(){
+  var nm=[["Viewer","any device"],["Edge","in an ISP"],["Regional","cache"],["Shield","one per region"],["Origin","storage"]];
+  var cap=[
+    "Edge HIT: the nearest cache has it. About 20 ms; nothing else is touched.",
+    "Edge miss, regional HIT: another edge in the region fetched it already.",
+    "Regional miss, shield HIT: the shield alone may ask the origin, and had a copy.",
+    "Full miss: the origin answers once; every layer keeps a copy on the way back.",
+    "Request collapsing: 1,000 viewers want a new file; one request goes up, the rest wait."
+  ];
+  var X=[10,140,270,400,530],W=100;
+  function row(on,hit,miss){
+    var s="",i;
+    for(i=0;i<5;i++){
+      var c=i===hit?"ok ov":on.indexOf(i)>=0?"acc ov":"";
+      s+=B(X[i],70,W,48,nm[i][0],nm[i][1],c);
+    }
+    for(i=0;i<4;i++){
+      var go=on.indexOf(i)>=0&&on.indexOf(i+1)>=0;
+      s+=AR(X[i]+W+1,94,X[i+1]-1,94,go?(miss?"bad":"acc"):"");
+    }
+    return s;
+  }
+  var F=[];
+  F.push([row([0,1],1,false)+T(140,62,"HIT","b ok")+T(10,150,"Illustrative share of requests: about 95% stop here.","s"),cap[0]]);
+  F.push([row([0,1,2],2,false)+T(140,62,"miss","b bad")+T(270,62,"HIT","b ok")+T(10,150,"About 4% reach the regional cache.","s"),cap[1]]);
+  F.push([row([0,1,2,3],3,false)+T(140,62,"miss","b bad")+T(270,62,"miss","b bad")+T(400,62,"HIT","b ok")+T(10,150,"The shield keeps one miss from becoming a hundred origin requests.","s"),cap[2]]);
+  F.push([row([0,1,2,3,4],4,true)+T(140,62,"miss","b bad")+T(270,62,"miss","b bad")+T(400,62,"miss","b bad")+T(530,62,"served","b ok")+T(10,150,"About 1% or less. The origin is sized for this, not for all traffic.","s"),cap[3]]);
+  F.push([row([0,1,2,3,4],-1,false)+T(10,52,"1,000 requests in","s")+T(400,150,"1 request out","b ok")+T(10,150,"The other 999 wait a moment and share the answer.","s"),cap[4]]);
+  return FR(F,3.2,190,"Where a CDN request stops: edge, regional cache, origin shield or origin, and how request collapsing protects the origin");
+};
+
 function lab(n){return '<div class="lab" data-lab="'+n+'"></div>'}
 var LABINFO={
   estimate:["Back-of-envelope estimator","Pick a preset or type your own numbers. Every result shows its math, so you can say it out loud."],
@@ -9216,6 +9378,9 @@ var LABINFO={
   hashmap:["Hash map: collisions and resize","Step through inserts with separate chaining or linear probing. Watch collisions, then a resize that doubles the table and rehashes every key."],
   raft:["Consensus (Raft)","Five scenarios on a small cluster: a leader crash and election, a split vote, replicating writes, a network partition, and losing a majority. Step through each and change the cluster size to see why a majority is the rule."],
   lfu:["LRU vs LFU","The same accesses go through both caches. LRU evicts what was used longest ago; LFU evicts what was used least often. Pick a workload: a scan, a shift in popularity or a loop bigger than the cache, and see which policy gets fooled."],
+  stream:["Inside a streaming service","Start with the whole service, then open the transcoder, the CDN or the player, and go one more level into the edge cache or the adaptive bitrate logic. Every level steps through what happens and lists the metrics to watch."],
+  cdn:["Inside a CDN","Follow one request from the viewer through the router, the edge cache, the regional cache and the origin shield to the origin. Click the edge to open it. Both levels list the metrics to watch."],
+  abrsim:["Adaptive bitrate player","Pick a network and a player rule, then change the segment length. Watch the chosen quality, the buffer and any stalls. Compare fixed quality with the two common rules."],
   codec:["Inside a video codec","Start with the whole path from camera to screen, then click the encoder or the decoder to open it, and Predict to go one level deeper. Every level steps through what happens and lists the metrics to watch."],
   gop:["Keyframes and B-frames","Change the keyframe interval and the number of B-frames, then click a frame to seek. See how file size, join time, error spread and delay trade against each other."],
   dct:["Compress a block","An 8 by 8 block goes through a real DCT and quantization. Pick a pattern, move the quality slider, and watch how many numbers survive and how close the result is."],
@@ -9227,8 +9392,8 @@ var LAB_AT={"sd-numbers":["estimate"],"sd-v-qps":["estimate"],"sd-structures":["
   "sd-al-heap":["topk"],"sd-al-topo":["topo"],"sd-al-grid":["grid"],"sd-al-mono":["mono"],"sd-al-mst":["mst"],"sd-conpar":["race","deadlock"],"sd-l-concurrency":["race","deadlock"],
   "sd-v-queue":["pc"],"sd-async":["pc"],"sd-reliability":["breaker"],"sd-v-fault":["breaker"],"sd-retry":["retry"],
   "sd-ds-hash":["hashmap","bloom"],"sd-w-crawler":["bloom"],
-  "sd-v-codec":["codec","gop","dct"]};
-var DRL={codec:1};
+  "sd-v-codec":["codec","gop","dct"],"sd-video":["stream","abrsim"],"sd-v-cdn":["cdn"]};
+var DRL={codec:1,stream:1,cdn:1};
 function labBlock(n,pre){return [(DRL[n]?"Explore: ":(pre||""))+LABINFO[n][0],'<p>'+LABINFO[n][1]+'</p>'+lab(n)]}
 DOCS.forEach(function(d){
   var L=LAB_AT[d[0]];if(!L)return;
@@ -9236,7 +9401,7 @@ DOCS.forEach(function(d){
   var at=1;bl.forEach(function(b,i){if(/^Animation/.test(b[0])) at=i+1});
   L.slice().reverse().forEach(function(n){bl.splice(at,0,labBlock(n,"Try it: "))});
 });
-var LABTAG={estimate:"QPS, storage and bandwidth with the math shown",ring:"add and remove nodes, count the keys that move",quorum:"N, R, W and stale reads",rate:"token bucket vs fixed window",lru:"LRU vs FIFO vs LFU on the same accesses",lfu:"scans, popularity shifts and loops: who wins",raft:"elections, replication, partitions and quorum loss",codec:"open the encoder and decoder, level by level",gop:"keyframes, B-frames, seek and delay",dct:"DCT, quantization and quality on a block",lb:"round robin vs least connections",heap:"push, pop, sift up and down",sort:"compares and swaps, step by step",bsearch:"halve the range; lower bound",window:"two pointers and sliding windows",dp:"edit distance table",topk:"size-k heap and running median",topo:"Kahn vs DFS, cycle detection",grid:"draw walls, BFS vs DFS",mono:"next greater, largest rectangle",mst:"Kruskal vs Prim",dijkstra:"priority queue, nearest first",queens:"N-Queens backtracking",race:"lost updates, locks and async",deadlock:"lock order, waiting cycles, try-lock",pc:"backpressure vs dropping vs unbounded",breaker:"closed, open, half-open",retry:"backoff, jitter and retry storms",bloom:"bits, hashes and false positives",hashmap:"chaining vs probing, load factor and resize"};
+var LABTAG={stream:"open the transcoder, CDN and player, level by level",cdn:"edge, regional cache, shield and origin",abrsim:"network, player rule, buffer and stalls",estimate:"QPS, storage and bandwidth with the math shown",ring:"add and remove nodes, count the keys that move",quorum:"N, R, W and stale reads",rate:"token bucket vs fixed window",lru:"LRU vs FIFO vs LFU on the same accesses",lfu:"scans, popularity shifts and loops: who wins",raft:"elections, replication, partitions and quorum loss",codec:"open the encoder and decoder, level by level",gop:"keyframes, B-frames, seek and delay",dct:"DCT, quantization and quality on a block",lb:"round robin vs least connections",heap:"push, pop, sift up and down",sort:"compares and swaps, step by step",bsearch:"halve the range; lower bound",window:"two pointers and sliding windows",dp:"edit distance table",topk:"size-k heap and running median",topo:"Kahn vs DFS, cycle detection",grid:"draw walls, BFS vs DFS",mono:"next greater, largest rectangle",mst:"Kruskal vs Prim",dijkstra:"priority queue, nearest first",queens:"N-Queens backtracking",race:"lost updates, locks and async",deadlock:"lock order, waiting cycles, try-lock",pc:"backpressure vs dropping vs unbounded",breaker:"closed, open, half-open",retry:"backoff, jitter and retry storms",bloom:"bits, hashes and false positives",hashmap:"chaining vs probing, load factor and resize"};
 var LAB_HOME={};
 Object.keys(LAB_AT).forEach(function(t){LAB_AT[t].forEach(function(n){(LAB_HOME[n]=LAB_HOME[n]||[]).push(t)})});
 (function(){
@@ -11603,8 +11768,8 @@ function drOut(d,sel){
   if(d.code) h+='<pre class="dcode">'+d.code+'</pre>';
   if(d.facts&&d.facts.length) h+='<ul class="dfacts">'+d.facts.map(function(f){return '<li>'+f+'</li>'}).join("")+'</ul>';
   if(d.metrics&&d.metrics.length){
-    h+='<p class="dh">Metrics to watch</p><div class="lscroll"><table class="ltab"><thead><tr><th>Metric</th><th>Tells you</th><th>Healthy</th><th>Alert when</th></tr></thead><tbody>'
-      +d.metrics.map(function(m){return '<tr><th>'+m[0]+'</th><td>'+m[1]+'</td><td class="v">'+m[2]+'</td><td class="v">'+m[3]+'</td></tr>'}).join("")
+    h+='<p class="dh">Metrics to watch</p><div class="lscroll"><table class="ltab dmet"><thead><tr><th>Metric</th><th>Tells you</th><th>Healthy</th><th>Alert when</th></tr></thead><tbody>'
+      +d.metrics.map(function(m){return '<tr><th>'+m[0]+'</th><td>'+m[1]+'</td><td>'+m[2]+'</td><td>'+m[3]+'</td></tr>'}).join("")
       +'</tbody></table></div><p class="lk">Typical targets for a large service. Yours depend on your users and your SLOs.</p>';
   }
   if(d.fail) h+='<p class="dfail"><b>When it breaks:</b> '+d.fail+'</p>';
@@ -11917,6 +12082,300 @@ DRILL.codec={
   }
 };
 LABS.codec=function(el){lxDrill(el,DRILL.codec)};
+
+/* ---- Adaptive bitrate player lab ---- */
+LABS.abrsim=function(el){
+  var LAD=[["240p",0.4],["480p",1],["720p",2.5],["1080p",5],["4K",15]],LEN=120,MAXB=30,DT=0.05;
+  var SC={
+    steady:["Steady 12 Mbps",function(t){return 12}],
+    drop:["Drops to 1.5 Mbps",function(t){return t>=30&&t<70?1.5:12}],
+    commute:["Commute (on and off)",function(t){var a=[6,1,4,0.6,7,2];return a[Math.floor(t/15)%6]}],
+    slow:["Slow 2 Mbps",function(t){return 2}]
+  };
+  var AL={fixed:"Fixed 1080p (no adaptation)",thr:"Throughput rule",buf:"Buffer rule"};
+  var st={sc:"drop",al:"thr",seg:4};
+  el.innerHTML='<div class="lbtns" role="group" aria-label="Network">'+Object.keys(SC).map(function(k){return '<button type="button" data-sc="'+k+'" aria-pressed="'+(k===st.sc)+'">'+SC[k][0]+'</button>'}).join("")+'</div>'
+    +'<div class="lbtns" role="group" aria-label="Player rule">'+Object.keys(AL).map(function(k){return '<button type="button" data-al="'+k+'" aria-pressed="'+(k===st.al)+'">'+AL[k]+'</button>'}).join("")+'</div>'
+    +lxRange("seg","Segment length (s)",2,10,1,4)
+    +'<div class="lscroll"><div class="ltl"></div></div><p class="lk">Top: network speed (line) and the quality chosen for each segment (bars). Bottom: seconds of video in the buffer; red means playback stopped. 120 seconds of video; the buffer holds at most 30 s.</p>'
+    +'<ul class="lstat"></ul><p class="lsay"></p>';
+  function sim(){
+    var bw=SC[st.sc][1],D=st.seg,n=Math.ceil(LEN/D),t=0,buf=0,play=false,startup=null,stalls=0,stallT=0,est=null,i,k,out=[],samp=[],stallIv=[],ss=null,nextS=0;
+    function adv(dt){
+      t+=dt;
+      if(play){buf-=dt;if(buf<=0){buf=0;play=false;stalls++;ss=t}}
+      else if(startup!==null) stallT+=dt;
+      if(t>=nextS){samp.push([t,buf,play||startup===null?1:0]);nextS=t+0.25}
+    }
+    function pick(){
+      if(st.al==="fixed") return 3;
+      if(st.al==="thr"){
+        if(est===null) return 0;
+        var r=0;for(k=0;k<LAD.length;k++) if(LAD[k][1]<=0.8*est) r=k;
+        return r;
+      }
+      return buf<5?0:Math.min(4,Math.floor((buf-5)/5)+1);
+    }
+    for(i=0;i<n;i++){
+      while(play&&buf+D>MAXB) adv(DT);
+      var r=pick(),bits=LAD[r][1]*D,got=0,t0=t;
+      while(got<bits-1e-9){got+=bw(t)*DT;adv(DT);if(t>2000) break}
+      var took=t-t0;
+      est=est===null?bits/took:0.5*est+0.5*(bits/took);
+      buf+=D;
+      out.push({r:r,t0:t0,t1:t,buf:buf});
+      if(!play&&buf>=D){
+        if(startup===null) startup=t;
+        else if(ss!==null){stallIv.push([ss,t]);ss=null}
+        play=true;
+      }
+    }
+    if(ss!==null){stallIv.push([ss,t]);ss=null}
+    if(play){var b0=buf,t0=t;for(var u=0.25;u<b0;u+=0.25) samp.push([t0+u,b0-u,1]);t+=b0;samp.push([t,0,1])}
+    return {seg:out,samp:samp,tEnd:t,startup:startup,stalls:stalls,stallT:stallT,iv:stallIv};
+  }
+  function draw(){
+    var m=sim(),X0=44,XW=586,TE=Math.max(60,Math.ceil(m.tEnd/10)*10),sx=function(t){return X0+t/TE*XW},bwf=SC[st.sc][1],s="",i;
+    var yA=function(v){return 98-Math.min(v,16)/16*80},yB=function(v){return 190-v/MAXB*52};
+    s+=T(X0,11,"Network (line) and chosen quality (bars), Mbps","s");
+    [0,5,10,15].forEach(function(v){s+='<path class="ln d" style="opacity:.35" d="M'+X0+' '+yA(v).toFixed(1)+' L630 '+yA(v).toFixed(1)+'"/>'+T(X0-6,yA(v)+4,String(v),"s","end")});
+    m.seg.forEach(function(g){
+      var h=98-yA(LAD[g.r][1]);
+      s+='<rect class="bw'+(g.r===4?" acc":g.r>=3?" acc":"")+'" style="opacity:'+(0.35+g.r*0.16).toFixed(2)+'" x="'+sx(g.t0).toFixed(1)+'" y="'+yA(LAD[g.r][1]).toFixed(1)+'" width="'+Math.max(1,sx(g.t1)-sx(g.t0)-0.6).toFixed(1)+'" height="'+h.toFixed(1)+'"/>';
+    });
+    var d="";
+    for(i=0;i<=TE*2;i++){var tt=i/2;d+=(i?" L":"M")+sx(tt).toFixed(1)+" "+yA(bwf(tt)).toFixed(1)}
+    s+='<path class="ln" style="stroke-width:2" d="'+d+'"/>';
+    s+=T(X0,127,"Buffer (seconds of video ahead); red = stalled","s");
+    [0,15,30].forEach(function(v){s+='<path class="ln d" style="opacity:.35" d="M'+X0+' '+yB(v).toFixed(1)+' L630 '+yB(v).toFixed(1)+'"/>'+T(X0-6,yB(v)+4,String(v),"s","end")});
+    m.iv.forEach(function(v){s+='<rect class="bw bad" style="opacity:.3" x="'+sx(v[0]).toFixed(1)+'" y="'+yB(30).toFixed(1)+'" width="'+Math.max(1.5,sx(v[1])-sx(v[0])).toFixed(1)+'" height="'+(yB(0)-yB(30)).toFixed(1)+'"/>'});
+    d="";
+    m.samp.forEach(function(p,i){d+=(i?" L":"M")+sx(p[0]).toFixed(1)+" "+yB(Math.min(p[1],MAXB)).toFixed(1)});
+    s+='<path class="ln acc" style="stroke-width:2" d="'+d+'"/>';
+    s+=T(X0,206,"0 s","s")+T(X0+XW,206,TE+" s (wall clock)","s","end");
+    el.querySelector(".ltl").innerHTML='<svg viewBox="0 0 640 212" role="img" aria-label="Network speed, chosen quality and buffer over time">'+s+'</svg>';
+    var sum=0,sw=0;m.seg.forEach(function(g,i){sum+=LAD[g.r][1];if(i&&g.r!==m.seg[i-1].r) sw++});
+    var avg=sum/m.seg.length,idx=0;LAD.forEach(function(r,k){if(Math.abs(Math.log(r[1]/avg))<Math.abs(Math.log(LAD[idx][1]/avg))) idx=k});
+    var li='<li>Playback starts after <b>'+m.startup.toFixed(1)+' s</b></li>'
+      +'<li>Stalls: <b>'+m.stalls+'</b>'+(m.stalls?' ('+m.stallT.toFixed(1)+' s stopped, '+(m.stallT/(LEN+m.stallT)*100).toFixed(1)+'% of the session)':' (smooth)')+'</li>'
+      +'<li>Average quality: <b>'+avg.toFixed(2)+' Mbps</b>, about '+LAD[idx][0]+'</li>'
+      +'<li>Quality switches: <b>'+sw+'</b></li>';
+    el.querySelector(".lstat").innerHTML=li;
+    var say;
+    if(st.al==="fixed") say=m.stalls?"Fixed quality ignores the network. When speed falls below the bitrate, the buffer drains and the video stops. This is what ABR exists to prevent.":"Fixed 1080p works here only because the network never dips below 5 Mbps. Try another network.";
+    else if(st.al==="thr") say=m.stalls?"The throughput rule reacts after a slow segment, so a sudden drop can still cost a stall. Shorter segments react sooner; try 2 s.":"The throughput rule measures each segment and picks the best rung that fits within 80% of the measured speed. It stays smooth by stepping down early.";
+    else say="The buffer rule ignores speed and watches how full the buffer is: a low buffer means a low rung. It starts cautiously and climbs as the buffer fills; large swings can make it oscillate.";
+    if(st.seg>=8) say+=" Long segments mean fewer requests but a slow reaction and a slower start.";
+    el.querySelector(".lsay").innerHTML=say;
+  }
+  lxBind(el,st,draw);
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button[data-sc]");
+    if(b){st.sc=b.getAttribute("data-sc");lxPress(el,"[data-sc]",b);draw();return}
+    b=e.target.closest("button[data-al]");
+    if(b){st.al=b.getAttribute("data-al");lxPress(el,"[data-al]",b);draw()}
+  });
+  draw();
+};
+
+/* ---- Drill-down specs: streaming, CDN, edge, player ---- */
+var EDGEL={
+  name:"Edge cache",h:212,label:"Inside an edge cache server",
+  summary:"One cache server in an ISP or a point of presence. Hot files sit in RAM, warm ones on SSD or disk, and a miss goes upstream once.",
+  nodes:[
+    {id:"conn",x:8,y:34,w:108,h:48,t:"Connection",sub:"TLS, QUIC",note:"Terminates the encrypted connection close to the viewer, so handshakes are short. Hundreds of thousands of connections share one box."},
+    {id:"look",x:156,y:34,w:108,h:48,t:"Cache lookup",sub:"by cache key",note:"The key is the URL plus only the headers or query strings that change the response. Video segment URLs never change, so they cache perfectly. A key that includes a tracking parameter would make every request a miss."},
+    {id:"ram",x:304,y:34,w:108,h:48,t:"RAM",sub:"hot files",note:"The most requested segments sit in memory. Fastest and smallest tier."},
+    {id:"disk",x:452,y:34,w:108,h:48,t:"SSD / disk",sub:"warm files",note:"Much larger and cheaper per byte than RAM. Big video servers hold many terabytes here. Disk reads are the usual bottleneck."},
+    {id:"coll",x:452,y:138,w:108,h:48,t:"Collapse",sub:"one fetch",cls:"acc",note:"If 1,000 viewers ask for the same missing segment, only the first request goes upstream; the others wait for its answer. Without this, a popular new file triggers a stampede on the origin."},
+    {id:"up",x:304,y:138,w:108,h:48,t:"Fetch upstream",sub:"regional cache",note:"Asks the regional cache (or the shield) for the file, with a timeout and retries on another source if one is slow."},
+    {id:"fill",x:156,y:138,w:108,h:48,t:"Store, evict",sub:"LRU / LFU",note:"Writes the new copy into RAM or disk and evicts the coldest items to make room. The <a href=\"#lab-lfu\">LRU vs LFU lab</a> shows why scans and popularity shifts matter."}
+  ],
+  edges:[["conn","look"],["look","ram"],["ram","disk","miss"],["disk","coll","miss"],["coll","up"],["up","fill"]],
+  steps:[
+    {on:["conn"],msg:"The viewer connects over TLS (or QUIC) to a server close by, so the handshake is short."},
+    {on:["conn","look"],msg:"Look the request up by its cache key. Segment URLs are immutable, so the key is stable."},
+    {on:["look","ram"],msg:"Hit in RAM: the hottest segments are answered immediately."},
+    {on:["ram","disk"],msg:"Not in RAM, so check SSD or disk. A hit here is still local and fast."},
+    {on:["disk","coll"],msg:"Miss everywhere: 1,000 viewers want the same new segment. Collapse them into one fetch."},
+    {on:["coll","up"],msg:"A single request goes to the regional cache. The other viewers wait for that answer."},
+    {on:["up","fill"],msg:"The reply is stored, the coldest items are evicted to make room, and every waiting viewer is served."}
+  ],
+  metrics:[
+    ["Cache hit ratio (requests)","How often the edge has the file","95% or more for popular video; 90% or more for static assets","Falls below 90%, or drops suddenly after a deploy"],
+    ["RAM hit and disk hit","Whether the hot set fits in memory","Most hits from RAM and the rest from disk","Disk reads saturate or queue"],
+    ["Disk and network utilization","Headroom on one server","Under about 70% at peak","Over about 85%"],
+    ["Time to first byte (hit)","How fast the edge answers","Tens of milliseconds","p95 above 200 ms"],
+    ["Collapsed requests per second","Stampedes absorbed","Spikes when something new goes live","High with a low hit ratio: the cache key is wrong"],
+    ["Eviction rate","Is the cache too small","Steady and low","Rising while the hit ratio falls"]
+  ],
+  fail:"A disk that is slow or full turns hits into slow answers, and a wrong cache key turns hits into misses. Both look like a healthy server with unhappy viewers, so watch hit ratio and latency together."
+};
+var CDNL={
+  name:"CDN",crumb:"CDN request path",h:214,label:"A CDN: steering, edge, regional cache, origin shield and origin",
+  summary:"How one request travels. Most stop at the edge. Click the edge to look inside it.",
+  nodes:[
+    {id:"viewer",x:10,y:118,w:90,h:52,t:"Viewer",sub:"any device",note:"The player or browser. It does not know about the layers behind the CDN; it only sees a hostname."},
+    {id:"router",x:118,y:34,w:134,h:48,t:"Request router",sub:"DNS or anycast",note:"Picks which edge answers this viewer, using location, the viewer's ISP, server load and health. Steering around a failing edge is how one bad site stays invisible."},
+    {id:"edge",x:118,y:118,w:134,h:52,t:"Edge cache",sub:"ISP or PoP",cls:"acc",note:"Serves the file from its own copy.",go:"edge"},
+    {id:"reg",x:272,y:118,w:110,h:52,t:"Regional",sub:"parent cache",note:"A bigger cache that many edges share. If one edge fetched a file, the others in the region get it from here instead of the origin."},
+    {id:"shield",x:402,y:118,w:100,h:52,t:"Origin shield",sub:"one per region",note:"The single layer allowed to talk to the origin. It turns many different misses for one file into one origin request."},
+    {id:"origin",x:522,y:118,w:108,h:52,t:"Origin",sub:"storage",note:"Your own servers or object storage, the source of truth. It is sized for the small share of traffic that reaches it, so a collapse in hit ratio can overwhelm it."}
+  ],
+  edges:[["viewer","router"],["router","edge"],["viewer","edge"],["edge","reg"],["reg","shield"],["shield","origin"]],
+  notes:[[10,196,"Most requests stop at the edge","b"],[300,196,"Arrows to the right: a miss, ask the next layer","s"]],
+  steps:[
+    {on:["viewer","router"],msg:"The viewer resolves the hostname. DNS or anycast routing picks a nearby, healthy edge."},
+    {on:["router","edge"],msg:"The answer is an edge address, chosen from location, ISP, load and health."},
+    {on:["viewer","edge"],msg:"The viewer asks the edge. On a hit it answers from its own copy in tens of milliseconds."},
+    {on:["edge","reg"],msg:"On a miss the edge asks the regional cache. Many edges share one parent."},
+    {on:["reg","shield"],msg:"Still a miss: ask the origin shield, the only layer that talks to the origin."},
+    {on:["shield","origin"],msg:"Only a full miss reaches the origin. The reply flows back and each layer keeps a copy for the next viewer."}
+  ],
+  metrics:[
+    ["Cache hit ratio","Share of requests answered without going upstream","95% or more for popular video; 90% or more for static assets","Below 90% or a sudden drop"],
+    ["Origin offload (bytes)","Share of bytes the origin never had to serve","98% or more for video","Falls below 95%: origin load and egress cost rise"],
+    ["Time to first byte","Latency the viewer feels","Hit: tens of ms. Miss: a few hundred ms","p95 over 200 ms for hits"],
+    ["Error rate (5xx)","Edge or origin failing","Under 0.1%","Over 1%, or errors in one region only"],
+    ["Egress vs capacity","Headroom at peak","Under about 70% of capacity","Over about 85%"],
+    ["Origin request rate","Whether misses are leaking through","Flat with traffic growth","Spikes without a traffic spike: cache key or TTL changed"]
+  ],
+  fail:"If the hit ratio collapses (a cache-key change, a purge of everything, a bad deploy), every request becomes a miss and the origin takes full traffic at once. Shields and request collapsing exist to soften that, but the real fix is to catch it fast: alert on a hit-ratio drop, not on origin errors.",
+  parts:{edge:EDGEL}
+};
+function cpo(o,x){var r={},k;for(k in o) r[k]=o[k];for(k in x) r[k]=x[k];return r}
+DRILL.cdn=cpo(CDNL,{summary:"How one request for a file on your site travels through a CDN. Most stop at the edge. Click the edge to look inside it.",parts:{edge:EDGEL}});
+LABS.cdn=function(el){lxDrill(el,DRILL.cdn)};
+
+DRILL.stream={
+  crumb:"Streaming service",h:232,label:"A streaming service: creator, transcoding, origin storage, CDN, player and API",
+  summary:"Two paths. Publishing happens once per video. Playing happens millions of times. Click Transcode, CDN or Player to open them.",
+  nodes:[
+    {id:"creator",x:10,y:84,w:96,h:54,t:"Creator",sub:"uploads a file",note:"A user upload (YouTube) or a studio delivery (Netflix). The upload is resumable and goes straight to object storage, not through the app servers."},
+    {id:"trans",x:128,y:84,w:108,h:54,t:"Transcode",sub:"ladder + package",cls:"acc",go:"trans",note:"Turns one original into a ladder of qualities and packages them."},
+    {id:"store",x:258,y:84,w:100,h:54,t:"Origin storage",sub:"all rungs",note:"Object storage that holds the only full copy of every rung. Cheap and durable, but far from viewers and not built for millions of reads, which is why the CDN sits in front."},
+    {id:"cdn",x:380,y:84,w:100,h:54,t:"CDN",sub:"edge caches",cls:"acc",go:"cdn",note:"Caches the segments close to viewers."},
+    {id:"player",x:502,y:84,w:128,h:54,t:"Player",sub:"adaptive",cls:"acc",go:"player",note:"Runs on the viewer's device and picks the quality of each segment."},
+    {id:"api",x:460,y:164,w:170,h:48,t:"API and licenses",sub:"auth, catalog, DRM",note:"Decides who may watch: login, subscription or age checks, region rules. Returns a signed manifest URL and, for protected content, a DRM license. It handles requests, not video bytes."}
+  ],
+  edges:[["creator","trans"],["trans","store"],["store","cdn"],["cdn","player"],["player","api"]],
+  notes:[[10,70,"PUBLISH: once per video","s"],[380,70,"PLAY: millions of times","s"],[10,200,"Heavy bytes: CDN.","b"],[10,218,"Decisions: API.","b"]],
+  steps:[
+    {on:["creator","trans"],msg:"A creator uploads one original. It is chunked, transcoded into a ladder of qualities and packaged."},
+    {on:["trans","store"],msg:"The segments and manifests are saved in object storage. This is the origin."},
+    {on:["player","api"],msg:"You press play. The API checks who you are and what you may watch, and returns a signed manifest URL (plus a DRM license if needed)."},
+    {on:["cdn","player"],msg:"The player asks the nearest CDN edge for the manifest, then for segments, at the quality it can keep up with."},
+    {on:["store","cdn"],msg:"On a miss the CDN fetches from origin storage and keeps a copy, so the next viewer of that segment gets a hit."}
+  ],
+  metrics:[
+    ["Playback start success","Did pressing play work","99.9% or more","Below 99.5%, especially in one region or device"],
+    ["Startup time","How long until the first frame","Median under about 2 s","p95 over about 5 s, or rising"],
+    ["Rebuffer ratio","Stalled time divided by watch time","Under 0.5&ndash;1%","Over 1%"],
+    ["Average delivered quality","Bitrate and resolution people actually get","Stable per device and network","Drops 10% or more without a network change"],
+    ["Time to publish","Upload until it can be played","Minutes for typical videos","Transcode backlog growing"],
+    ["Cost per hour streamed","Mostly CDN egress","Flat or falling","Rising: hit ratio or bitrate has slipped"]
+  ],
+  fail:"Most failures are partial. A bad CDN site appears as rising rebuffering for one ISP or country; a transcode backlog appears as videos stuck on &lsquo;processing&rsquo;. Break every metric down by region, ISP, device and player version, not just a global average.",
+  parts:{
+    trans:{
+      name:"Transcode",h:206,label:"Inside ingest and transcoding",
+      summary:"Upload, split into chunks, encode every chunk into the ladder on a pool of workers, package, and store.",
+      nodes:[
+        {id:"upload",x:8,y:30,w:112,h:48,t:"Upload",sub:"resumable parts",note:"The client sends parts directly to object storage using presigned URLs and resumes after a failure. See <a href=\"#sd-upload\">Large file uploads</a>."},
+        {id:"split",x:134,y:30,w:112,h:48,t:"Split",sub:"at keyframes",note:"Chunks start at keyframes and hold whole GOPs, so each can be encoded by a different worker with no dependency on its neighbors."},
+        {id:"queue",x:260,y:30,w:112,h:48,t:"Job queue",sub:"one per chunk",note:"Holds chunk jobs so a burst of uploads waits instead of overloading workers. Retries are safe because each job is independent and idempotent. See <a href=\"#sd-v-queue\">Queues and buffering</a>."},
+        {id:"work",x:386,y:30,w:112,h:48,t:"Workers",sub:"encode ladder",cls:"acc",note:"A pool of machines (often with encoder hardware) that each take a chunk and produce every rung and codec. The main compute cost of a video platform. See <a href=\"#sd-v-codec\">Video encoding and decoding</a>."},
+        {id:"pack",x:512,y:30,w:112,h:48,t:"Package",sub:"manifests",note:"Stitches encoded chunks into 2 to 6 second segments and writes the HLS or DASH manifests (CMAF lets both share segments). Also adds audio tracks and captions."},
+        {id:"extras",x:122,y:134,w:136,h:48,t:"Extras",sub:"thumbs, captions",note:"Runs alongside: thumbnails, preview clips, speech captions, content-safety and copyright checks."},
+        {id:"plan",x:386,y:134,w:112,h:48,t:"Ladder planner",sub:"how many rungs?",note:"Chooses which rungs and codecs to make. A cartoon needs fewer bits than a football match, so a per-title or per-shot analysis sets the bitrate for each rung. On a platform with a huge long tail, only popular videos get every rung and codec."},
+        {id:"disk",x:512,y:134,w:112,h:48,t:"Origin storage",sub:"all rungs saved",note:"The finished ladder is written to object storage, then the video is marked playable."}
+      ],
+      edges:[["upload","split"],["split","queue"],["queue","work"],["work","pack"],["split","extras"],["plan","work"],["pack","disk"]],
+      steps:[
+        {on:["upload"],msg:"Parts arrive straight at object storage, resumable, never through app servers."},
+        {on:["upload","split"],msg:"The file is cut into chunks at keyframes, each a whole number of GOPs."},
+        {on:["split","extras"],msg:"On the side: thumbnails, captions, safety and copyright checks."},
+        {on:["split","queue"],msg:"Each chunk becomes a job on the queue."},
+        {on:["plan","work"],msg:"The planner decides the rungs and bitrates for this title, so bits are spent where the picture needs them."},
+        {on:["queue","work"],msg:"Stateless workers pull jobs and encode every rung in parallel. A failed job is simply retried."},
+        {on:["work","pack"],msg:"Encoded chunks are joined into segments, and the manifests list them."},
+        {on:["pack","disk"],msg:"Everything is saved to origin storage; the video is now playable."}
+      ],
+      metrics:[
+        ["Queue age (oldest job)","Whether workers keep up","Seconds to a few minutes","Over about 10 minutes, or growing"],
+        ["Worker utilization","Capacity left for bursts","60&ndash;80%","Pinned at 100% with a growing queue"],
+        ["Time to first playable","Upload to first rung ready","Minutes for a typical video","Rising with the same upload sizes"],
+        ["Job failure and retry rate","Bad files or bad machines","Under 1%","Over 2%, or the same file failing repeatedly"],
+        ["Compute per hour of video","Cost of the ladder","Flat per codec","Rising without a change in the ladder"],
+        ["Quality score (VMAF) per rung","Whether the ladder looks right","About 93 or more at the top rung","Drops after an encoder or setting change"]
+      ],
+      fail:"A backlog means videos sit on &lsquo;processing&rsquo;. Because chunks are independent, the fix is more workers, not a redesign. A stuck &lsquo;poison&rsquo; file that crashes every worker needs a dead-letter queue and a retry limit."
+    },
+    cdn:CDNL,
+    edge:EDGEL,
+    player:{
+      name:"Player",h:206,label:"Inside the player",
+      summary:"Reads the manifest, picks a quality, downloads a segment, buffers it, decodes it, and reports how it went. Click the ABR box to go deeper.",
+      nodes:[
+        {id:"man",x:8,y:34,w:112,h:48,t:"Manifest",sub:"menu of rungs",note:"Downloads and parses the master manifest: which rungs exist (bitrate, size, codec), which audio and subtitle tracks, and where each segment lives."},
+        {id:"abr",x:134,y:34,w:112,h:48,t:"ABR logic",sub:"choose a rung",cls:"acc",go:"abr",note:"Chooses the quality of each next segment."},
+        {id:"dl",x:260,y:34,w:112,h:48,t:"Downloader",sub:"HTTP from CDN",note:"Requests one segment at a time over HTTP, often from several hostnames for fallback. The time it takes is a speed measurement."},
+        {id:"buf",x:386,y:34,w:112,h:48,t:"Buffer",sub:"10&ndash;30 s ahead",note:"Downloaded segments waiting to play. A bigger buffer rides out network dips; a smaller one starts sooner and wastes less if the viewer leaves."},
+        {id:"dec",x:512,y:34,w:112,h:48,t:"Decode",sub:"hardware",note:"The device decoder rebuilds frames from the buffer and shows them on time. Phones use dedicated hardware, which is why codec support differs by device."},
+        {id:"drm",x:512,y:138,w:112,h:48,t:"DRM",sub:"license",note:"Protected video is encrypted. The player fetches a license for that session and the decoder decrypts inside secure hardware."},
+        {id:"tele",x:386,y:138,w:112,h:48,t:"Telemetry",sub:"what happened",note:"Sends start time, stalls, bitrate, errors and device details. These are the numbers a streaming team uses to find problems."}
+      ],
+      edges:[["man","abr"],["abr","dl"],["dl","buf"],["buf","dec"],["drm","dec"],["buf","tele"]],
+      steps:[
+        {on:["man"],msg:"Fetch the master manifest from the CDN: the rungs, tracks, and segment locations."},
+        {on:["man","abr"],msg:"Pick the first rung. Start low so the picture appears within a second or two, then climb."},
+        {on:["abr","dl"],msg:"Request the next segment at the chosen rung, over plain HTTP from the CDN."},
+        {on:["dl","buf"],msg:"The segment lands in the buffer. How long it took becomes the next speed measurement."},
+        {on:["drm","dec"],msg:"Protected content: a license key arrives from the DRM server and the decoder decrypts inside secure hardware."},
+        {on:["buf","dec"],msg:"The decoder pulls from the buffer and shows frames at their timestamps."},
+        {on:["buf","tele"],msg:"The player reports start time, stalls, bitrate and errors back to the service."}
+      ],
+      metrics:[
+        ["Startup time","Press play to first frame","Median under about 2 s","p95 over about 5 s"],
+        ["Rebuffer ratio","Time stalled divided by time watching","Under 0.5&ndash;1%","Over 1%"],
+        ["Buffer health","Median seconds buffered","About 15&ndash;30 s while playing","Many sessions under 5 s"],
+        ["Average bitrate and switches","Quality and how often it changes","Stable; few downward switches","Frequent switches or a lower average"],
+        ["Playback failure rate","Fatal errors","Under 0.5%","Over 1%, or one device or version"],
+        ["Exit before video start","Viewers who gave up waiting","Under about 1&ndash;2%","Rising with startup time"]
+      ],
+      fail:"Players fail for device-specific reasons (a codec or DRM level a model does not support), so slice failures by device and player version. A new release can also quietly worsen ABR behavior; compare each release with the last on rebuffer ratio and average bitrate."
+    },
+    abr:{
+      name:"ABR logic",h:206,label:"Inside the adaptive bitrate logic",
+      summary:"After every segment the player decides the next rung. This is the rule the <a href=\"#lab-abrsim\">adaptive bitrate lab</a> lets you test.",
+      nodes:[
+        {id:"est",x:8,y:34,w:140,h:48,t:"Speed estimate",sub:"smoothed",note:"Segment size divided by download time, smoothed (for example half old, half new) so one fast or slow segment does not whip quality around."},
+        {id:"bufm",x:168,y:34,w:140,h:48,t:"Buffer level",sub:"seconds ahead",note:"A low buffer means stalls are close, so be careful. A full buffer means there is room to try higher quality."},
+        {id:"rule",x:328,y:34,w:140,h:48,t:"Rule",sub:"pick a rung",cls:"acc",note:"Highest rung whose bitrate fits inside about 80% of the estimated speed; drop one rung if the buffer is low and allow one higher if it is full."},
+        {id:"ladder",x:488,y:34,w:136,h:48,t:"Ladder",sub:"240p ... 4K",note:"The rungs listed in the manifest, each with a bitrate. Example: 0.4, 1, 2.5, 5 and 15 Mbps."},
+        {id:"next",x:328,y:138,w:140,h:48,t:"Next segment",sub:"at the boundary",note:"Quality changes only between segments, which start at keyframes, so a switch needs no extra frames. Shorter segments let the player react sooner, at the cost of more requests."}
+      ],
+      edges:[["est","rule"],["bufm","rule"],["ladder","rule"],["rule","next"]],
+      code:"est = 0.5*est + 0.5*(segment_bits / download_time)\nrung = highest rung with bitrate <= 0.8 * est\nif buffer < 5 s:   rung = one lower     # stall is close\nif buffer > 25 s:  rung = one higher    # room to try\nrequest next segment at rung",
+      steps:[
+        {on:["est"],msg:"Measure the last download: segment size divided by the time it took, then smooth it."},
+        {on:["bufm"],msg:"Read how many seconds of video are buffered."},
+        {on:["est","rule"],msg:"Keep a safety margin: use only about 80% of the estimated speed."},
+        {on:["ladder","rule"],msg:"Pick the highest rung that fits that budget."},
+        {on:["bufm","rule"],msg:"Nudge the choice by buffer: lower when it is nearly empty, higher when it is full."},
+        {on:["rule","next"],msg:"Request the next segment at that rung. Quality changes only at segment boundaries."}
+      ],
+      metrics:[
+        ["Downward switches per hour","How often quality drops","A few per session","Many per minute: the rule is too jumpy"],
+        ["Time at top rung","Whether capable viewers get the best quality","High on good networks","Low on fast networks: the rule is too cautious"],
+        ["Rebuffers after a switch","Whether switching down came too late","Rare","Stalls right after a speed drop"],
+        ["Segment download time vs length","Safety margin","Well under the segment length","Close to or above the segment length"]
+      ],
+      fail:"An over-cautious rule wastes bandwidth and shows soft video on fast networks; an over-eager one stalls. The usual cure is to test rules on real session logs or a simulator before shipping."
+    }
+  }
+};
+LABS.stream=function(el){lxDrill(el,DRILL.stream)};
 
 var pendingScroll=null;
 function route(){
