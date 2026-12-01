@@ -116,8 +116,9 @@ td{padding:.5rem .65rem;border-bottom:1px solid var(--line);vertical-align:top}
 td code{font-family:var(--font-mono);font-size:.85em;background:var(--code-bg);padding:.05em .3em;border-radius:3px}
 
 .bar{display:flex;flex-wrap:wrap;gap:.5rem 1.2rem;align-items:center}
-.modes{display:inline-flex;border:1px solid var(--line);border-radius:99px;background:var(--card);padding:2px}
-.modes button{font-family:var(--font-mono);font-size:.78rem;border:0;background:none;color:var(--ink-soft);padding:.36rem 1rem;border-radius:99px;cursor:pointer}
+.modes{display:inline-flex;max-width:100%;overflow-x:auto;scrollbar-width:none;border:1px solid var(--line);border-radius:99px;background:var(--card);padding:2px}
+.modes::-webkit-scrollbar{display:none}
+.modes button{flex:none;white-space:nowrap;font-family:var(--font-mono);font-size:.78rem;border:0;background:none;color:var(--ink-soft);padding:.36rem 1rem;border-radius:99px;cursor:pointer}
 .modes button:hover{color:var(--ink)}
 .modes button.active{background:var(--accent);color:var(--accent-ink)}
 .docb{padding:0}
@@ -322,7 +323,7 @@ footer.foot{margin-top:2rem;font-family:var(--font-mono);font-size:.74rem;color:
 <div class="wrap">
   <div class="crumbs"><a href="../">← Sentinel Atlas</a><a href="../rajya/">Rajya: States and UTs →</a></div>
   <h1>Interview Cheat Sheet</h1>
-  <p class="lede">Two halves. <b>Syntax</b>: the same thing written in Python, Java, Scala, Go and C++. <b>System design</b>: terse notes, decision tables and animated diagrams. Search covers both.</p>
+  <p class="lede">Five tabs, one per kind of interview round. <b>Code syntax</b> in Python, Java, Scala, Go and C++. <b>Data structures &amp; algorithms</b>, <b>system design</b> and <b>low-level design</b> as short notes, decision tables and animated diagrams. <b>Labs</b> you can run in the page. Search covers everything.</p>
 
   <div class="top">
     <div class="searchrow">
@@ -8864,24 +8865,43 @@ var CGROUPS=[
   ["Strings, math & algorithms",["strings","sorting","math","twoptr","window","prefix","bitmask"]],
   ["Quick tables",["gotchas","complexity"]]
 ];
+var AGROUPS=[
+  ["Start here",["sd-al-pick"]],
+  ["Data structures",["sd-ds-linear","sd-ds-hash","sd-ds-heap","sd-ds-bst","sd-ds-btree","sd-ds-trie","sd-ds-range","sd-ds-uf","sd-ds-graph"]],
+  ["Arrays & searching",["sd-al-sort","sd-al-bsearch","sd-al-twoptr","sd-al-prefix","sd-al-mono"]],
+  ["Greedy, heaps & recursion",["sd-al-greedy","sd-al-heap","sd-al-backtrack","sd-al-dp"]],
+  ["Graphs",["sd-al-grid","sd-al-topo","sd-al-dijkstra","sd-al-mst"]]
+];
 var DGROUPS=[
-  ["Start here",["sd-approach","sd-numbers","sd-pick","sd-blocks","sd-labs"]],
-  ["Scale & traffic",["sd-v-scale","sd-v-lb","sd-v-auto","sd-traffic","sd-v-cdn","sd-v-cache","sd-algos","sd-v-rate"]],
-  ["Data & consistency",["sd-data","sd-v-dynamo","sd-cap","sd-consistency","sd-search","sd-pipeline","sd-count"]],
-  ["Messaging, APIs & networking",["sd-async","sd-v-queue","sd-api","sd-http","sd-net","sd-proto"]],
-  ["Modularity & splitting services",["sd-modular","sd-split","sd-micro"]],
-  ["Data structures: what you can do",["sd-ds-linear","sd-ds-hash","sd-ds-heap","sd-ds-bst","sd-ds-btree","sd-ds-trie","sd-ds-range","sd-ds-uf","sd-ds-graph"]],
-  ["Algorithms: how they work",["sd-al-pick","sd-al-sort","sd-al-bsearch","sd-al-twoptr","sd-al-greedy","sd-al-dp","sd-al-dijkstra","sd-al-backtrack","sd-al-heap","sd-al-topo","sd-al-grid","sd-al-mono","sd-al-mst","sd-al-prefix"]],
-  ["Web, auth & network",["sd-web","sd-auth","sd-tls","sd-netdesign","sd-security"]],
-  ["Reliability & deployment",["sd-reliability","sd-retry","sd-v-fault","sd-v-region","sd-v-bg","sd-v-eks","sd-arch","sd-v-qps"]],
-  ["Specialised systems",["sd-geo","sd-video","sd-upload"]],
-  ["Full walkthroughs",["sd-w-url","sd-w-feed","sd-w-chat","sd-w-notify","sd-w-crawler","sd-w-drive","sd-w-ride","sd-w-pay","sd-w-ticket","sd-w-kv"]],
-  ["Low-level design: toolkit",["sd-l-approach","sd-l-solid","sd-l-creational","sd-l-structural","sd-l-behavioral","sd-conpar","sd-l-concurrency"]],
-  ["Low-level design: problems",["sd-l-parking","sd-l-elevator","sd-l-vending","sd-l-lru","sd-l-atm","sd-l-tictactoe","sd-l-splitwise","sd-l-logger"]],
-  ["Put it together",["sd-structures","sd-classics"]]
+  ["Start here",["sd-approach","sd-numbers","sd-pick","sd-blocks","sd-classics"]],
+  ["Traffic & caching",["sd-v-scale","sd-v-lb","sd-v-auto","sd-traffic","sd-v-cache","sd-v-cdn","sd-v-rate","sd-algos"]],
+  ["Data & consistency",["sd-data","sd-v-dynamo","sd-cap","sd-consistency","sd-structures","sd-search","sd-pipeline","sd-count"]],
+  ["APIs & messaging",["sd-http","sd-api","sd-net","sd-proto","sd-async","sd-v-queue"]],
+  ["Security & the web",["sd-security","sd-auth","sd-tls","sd-web","sd-netdesign"]],
+  ["Reliability & operations",["sd-reliability","sd-retry","sd-v-fault","sd-v-region","sd-v-bg","sd-v-eks","sd-arch","sd-v-qps"]],
+  ["Service boundaries",["sd-modular","sd-split","sd-micro"]],
+  ["Walkthroughs",["sd-w-url","sd-w-feed","sd-w-chat","sd-w-notify","sd-w-crawler","sd-w-drive","sd-w-ride","sd-w-pay","sd-w-ticket","sd-w-kv"]],
+  ["Product deep-dives",["sd-geo","sd-video","sd-upload"]]
+];
+var LGROUPS=[
+  ["Start here",["sd-l-approach","sd-l-solid"]],
+  ["Design patterns",["sd-l-creational","sd-l-structural","sd-l-behavioral"]],
+  ["Concurrency",["sd-conpar","sd-l-concurrency"]],
+  ["Problems",["sd-l-parking","sd-l-elevator","sd-l-vending","sd-l-lru","sd-l-atm","sd-l-tictactoe","sd-l-splitwise","sd-l-logger"]]
+];
+var XGROUPS=[
+  ["System design",["lab-estimate","lab-ring","lab-quorum","lab-rate","lab-lru","lab-lb"]],
+  ["Data structures",["lab-heap","lab-topk"]],
+  ["Algorithms",["lab-sort","lab-bsearch","lab-window","lab-mono","lab-dp","lab-queens","lab-grid","lab-topo","lab-dijkstra","lab-mst"]],
+  ["Concurrency",["lab-race"]]
 ];
 var SUGGEST=["concurrency vs parallelism","binary search","reverse a string","hash map","sort by key","itertools","functools","lru_cache","closure","decorator","generator","lambda","try catch","bfs","heap","two pointers","type check"];
-var DSUGGEST=["try it","sorting","binary search","sliding window","dynamic programming","dijkstra","backtracking","topological sort","top k heap","monotonic stack","minimum spanning tree","prefix sums","concurrency vs parallelism","threads vs async","B-tree","B+ tree","AVL tree","heap","trie","union find","segment tree","BFS DFS","hash map","monolith to microservices","modular monolith","strangler fig","URL shortener","news feed","chat","SOLID","design patterns","parking lot","LRU cache","CAP theorem","retries","JWT","cookies","TLS","load balancer","cache","CDN","rate limit","DynamoDB","gRPC","protobuf","large file upload","geohash","blue green","kafka"];
+var TABINTRO={
+  dsa:["Which technique fits?","Every data structure and algorithm as an animated diagram, with what it can do and what it costs. Not sure where to start? Open <a href=\"#sd-al-pick\">Pick the technique</a>: the clue in the problem points to the tool.",["binary search","sliding window","dynamic programming","topological sort","dijkstra","heap","trie","union find","monotonic stack","backtracking","prefix sums"]],
+  design:["How do you want to design it?","Terse notes, decision tables and animated diagrams. Each card is the whole idea in three lines; open it for the details. Groups follow the order of an interview: the approach first, then the building blocks, then full walkthroughs.",["load balancer","cache","CDN","rate limit","CAP theorem","sharding","queue","gRPC","JWT","retries","URL shortener","news feed","chat"]],
+  lld:["Design the classes","The approach and principles, the patterns you will name, concurrency, then the classic class-design problems with code.",["SOLID","strategy","observer","factory","singleton","threads vs async","race condition","deadlock","parking lot","LRU cache","elevator"]],
+  labs:["Learn by doing","Every lab runs in the page. Change the inputs, step through it, and compare. Each one links back to the topic that explains it.",["race condition","rate limiter","consistent hashing","quorum","dijkstra","sorting","top k"]]
+};
 var GIST={
 "sd-labs":["Estimate QPS, storage and bandwidth with the math shown","Watch keys move on a hash ring; fail replicas under a quorum","Drive a rate limiter, an LRU cache, a load balancer, a heap and a race condition","Step through sorting, binary search, windows, edit distance, Dijkstra and N-Queens","Heaps for top k and the median, topological sort, maze BFS, monotonic stack, MST"],
 "sd-al-pick":["Read the clue: sorted means binary search, contiguous means window","Let n set the target: 10⁵ needs O(n log n)","Brute force first, then remove the repeated work"],
@@ -8979,10 +8999,16 @@ var GIST={
 "sd-structures":["Consistent hashing, Bloom filter, sketches","Tries, geo indexes, skip lists","Know what each one buys you"],
 "sd-classics":["One-line core idea per classic design","URL shortener, feed, chat, video, maps, payments","Same checklist for every design"]
 };
-var MODES=[["code","Syntax"],["design","System design"]];
+var MODES=[["code","Code syntax"],["dsa","DS & algorithms"],["design","System design"],["lld","Low-level design"],["labs","Labs"]];
 var mode="code";
-try{var sm=localStorage.getItem("sanrachana-mode");if(sm==="design")mode="design"}catch(e){}
-function GROUPS(){return mode==="design"?DGROUPS:CGROUPS}
+try{var sm=localStorage.getItem("sanrachana-mode");if(MODES.some(function(m){return m[0]===sm}))mode=sm}catch(e){}
+var TABG={code:function(){return CGROUPS},dsa:function(){return AGROUPS},design:function(){return DGROUPS},lld:function(){return LGROUPS},labs:function(){return XGROUPS}};
+function GROUPS(m){return TABG[m||mode]()}
+var TAB_OF={};
+function tabOf(id){
+  if(!Object.keys(TAB_OF).length) MODES.forEach(function(m){GROUPS(m[0]).forEach(function(g){g[1].forEach(function(x){TAB_OF[x]=m[0]})})});
+  return TAB_OF[id]||(IS_DOC(id)?"design":"code");
+}
 var lang="python";
 try{
   var saved=localStorage.getItem("sanrachana-lang");
@@ -9028,7 +9054,19 @@ DOCS.forEach(function(d){
   var at=1;bl.forEach(function(b,i){if(/^Animation/.test(b[0])) at=i+1});
   L.slice().reverse().forEach(function(n){bl.splice(at,0,labBlock(n,"Try it: "))});
 });
-DOCS.push(["sd-labs","Interactive labs","estimates, hashing, quorums, rate limits, caches, heaps, algorithms","",Object.keys(LABINFO).map(function(n){return labBlock(n)})]);
+var LABTAG={estimate:"QPS, storage and bandwidth with the math shown",ring:"add and remove nodes, count the keys that move",quorum:"N, R, W and stale reads",rate:"token bucket vs fixed window",lru:"LRU vs FIFO vs LFU on the same accesses",lb:"round robin vs least connections",heap:"push, pop, sift up and down",sort:"compares and swaps, step by step",bsearch:"halve the range; lower bound",window:"two pointers and sliding windows",dp:"edit distance table",topk:"size-k heap and running median",topo:"Kahn vs DFS, cycle detection",grid:"draw walls, BFS vs DFS",mono:"next greater, largest rectangle",mst:"Kruskal vs Prim",dijkstra:"priority queue, nearest first",queens:"N-Queens backtracking",race:"lost updates, locks and async"};
+var LAB_HOME={};
+Object.keys(LAB_AT).forEach(function(t){LAB_AT[t].forEach(function(n){(LAB_HOME[n]=LAB_HOME[n]||[]).push(t)})});
+(function(){
+  var DI={};DOCS.forEach(function(d){DI[d[0]]=d});
+  Object.keys(LABINFO).forEach(function(n){
+    var home=(LAB_HOME[n]||[]).filter(function(t){return DI[t]}),th="";
+    home.forEach(function(t){if(!th&&typeof DI[t][3]==="string") th=DI[t][3]});
+    var bl=[["Try it",'<p>'+LABINFO[n][1]+'</p>'+lab(n)]];
+    if(home.length) bl.push(["Learn the idea",'<ul>'+home.map(function(t){return '<li><a href="#'+t+'">'+DI[t][1]+'</a>: '+DI[t][2]+'</li>'}).join("")+'</ul>']);
+    DOCS.push(["lab-"+n,LABINFO[n][0],LABTAG[n]||"",th,bl]);
+  });
+})();
 
 
 var TOPICS={},ORDER=[];
@@ -9103,7 +9141,7 @@ function parseTerms(q){return q.toLowerCase().split(/\s+/).filter(Boolean)}
 
 function renderSide(topic){
   var h="";
-  h+='<a href="#" class="'+(topic===""?"on":"")+'">Overview</a>';
+  h+='<a href="#tab-'+mode+'" class="'+(!topic?"on":"")+'">Overview</a>';
   GROUPS().forEach(function(g){
     h+='<h2>'+g[0]+'</h2>'+g[1].map(function(id){
       return '<a href="#'+id+'" class="'+(id===topic?"on":"")+'">'+TOPICS[id].title+'</a>';
@@ -9124,16 +9162,17 @@ function renderModes(){
 }
 function renderOverview(){
   var h="";
-  if(mode==="design"){
-    h+='<h2 class="t">How do you want to design it?</h2><p class="sub">Terse notes, decision tables and animated diagrams. Each card is the whole idea in three lines. Open a card for the details. Cards follow the order of an interview, top to bottom.</p>';
-    h+='<div class="try"><span>Try</span>'+DSUGGEST.map(function(q){return '<button type="button" data-q="'+q+'">'+q+'</button>'}).join("")+'</div>';
+  if(mode!=="code"){
+    var I=TABINTRO[mode];
+    h+='<h2 class="t">'+I[0]+'</h2><p class="sub">'+I[1]+'</p>';
+    h+='<div class="try"><span>Try</span>'+I[2].map(function(q){return '<button type="button" data-q="'+q+'">'+q+'</button>'}).join("")+'</div>';
     ensureKF();
   } else {
     h+='<h2 class="t">What do you want to write?</h2><p class="sub">Search above, or pick a topic. Everything shows in <b>'+LANGS.filter(function(l){return l[0]===lang})[0][1]+'</b>; change the language any time.</p>';
     h+='<div class="try"><span>Try</span>'+SUGGEST.map(function(q){return '<button type="button" data-q="'+q+'">'+q+'</button>'}).join("")+'</div>';
   }
   GROUPS().forEach(function(g){
-    if(mode==="design"){
+    if(mode!=="code"){
       h+='<h3 class="grp">'+g[0]+'</h3><div class="cards">'+g[1].map(function(id){
         var t=TOPICS[id],gl=GIST[id]||[cap(plain(t.tag))];
         return '<a class="scard" href="#'+id+'">'+(t.thumb?'<div class="thumb" aria-hidden="true">'+VIS[t.thumb]()+'</div>':'')
@@ -9154,13 +9193,12 @@ function renderOverview(){
       return '<a class="scard" href="#'+id+'">'+pv+'<h4>'+t.title+'</h4><ul><li>'+esc(cap(plain(t.tag)))+'</li></ul><div class="n">'+note+'</div></a>';
     }).join("")+'</div>';
   });
-  if(mode==="design") ensureKF();
+  if(mode!=="code") ensureKF();
   return h;
 }
-function ORDER_D(){var o=[];DGROUPS.forEach(function(g){g[1].forEach(function(id){o.push(id)})});return o}
-function ORDER_C(){var o=[];CGROUPS.forEach(function(g){g[1].forEach(function(id){o.push(id)})});return o}
+function ORDER_OF(m){var o=[];GROUPS(m).forEach(function(g){g[1].forEach(function(id){o.push(id)})});return o}
 function pager(id){
-  var o=IS_DOC(id)?ORDER_D():ORDER_C(),i=o.indexOf(id);
+  var o=ORDER_OF(tabOf(id)),i=o.indexOf(id);
   if(i<0) return "";
   var h='<nav class="pager" aria-label="Next and previous topic">';
   h+=i>0?'<a href="#'+o[i-1]+'"><small>\u2190 Previous</small>'+TOPICS[o[i-1]].title+'</a>':'<span></span>';
@@ -9175,7 +9213,7 @@ function renderTopic(id){
     var gl=GIST[id];
     if(gl) h+='<div class="keys"><b>Key points</b><ul>'+gl.map(function(x){return '<li>'+esc(x)+'</li>'}).join("")+'</ul></div>';
     h+='<div class="exp"><button type="button" data-exp="1">Expand all</button><button type="button" data-exp="0">Collapse all</button></div>';
-    DBLK.filter(function(b){return b.topic===id}).forEach(function(b){h+=blockHtml(b,[],false,false)});
+    var isLab=id.indexOf("lab-")===0;DBLK.filter(function(b){return b.topic===id}).forEach(function(b){h+=blockHtml(b,[],false,isLab||(b.idx===0&&/^Animation/.test(b.labelPlain)))});
     return h+pager(id);
   }
   blocksFor(lang).filter(function(b){return b.topic===id}).forEach(function(b){h+=blockHtml(b,[],false)});
@@ -10752,7 +10790,9 @@ function route(){
   var hash=location.hash.replace(/^#/,"");
   var parts=hash.split("/");
   var topic=TOPICS[parts[0]]?parts[0]:"";
-  if(topic){var m2=IS_DOC(topic)?"design":"code";if(m2!==mode){mode=m2;try{localStorage.setItem("sanrachana-mode",mode)}catch(e){}renderModes()}}
+  if(!topic&&/^tab-/.test(parts[0])){var tm=parts[0].slice(4);if(TABG[tm]&&tm!==mode){mode=tm;try{localStorage.setItem("sanrachana-mode",mode)}catch(e){}renderModes()}}
+  if(parts[0]==="sd-labs"&&!query){location.replace("#tab-labs");return}
+  if(topic){var m2=tabOf(topic);if(m2!==mode){mode=m2;try{localStorage.setItem("sanrachana-mode",mode)}catch(e){}renderModes()}}
   document.getElementById("langs").style.display=(mode==="code"||query)?"":"none";
   if(query){
     renderSide(null);
@@ -10780,7 +10820,7 @@ document.getElementById("modes").addEventListener("click",function(e){
   mode=btn.getAttribute("data-mode");
   try{localStorage.setItem("sanrachana-mode",mode)}catch(err){}
   clearQuery();renderModes();
-  if(location.hash.replace(/^#/,"")) location.hash=""; else route();
+  if(location.hash!=="#tab-"+mode) location.hash="tab-"+mode; else route();
   window.scrollTo(0,0);
 });
 function setLang(l){
