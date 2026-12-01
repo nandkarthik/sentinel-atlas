@@ -4659,7 +4659,7 @@ var DOCS=[
     ul([
       "<a href='#sd-w-url'>URL shortener</a> &middot; <a href='#sd-w-feed'>News feed</a> &middot; <a href='#sd-w-chat'>Chat</a> &middot; <a href='#sd-w-notify'>Notification system</a> &middot; <a href='#sd-w-crawler'>Web crawler</a>",
       "<a href='#sd-w-drive'>File sync (Dropbox)</a> &middot; <a href='#sd-w-ride'>Ride hailing</a> &middot; <a href='#sd-w-pay'>Payment system</a> &middot; <a href='#sd-w-ticket'>Ticket booking</a> &middot; <a href='#sd-w-kv'>Key-value store</a>",
-      "Also covered elsewhere: <a href='#sd-v-rate'>Rate limiter</a>, <a href='#sd-search'>Typeahead</a>, <a href='#sd-video'>Video streaming</a>, <a href='#sd-geo'>Maps and nearby search</a>, <a href='#sd-upload'>Large uploads</a>.",
+      "Also covered elsewhere: <a href='#sd-v-rate'>Rate limiter</a>, <a href='#sd-search'>Typeahead</a>, <a href='#sd-video'>Video streaming</a>, <a href='#sd-geo'>Maps and nearby search</a>, <a href='#sd-ride'>Ride hailing</a>, <a href='#sd-upload'>Large uploads</a>.",
       "Every walkthrough uses the same steps: requirements, estimates, API, data, design, deep dives, say-it summary."
     ])],
   ["Problem, core idea, key pieces",
@@ -6204,6 +6204,90 @@ DOCS.push(
     ])+'<p>Maps fail by being wrong, not down: a closed road shown open still returns HTTP 200. Watch ETA error and data age as closely as latency.</p>'],
   ["Say it",
     '<p class="lsay">A maps service does four jobs. The app draws the map from small z/x/y tiles, served almost entirely from a CDN because tiles are the same for everyone. Place search is a search engine over places, ranked with distance to you. Routing searches a road graph where the edge cost is travel time; plain Dijkstra explores a huge circle, so real systems use A*, bidirectional search or contraction hierarchies, which precompute shortcuts so a query touches only hundreds of nodes. Live traffic comes from phone pings, matched to roads, aggregated per segment, and blended with historical speeds. Zoom is continuous: the app takes the tile level just below the zoom and stretches it by 2 to the power of the fraction, draws a stretched parent while sharp tiles load, prefetches a ring ahead and cancels stale requests, so the screen never shows a hole. All of it is built from one versioned map dataset, and the failures to watch are wrong answers: ETA error, stale traffic and old data.</p>']
+]],
+["sd-ride","Ride hailing (Uber)","geo-index, matching, surge, ETA, trip state","ride",[
+  ["Animation: how a ride is made",vis("ride")+'<p>A ride is two systems side by side: a fast, disposable stream of driver locations, and a small, exact record of each trip. Open <a href="#lab-ride">the drill-down</a> to look inside each piece, and <a href="#lab-dispatch">the dispatch lab</a> to try the matching.</p>'],
+  ["Animation: finding nearby drivers",vis("geo")+'<p>The same cell idea as in <a href="#sd-geo">Maps &amp; geospatial search</a>: turn a position into a cell, then read that cell and its neighbors.</p>'],
+  ["How it works",
+    ol([
+      "<b>Drivers ping.</b> Every few seconds a driver app sends its position. The location service moves the driver to the right hexagon cell in an in-memory geo index and restarts an expiry of about 12 seconds. A driver who goes quiet drops out by themselves.",
+      "<b>Rider requests.</b> The ride service creates the trip in state REQUESTED and asks pricing for a fare quote, which may include a surge multiplier.",
+      "<b>Find candidates.</b> Read the rider's cell and its six neighbors, seven cells in all. If no free driver is there, widen to the next ring.",
+      "<b>Rank by road time.</b> Ask routing for the road time from each candidate to the pickup. A driver across a river can be near on the map and far by road.",
+      "<b>Offer one at a time.</b> Lock the top driver with <code>SET lock:driver:id NX EX 15</code> and send the offer. On a decline or a timeout, unlock and offer to the next one.",
+      "<b>Accept.</b> The trip becomes MATCHED with a conditional update. Both apps now stream positions over a WebSocket, with a push notification as the fallback. See <a href='#sd-w-notify'>notifications</a>.",
+      "<b>Run the trip.</b> ARRIVED, ONGOING, COMPLETED. Every change is a conditional update, so a repeated or late event does nothing.",
+      "<b>Charge.</b> Payment runs after the trip with an idempotency key. See <a href='#sd-w-pay'>payment system</a>."
+    ])+'<p>The step-by-step interview answer is in <a href="#sd-w-ride">the ride-hailing walkthrough</a>; this page goes deeper on each step.</p>'],
+  ["Numbers",
+    table(["Item","Math","Result"],[
+      ["Location writes","1 M online drivers &divide; one ping every 4 s","250,000 writes a second"],
+      ["Ride requests","20 M a day &divide; 86,400 s","about 230 a second"],
+      ["Cells to read","Ring r of a hexagon grid has 3r(r+1)+1 cells","7 for ring 1, 19 for ring 2, 37 for ring 3"],
+      ["Cell size","A hexagon edge of about 0.5 km at a common resolution","Ring 1 covers roughly 1 km around the rider"],
+      ["Offer window","One driver at a time, 10 to 15 s each","A match is a few offers, not a few hundred"]
+    ])+'<p>Location writes are about 1,000 times the rate of requests. That is why the location path is built for volume and the trip path is built for exactness. These are example figures, not Uber data.</p>'],
+  ["Matching and ranking",
+    table(["Step","What happens","Why"],[
+      ["Candidates","Read the rider's cell and ring 1, then widen if empty","Fixed, small work per request"],
+      ["Filter","Free, right ride type, not locked, within shift limits","Never offer a trip a driver cannot take"],
+      ["Road ETA","One batch call to routing for all candidates","Straight-line distance misleads across rivers, rails and one-way streets"],
+      ["Rank","ETA first; then rating, chance of accepting, heading","A slightly longer pickup can be a better trip for both sides"],
+      ["Lock","Set a key per driver that only succeeds if absent, with an expiry","One driver can hold only one offer; a crash cannot hold the lock forever"],
+      ["Offer","10 to 15 s window, then the next driver","Offering to many at once leaves the ones who accept too late with nothing"]
+    ])+'<p><b>Batching:</b> instead of matching each request the moment it arrives, collect requests for a few seconds and solve them together. The total wait can drop, but one rider may wait longer than under one-at-a-time matching. Try both in <a href="#lab-dispatch">the dispatch lab</a>.</p>'],
+  ["Surge pricing",
+    ul([
+      "<b>Signal:</b> per cell, count requests (demand) and free drivers (supply) over the last minute or so.",
+      "<b>Smooth:</b> blend with neighboring cells and the previous minute, so prices do not flip at a cell border or from minute to minute.",
+      "<b>Map:</b> a table or curve turns the ratio into a multiplier, with a cap. Example only: 1.0x, 1.3x, 1.6x, 2.1x.",
+      "<b>Quote:</b> the rider sees the multiplier before confirming, and the quoted price is held for a short time.",
+      "<b>Effect:</b> it asks riders who can wait to wait, and it shows drivers where to go. Both bring the ratio back toward balance."
+    ])+'<p>Guard rails matter as much as the formula: a cap, a limit on how fast it can rise, and rules for emergencies. Open the <b>Pricing</b> box in <a href="#lab-ride">the drill-down</a> to see it.</p>'],
+  ["Trip state and consistency",
+    table(["Data","Consistency","How"],[
+      ["Driver location","Eventual; loss is fine","In-memory index with expiry; the next ping repairs it"],
+      ["Trip state","Strong, per trip","One row per trip, sharded by city; <code>UPDATE ... WHERE id = ? AND state = ?</code>"],
+      ["Offers","Exactly one open per driver","Lock key with expiry, or a state flag in the database"],
+      ["Payments","Exactly once in effect","Idempotency key; retry until the provider answers"],
+      ["History","Eventual; minutes behind is fine","Event log feeds analytics and models, never the matching path"]
+    ])+'<p>A conditional update names the state it expects. If the row is not in that state, nothing changes. That makes duplicate, late and racing events harmless without a distributed lock.</p>'],
+  ["Hard cases",
+    table(["Case","What goes wrong","Answer"],[
+      ["Ghost driver","Phone lost signal; the map still shows the car","Expiry of about 12 s on every index entry"],
+      ["Two riders, one driver","Both requests pick the same car","Lock per driver; the second request moves to the next candidate"],
+      ["Nobody nearby","Ring 1 is empty","Widen the ring up to a limit, then say no cars"],
+      ["Hot cell","A stadium empties and thousands of requests land in one cell","Smaller cells there, more shards, a surge multiplier to spread demand"],
+      ["Driver drops mid-trip","The app disconnects during a trip","Keep the trip state; the app reconnects and replays; a timeout flags a stuck trip"],
+      ["GPS jumps","A point appears a kilometer away","Reject impossible speed; snap to the road (map matching)"],
+      ["Duplicate events","A retry repeats an accept or a completion","Conditional update; the repeat changes nothing"],
+      ["Rider cancels during an offer","The offer is open while the trip is cancelled","The accept is a conditional update from REQUESTED, so it fails safely"]
+    ])],
+  ["Pieces of a ride service",
+    table(["Piece","Job","How it is built"],[
+      ["Gateway","Auth, rate limits, long-lived WebSocket connections","Stateless edge servers; connection state in memory"],
+      ["Location service","Check and route driver pings","Stateless; scales with ping rate"],
+      ["Geo index","Latest free drivers per cell","In memory (Redis or a custom store), sharded by city, entries expire"],
+      ["Ride service","Create trips and move them through states","Stateless over a strongly consistent store"],
+      ["Matching","Candidates, rank, offer, lock","Reads the index; calls routing; one worker per request"],
+      ["Routing / ETA","Road time with live traffic","Road graph with contraction hierarchies; see <a href='#sd-geo'>Maps</a>"],
+      ["Pricing","Fare quote and surge","Per-cell counters, smoothing, a capped table"],
+      ["Trip store","The source of truth for trips","Sharded by city; conditional updates"],
+      ["Payments","Charge after the trip","Idempotent, asynchronous; see <a href='#sd-w-pay'>payments</a>"],
+      ["Event log","Copy of pings and trip events","Kafka; feeds analytics, models and safety"]
+    ])+'<p>The map tiles on the rider and driver apps come from a <a href="#sd-v-cdn">CDN</a>, like any map.</p>'],
+  ["Metrics to watch",
+    table(["Metric","Tells you","Healthy","Alert when"],[
+      ["Time to match p50 / p95","Request until a driver accepts","Tens of seconds at the median","p95 climbing"],
+      ["No-driver rate","Requests with nobody found","Low and steady","Rising in one area"],
+      ["Offer acceptance rate","Offers a driver accepts","High and stable","Falling"],
+      ["Pickup ETA error","Promised minus actual pickup time","Median error a few percent","Bias or drift"],
+      ["Location freshness","Age of the newest ping","Seconds","Growing: ghost drivers"],
+      ["Stuck trips per state","Trips that stay too long in one state","Near zero","Any build-up"],
+      ["Payment success","Trips charged on the first try","High","A fall"]
+    ])+'<p>A ride service fails by being slightly wrong more often than by being down: stale drivers, a bad ETA, a trip stuck in one state. Alert on freshness and stuck trips, not only on errors.</p>'],
+  ["Say it",
+    '<p class="lsay">A ride-hailing system is two systems side by side. Driver locations are a huge, disposable stream: about 250,000 writes a second at a million drivers, kept only as the latest position in an in-memory index keyed by a hexagon cell, with an expiry of about 12 seconds so a silent driver vanishes by itself. A request reads the rider&rsquo;s cell and its ring of neighbors, asks routing for the road time of each candidate, because the straight line misleads across a river, and offers the trip to one driver at a time behind a lock with an expiry. Trips are small and exact: a state machine in a strongly consistent store sharded by city, where every change is a conditional update so repeated events are harmless, and payment runs afterwards with an idempotency key. Surge pricing compares requests with free drivers per cell, smooths the result, and caps it. The failures to watch are stale locations and stuck trips.</p>']
 ]],
 ["sd-net","Protocols & multiplexing","HTTP/1.1 vs 2 vs 3, gRPC, WebSocket, SSE, polling","mux",[
   ["Animation: multiplexing",vis("mux")],
@@ -8153,7 +8237,7 @@ DOCS.push(
       ["Ride requests","20 M a day &divide; 86,400","about 230/s"]
     ])+'<p>Location writes are 1,000&times; ride requests. Keep them in memory; store only the latest position.</p>'],
   ["3 Design, step by step",
-    ol(["Driver app sends its position every few seconds to a <b>location service</b>, which updates an in-memory <b>geo index</b>: city cell (geohash or H3) &rarr; set of drivers, each entry with a TTL.","Rider requests a ride. The <b>ride service</b> creates the trip (state REQUESTED).","<b>Matching</b>: query the rider&rsquo;s cell plus its neighbors, get candidate drivers, compute <b>ETA by road</b> (routing service), rank by ETA and rating.","<b>Offer</b> to the best driver; wait about 10&ndash;15 s; on decline or timeout offer to the next.","Driver accepts: trip becomes MATCHED; both apps stream location over WebSocket.","Trip runs through the states below; payment runs asynchronously at the end."])],
+    ol(["Driver app sends its position every few seconds to a <b>location service</b>, which updates an in-memory <b>geo index</b>: city cell (geohash or H3) &rarr; set of drivers, each entry with a TTL.","Rider requests a ride. The <b>ride service</b> creates the trip (state REQUESTED).","<b>Matching</b>: query the rider&rsquo;s cell plus its neighbors, get candidate drivers, compute <b>ETA by road</b> (routing service), rank by ETA and rating.","<b>Offer</b> to the best driver; wait about 10&ndash;15 s; on decline or timeout offer to the next.","Driver accepts: trip becomes MATCHED; both apps stream location over WebSocket.","Trip runs through the states below; payment runs asynchronously at the end."])+'<p>For animations, a drill-down with metrics and a matching lab, see <a href="#sd-ride">Ride hailing (Uber)</a>.</p>'],
   ["4 Trip state machine",
     table(["State","Next"],[
       ["REQUESTED","MATCHED, CANCELLED, NO_DRIVERS"],
@@ -9044,7 +9128,7 @@ var DGROUPS=[
   ["Reliability & operations",["sd-reliability","sd-retry","sd-v-fault","sd-v-region","sd-v-bg","sd-v-eks","sd-arch","sd-v-qps"]],
   ["Service boundaries",["sd-modular","sd-split","sd-micro"]],
   ["Walkthroughs",["sd-w-url","sd-w-feed","sd-w-chat","sd-w-notify","sd-w-crawler","sd-w-drive","sd-w-ride","sd-w-pay","sd-w-ticket","sd-w-kv"]],
-  ["Product deep-dives",["sd-geo","sd-video","sd-v-codec","sd-upload"]]
+  ["Product deep-dives",["sd-geo","sd-ride","sd-video","sd-v-codec","sd-upload"]]
 ];
 var LGROUPS=[
   ["Start here",["sd-l-approach","sd-l-solid"]],
@@ -9054,7 +9138,7 @@ var LGROUPS=[
 ];
 var XGROUPS=[
   ["Scale & data",["lab-estimate","lab-ring","lab-quorum","lab-raft","lab-lru","lab-lfu","lab-lb"]],
-  ["Maps & location",["lab-maps","lab-routelab","lab-tilemath","lab-zoomlab"]],
+  ["Maps & location",["lab-maps","lab-routelab","lab-tilemath","lab-zoomlab","lab-ride","lab-dispatch"]],
   ["Search & discovery",["lab-search","lab-invidx","lab-shardtail"]],
   ["Video & media",["lab-stream","lab-cdn","lab-abrsim","lab-codec","lab-gop","lab-dct"]],
   ["Reliability & traffic",["lab-rate","lab-breaker","lab-retry","lab-pc"]],
@@ -9160,6 +9244,7 @@ var GIST={
 "sd-v-eks":["Pod, Deployment, Service, Ingress, HPA","HPA adds pods, Karpenter adds nodes","Lambda, Fargate or EKS: pick by ops effort"],
 "sd-arch":["Services, release strategy, monitoring, security","Observability: logs, metrics, traces","Pick the simplest architecture that fits"],
 "sd-v-qps":["Average QPS = requests a day \u00f7 86,400","Watch latency, traffic, errors, saturation","SLO and error budget drive alerts"],
+"sd-ride":["Driver pings go to an in-memory geo index with an expiry; a request reads the rider's cell and its ring","Rank candidates by road time, not the straight line, and offer to one driver at a time behind a lock","Trips are a state machine with conditional updates; watch location freshness and stuck trips"],
 "sd-geo":["Tiles by z/x/y from a CDN; zoom stretches the level below by 2^fraction; place search is a search engine with a distance signal","Routing searches a graph with travel-time edges; CH precomputes shortcuts so queries touch hundreds of nodes","Live traffic comes from phone pings; watch ETA error and data age, since maps fail by being wrong"],
 "sd-video":["Chunk, transcode into a ladder, package as HLS or DASH","Player adapts quality to speed and buffer","CDN carries the bytes; the API only decides who may watch"],
 "sd-v-codec":["Predict, transform, quantize, entropy-code","I, P and B frames; keyframes start segments","More encoder effort saves bits; live gets less"],
@@ -9881,6 +9966,170 @@ VIS.zoom=function(){
   return FR(F,3,224,"Map zoom: levels are a ladder, zoom is continuous, pinch pivots on the fingers, a stretched parent fills gaps, prefetch, detail by zoom, label collisions, cancel and cache");
 };
 
+/* ---- Ride hailing animation: locate, candidates, road ETA, offer, trip states, tracking, surge ---- */
+VIS.ride=function(){
+  var cap=[
+    "A ride touches a few jobs: find drivers, match one, run the trip, then charge.",
+    "Each driver pings every few seconds; the index keeps only the latest cell.",
+    "A driver that stops pinging simply expires, so nobody is matched to a ghost.",
+    "A request reads the rider's cell and its ring of neighbors, not the whole city.",
+    "Nobody close? Widen to the next ring and look again.",
+    "Nearest on the map is not nearest by road: rank by road time to the pickup.",
+    "One offer at a time: the driver is locked while it is open, then the next car.",
+    "The trip is a state machine; every move is a conditional update, so replays are safe.",
+    "During the trip the driver's position streams to the rider and the ETA is redone.",
+    "Surge: where requests outrun free drivers, the price multiplier rises."
+  ];
+  var S3=Math.sqrt(3);
+  function hexAt(q,r,R,cx,cy){return [cx+R*S3*(q+r/2),cy+R*1.5*r]}
+  function hexPoly(x,y,R,cls,extra){
+    var p=[],i,a;
+    for(i=0;i<6;i++){a=(60*i-30)*Math.PI/180;p.push((x+R*Math.cos(a)).toFixed(1)+","+(y+R*Math.sin(a)).toFixed(1))}
+    return '<polygon class="'+cls+'" points="'+p.join(" ")+'"'+(extra||"")+'/>';
+  }
+  function ringOf(q,r){return Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r))}
+  function cells(N){var a=[],q,r;for(r=-N;r<=N;r++)for(q=-N;q<=N;q++) if(ringOf(q,r)<=N) a.push([q,r]);return a}
+  /* hex patch: radius N around (cx,cy); hl(ring) gives the class for that ring */
+  function patch(N,R,cx,cy,hl){
+    var s="";
+    cells(N).forEach(function(c){var p=hexAt(c[0],c[1],R,cx,cy);s+=hexPoly(p[0],p[1],R-1,hl(ringOf(c[0],c[1])))});
+    return s;
+  }
+  function car(x,y,t,cls){
+    return '<circle class="'+(cls||"user")+'" cx="'+x+'" cy="'+y+'" r="5.5"/>'+(t?T(x,y-9,t,"s","middle"):"");
+  }
+  function rider(x,y,t){
+    return '<rect x="'+(x-6)+'" y="'+(y-6)+'" width="12" height="12" style="fill:var(--ink)"/>'+(t?T(x,y-10,t,"s","middle"):"");
+  }
+  function ghost(x,y){return '<circle cx="'+x+'" cy="'+y+'" r="5.5" style="fill:none;stroke:var(--ink-faint);stroke-width:1.4;stroke-dasharray:3 2"/>'}
+  var F=[];
+
+  /* 1: the big picture */
+  F.push([
+    B(10,34,104,44,"Rider app","request, track")+AR(116,56,154,56)
+    +B(156,34,120,44,"Ride service","trip + state","acc ov")+AR(278,56,316,56)
+    +B(318,34,116,44,"Matching","pick a driver","acc ov")+AR(436,56,518,56)+T(477,48,"offer","s","middle")
+    +B(520,34,110,44,"Driver app","accept, drive")
+    +B(318,112,116,44,"Geo index","drivers by cell")+AR(376,110,376,80)
+    +B(520,112,110,44,"Location svc","ping each 4 s")+AR(518,134,436,134)+AR(575,80,575,110)
+    +T(10,118,"Routing gives the road ETA.","s")+T(10,136,"Payments run after the trip.","s")+T(10,154,"Trips are stored per city.","s"),cap[0]]);
+
+  /* 2: ping moves a driver between cells */
+  var R2=30,c2=[110,100];
+  function p2(q,r){return hexAt(q,r,R2,c2[0],c2[1])}
+  var A=p2(0,0),Bc=p2(1,0),Cc=p2(-1,0);
+  F.push([
+    patch(1,R2,c2[0],c2[1],function(k){return k===0?"nd acc":"az"})
+    +hexPoly(Bc[0],Bc[1],R2-1,"nd ok ov")
+    +T(A[0],A[1]-16,"cell A","s","middle")+T(Bc[0],Bc[1]-16,"cell B","s","middle")
+    +car(A[0]-14,A[1]+14,"d17","dot")+car(Cc[0],Cc[1]+8,"d9","dot")
+    +ghost(A[0]+8,A[1]+8)+car(Bc[0]-6,Bc[1]+8,"d42","user")+AR(A[0]+16,A[1]+8,Bc[0]-14,Bc[1]+8)
+    +T(250,46,"Every ~4 s the app sends","b")+T(250,64,"{ driver: d42, pos, time }","s")
+    +T(250,92,"d42 crossed into the next cell:","b")
+    +T(250,110,"1. remove d42 from cell A","s")+T(250,126,"2. add d42 to cell B","s")+T(250,142,"3. restart its 12 s expiry","s")
+    +T(250,166,"The index is memory only: latest position.","s"),cap[1]]);
+
+  /* 3: expiry */
+  F.push([
+    patch(1,R2,c2[0],c2[1],function(k){return k===0?"nd acc":"az"})
+    +T(A[0],A[1]-16,"cell A","s","middle")
+    +car(A[0],A[1]+10,"d17","dot")+ghost(Cc[0],Cc[1]+8)+T(Cc[0],Cc[1]-1,"d9","s","middle")
+    +car(Bc[0],Bc[1]+8,"d42","dot")
+    +T(250,46,"d9 drove into a tunnel.","b")+T(250,64,"No ping for 12 s,","s")
+    +T(250,82,"so its entry expires.","s")
+    +T(250,112,"No cleanup job is needed, and a","s")+T(250,128,"lost phone never gets an offer.","s")
+    +T(250,156,"A driver who goes offline cleanly","s")+T(250,172,"is removed at once instead.","s"),cap[2]]);
+
+  /* 4 and 5: candidate rings */
+  var N4=2,R4=19,c4=[120,106];
+  function p4(q,r){return hexAt(q,r,R4,c4[0],c4[1])}
+  function ringPatch(upTo){
+    return patch(N4,R4,c4[0],c4[1],function(k){return k<=upTo?(k===0?"nd ok ov":"nd acc"):"az"});
+  }
+  var r1a=p4(1,-1),r1b=p4(-1,1),r2a=p4(2,-1);
+  F.push([
+    ringPatch(1)+rider(c4[0],c4[1],"")
+    +car(r1a[0]-3,r1a[1]+3,"A","user")+car(r1b[0]+4,r1b[1]-2,"B","user")+car(r2a[0],r2a[1]+2,"C","dot")
+    +T(280,46,"1. Rider's cell + ring 1","b")+T(280,64,"= 7 cells to read","s")
+    +T(280,92,"2. Drivers found: A and B","b")+T(280,110,"C is in ring 2: not read","s")
+    +T(280,138,"3. Rank A and B, offer in order","b")
+    +T(280,166,"Small, fixed work per request.","s")+T(280,188,"Square = rider, dots = drivers","s"),cap[3]]);
+  var r2b=p4(-2,0),r2c=p4(2,-2);
+  F.push([
+    ringPatch(2)+rider(c4[0],c4[1],"")
+    +car(r2b[0],r2b[1]+3,"A","user")+car(r2c[0]-2,r2c[1]+4,"B","user")
+    +T(280,46,"1. Ring 1: 7 cells, 0 drivers","b")+T(280,64,"quiet area or late at night","s")
+    +T(280,92,"2. Widen to ring 2","b")+T(280,110,"19 cells, drivers A and B","s")
+    +T(280,138,"3. Still none? Ring 3, 4, ...","b")+T(280,156,"then stop and say no cars.","s")
+    +T(280,176,"Each ring adds more cells to read.","s")+T(280,194,"Square = rider, dots = drivers","s"),cap[4]]);
+
+  /* 6: straight line vs road ETA */
+  F.push([
+    '<rect class="az" x="10" y="20" width="300" height="160"/>'
+    +'<rect x="172" y="20" width="18" height="160" style="fill:var(--ink-faint);fill-opacity:.35"/>'
+    +'<rect class="nd ok" x="168" y="138" width="26" height="22"/>'+T(181,174,"bridge","s","middle")+T(181,34,"river","s","middle")
+    +'<path class="ln d" d="M140 70 L240 70"/>'+'<path class="ln d" d="M140 70 L56 126"/>'
+    +'<path class="ln acc" d="M140 70 L140 149 L240 149 L240 70" style="stroke-width:2.2"/>'
+    +'<path class="ln ok" d="M140 70 L56 70 L56 126" style="stroke-width:2.2"/>'
+    +rider(140,70,"rider")+car(240,70,"A","user")+car(56,126,"B","user")
+    +T(330,46,"Driver A: 80 m across the river","b")+T(330,64,"on the road: 9 min via the bridge","s")
+    +T(330,96,"Driver B: 110 m, same side","b")+T(330,114,"on the road: 3 min","b ok")
+    +T(330,146,"Offer to B first. Straight-line","s")+T(330,162,"distance only finds candidates.","s"),cap[5]]);
+
+  /* 7: offer and lock timeline */
+  function xs(t){return 150+t*22}
+  F.push([
+    T(20,50,"driver A","s")+'<rect class="bw bad" x="'+xs(0)+'" y="38" width="'+(xs(6)-xs(0))+'" height="18"/>'+T(xs(6)+8,51,"declines at 6 s","b bad")
+    +T(20,86,"driver B","s")+'<rect class="bw" x="'+xs(6)+'" y="74" width="'+(xs(9)-xs(6))+'" height="18"/>'+T(xs(9)+8,87,"accepts at 9 s","b ok")
+    +T(20,122,"driver C","s")+'<rect class="az" x="'+xs(0)+'" y="110" width="'+(xs(20)-xs(0))+'" height="18"/>'+T(xs(9)+8,123,"free, not offered","s")
+    +'<path class="ln" d="M'+xs(0)+" 150 L"+xs(20)+' 150"/>'
+    +[0,5,10,15,20].map(function(t){return T(xs(t),166,t+" s","s","middle")}).join("")
+    +T(20,150,"time","s")
+    +T(xs(0),188,"A is locked 0 to 6 s, B 6 to 9 s: one rider per car at a time.","s"),cap[6]]);
+
+  /* 8: trip state machine */
+  function SB(x,y,w,h,t,sub,cls){return '<rect class="nd '+(cls||"")+'" x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="6"/>'+T(x+w/2,y+h/2+(sub?-1:4),t,"b","middle").replace('class="tx b"','class="tx b" style="font-size:11.5px"')+(sub?T(x+w/2,y+h/2+13,sub,"s","middle"):"")}
+  var names=[["REQUESTED","rider taps"],["MATCHED","accepted"],["ARRIVED","at pickup"],["ONGOING","trip started"],["COMPLETED","dropped off"],["PAID","charged"]],st="";
+  names.forEach(function(n,i){
+    var x=10+i*104;
+    st+=SB(x,26,92,42,n[0],n[1],i===3?"acc ov":"")+(i<5?AR(x+94,47,x+102,47):"");
+  });
+  F.push([
+    st
+    +SB(10,98,92,32,"NO_DRIVERS","","bad")+SB(114,98,92,32,"CANCELLED","","bad")+SB(426,98,92,32,"PAY_FAILED","","bad")
+    +AR(56,70,56,96,"bad")+AR(160,70,160,96,"bad")+AR(472,70,472,96,"bad")
+    +T(222,118,"cancel until the trip starts","s")
+    +T(10,158,"UPDATE trip SET state = 'MATCHED' WHERE id = 981 AND state = 'REQUESTED'","s")
+    +T(10,190,"A repeated or racing event changes nothing.","b"),cap[7]]);
+
+  /* 9: live tracking and ETA */
+  F.push([
+    '<rect class="az" x="10" y="20" width="360" height="160"/>'
+    +'<path class="ln" d="M40 150 L120 150 L120 90 L260 90 L260 50 L340 50" style="stroke-width:2.2"/>'
+    +ghost(40,150)+ghost(80,150)+ghost(120,150)+car(120,120,"","user")+T(134,124,"ETA 3 min","b")
+    +rider(340,50,"rider")
+    +T(40,172,"ETA 6","s","middle")+T(80,172,"ETA 5","s","middle")+T(120,172,"ETA 4","s","middle")
+    +T(390,46,"Driver app, every 2 to 4 s:","b")+T(390,64,"position over WebSocket","s")
+    +T(390,92,"Ride service: redo the ETA","b")+T(390,110,"road ahead + live traffic","s")
+    +T(390,138,"Rider app: moves the car","b")+T(390,156,"phone asleep? push instead","s"),cap[8]]);
+
+  /* 10: surge */
+  var N10=1,R10=30,c10=[110,100];
+  var mult={"0,0":"2.1x","1,0":"1.6x","-1,0":"1.0x","0,1":"1.3x","-1,1":"1.0x","0,-1":"1.0x","1,-1":"1.0x"};
+  var op={"2.1x":.6,"1.6x":.4,"1.3x":.25,"1.0x":0},s10="";
+  cells(N10).forEach(function(c){
+    var p=hexAt(c[0],c[1],R10,c10[0],c10[1]),m=mult[c[0]+","+c[1]];
+    s10+=hexPoly(p[0],p[1],R10-1,"nd","style=\"fill:var(--accent);fill-opacity:"+(op[m]||0.05)+"\"")+T(p[0],p[1]+4,m,"b","middle");
+  });
+  F.push([
+    s10
+    +T(250,46,"Every minute, for each cell:","b")+T(250,64,"demand = requests","s")+T(250,80,"supply = free drivers","s")
+    +T(250,108,"ratio picks a multiplier","b")+T(250,126,"from a capped table","s")
+    +T(250,154,"Neighbors are blended so prices","s")+T(250,170,"do not jump at a cell border.","s"),cap[9]]);
+
+  return FR(F,3,224,"Ride hailing: the big picture, driver pings into a geo index, candidate rings, road ETA ranking, offers with a lock, the trip state machine, live tracking and surge pricing");
+};
+
 function lab(n){return '<div class="lab" data-lab="'+n+'"></div>'}
 var LABINFO={
   estimate:["Back-of-envelope estimator","Pick a preset or type your own numbers. Every result shows its math, so you can say it out loud."],
@@ -9911,6 +10160,8 @@ var LABINFO={
   lfu:["LRU vs LFU","The same accesses go through both caches. LRU evicts what was used longest ago; LFU evicts what was used least often. Pick a workload: a scan, a shift in popularity or a loop bigger than the cache, and see which policy gets fooled."],
   maps:["Inside a maps service","Start with the whole service, then open the tile service, place search, routing, traffic or the map data. Go one level deeper into contraction hierarchies. Every level steps through what happens and lists the metrics to watch."],
   routelab:["Routing lab: Dijkstra, A*, CH","Route across a small road network with four algorithms and see how many nodes each one explores. Add a traffic jam to the highways and see why contraction hierarchies have to be rebuilt."],
+  ride:["Inside a ride-hailing service","Start with the whole service, then open the location path, matching, the trip state machine or surge pricing. Each level steps through what happens and lists the metrics to watch."],
+  dispatch:["Dispatch lab: straight line, road time, batch","Match riders to drivers in a small city with a river and two bridges. Compare picking the nearest by straight line, the nearest by road time, and a batch that minimizes the total wait."],
   zoomlab:["Map zoom lab","Slide the zoom and see which tile level is used, how much the tile is stretched, how many tiles cover the screen, and what a stretched parent looks like while a new level loads."],
   tilemath:["Map tile math","Pick a place and a zoom level and see its tile name, its quadkey, how big a pixel is, and how many tiles cover the world."],
   search:["Inside a search engine","Start with the whole engine, then open ingest, the indexer, the index shards, the query service or the ranker. Go one level deeper into text analysis, a postings list or a single shard. Every level steps through what happens and lists the metrics to watch."],
@@ -9930,8 +10181,8 @@ var LAB_AT={"sd-numbers":["estimate"],"sd-v-qps":["estimate"],"sd-structures":["
   "sd-al-heap":["topk"],"sd-al-topo":["topo"],"sd-al-grid":["grid"],"sd-al-mono":["mono"],"sd-al-mst":["mst"],"sd-conpar":["race","deadlock"],"sd-l-concurrency":["race","deadlock"],
   "sd-v-queue":["pc"],"sd-async":["pc"],"sd-reliability":["breaker"],"sd-v-fault":["breaker"],"sd-retry":["retry"],
   "sd-ds-hash":["hashmap","bloom"],"sd-w-crawler":["bloom"],
-  "sd-v-codec":["codec","gop","dct"],"sd-video":["stream","abrsim"],"sd-v-cdn":["cdn"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"]};
-var DRL={codec:1,stream:1,cdn:1,search:1,maps:1};
+  "sd-v-codec":["codec","gop","dct"],"sd-video":["stream","abrsim"],"sd-v-cdn":["cdn"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"],"sd-ride":["ride","dispatch"]};
+var DRL={codec:1,stream:1,cdn:1,search:1,maps:1,ride:1};
 function labBlock(n,pre){return [(DRL[n]?"Explore: ":(pre||""))+LABINFO[n][0],'<p>'+LABINFO[n][1]+'</p>'+lab(n)]}
 DOCS.forEach(function(d){
   var L=LAB_AT[d[0]];if(!L)return;
@@ -9939,7 +10190,7 @@ DOCS.forEach(function(d){
   var at=1;bl.forEach(function(b,i){if(/^Animation/.test(b[0])) at=i+1});
   L.slice().reverse().forEach(function(n){bl.splice(at,0,labBlock(n,"Try it: "))});
 });
-var LABTAG={maps:"open tiles, search, routing, traffic and data",routelab:"Dijkstra vs A* vs bidirectional vs CH on a road map",zoomlab:"zoom to tile level, stretch and tiles per screen",tilemath:"place and zoom to tile name, quadkey and scale",search:"open ingest, index, shards, query and ranker",invidx:"type a query, see postings, AND/OR and BM25",shardtail:"why more shards means more slow queries",stream:"open the transcoder, CDN and player, level by level",cdn:"edge, regional cache, shield and origin",abrsim:"network, player rule, buffer and stalls",estimate:"QPS, storage and bandwidth with the math shown",ring:"add and remove nodes, count the keys that move",quorum:"N, R, W and stale reads",rate:"token bucket vs fixed window",lru:"LRU vs FIFO vs LFU on the same accesses",lfu:"scans, popularity shifts and loops: who wins",raft:"elections, replication, partitions and quorum loss",codec:"open the encoder and decoder, level by level",gop:"keyframes, B-frames, seek and delay",dct:"DCT, quantization and quality on a block",lb:"round robin vs least connections",heap:"push, pop, sift up and down",sort:"compares and swaps, step by step",bsearch:"halve the range; lower bound",window:"two pointers and sliding windows",dp:"edit distance table",topk:"size-k heap and running median",topo:"Kahn vs DFS, cycle detection",grid:"draw walls, BFS vs DFS",mono:"next greater, largest rectangle",mst:"Kruskal vs Prim",dijkstra:"priority queue, nearest first",queens:"N-Queens backtracking",race:"lost updates, locks and async",deadlock:"lock order, waiting cycles, try-lock",pc:"backpressure vs dropping vs unbounded",breaker:"closed, open, half-open",retry:"backoff, jitter and retry storms",bloom:"bits, hashes and false positives",hashmap:"chaining vs probing, load factor and resize"};
+var LABTAG={maps:"open tiles, search, routing, traffic and data",routelab:"Dijkstra vs A* vs bidirectional vs CH on a road map",zoomlab:"zoom to tile level, stretch and tiles per screen",ride:"open locations, matching, trips and surge",dispatch:"straight line vs road time vs batch matching",tilemath:"place and zoom to tile name, quadkey and scale",search:"open ingest, index, shards, query and ranker",invidx:"type a query, see postings, AND/OR and BM25",shardtail:"why more shards means more slow queries",stream:"open the transcoder, CDN and player, level by level",cdn:"edge, regional cache, shield and origin",abrsim:"network, player rule, buffer and stalls",estimate:"QPS, storage and bandwidth with the math shown",ring:"add and remove nodes, count the keys that move",quorum:"N, R, W and stale reads",rate:"token bucket vs fixed window",lru:"LRU vs FIFO vs LFU on the same accesses",lfu:"scans, popularity shifts and loops: who wins",raft:"elections, replication, partitions and quorum loss",codec:"open the encoder and decoder, level by level",gop:"keyframes, B-frames, seek and delay",dct:"DCT, quantization and quality on a block",lb:"round robin vs least connections",heap:"push, pop, sift up and down",sort:"compares and swaps, step by step",bsearch:"halve the range; lower bound",window:"two pointers and sliding windows",dp:"edit distance table",topk:"size-k heap and running median",topo:"Kahn vs DFS, cycle detection",grid:"draw walls, BFS vs DFS",mono:"next greater, largest rectangle",mst:"Kruskal vs Prim",dijkstra:"priority queue, nearest first",queens:"N-Queens backtracking",race:"lost updates, locks and async",deadlock:"lock order, waiting cycles, try-lock",pc:"backpressure vs dropping vs unbounded",breaker:"closed, open, half-open",retry:"backoff, jitter and retry storms",bloom:"bits, hashes and false positives",hashmap:"chaining vs probing, load factor and resize"};
 var LAB_HOME={};
 Object.keys(LAB_AT).forEach(function(t){LAB_AT[t].forEach(function(n){(LAB_HOME[n]=LAB_HOME[n]||[]).push(t)})});
 (function(){
@@ -14031,6 +14282,367 @@ LABS.zoomlab=function(el){
     if(b.hasAttribute("data-load")){st.load=b.getAttribute("data-load");lxPress(el,"[data-load]",b);draw()}
   });
   el.__api={calc:calc,scaleAt:scaleAt};
+  draw();
+};
+
+/* ---- Ride hailing drill-down ---- */
+DRILL.ride={
+  crumb:"Ride hailing",h:252,label:"A ride-hailing service: driver and rider apps, gateway, location service, geo index, ride service, matching, pricing, routing, payments and trip store",
+  summary:"Two streams meet here: a firehose of driver locations that can be lost, and a trickle of trips that must be exact. Click any box with an arrow to open it.",
+  nodes:[
+    {id:"driver",x:10,y:22,w:96,h:46,t:"Driver app",sub:"ping, accept",note:"Sends its position every few seconds while the driver is online, receives offers, and streams position again during a trip."},
+    {id:"loc",x:150,y:22,w:112,h:46,t:"Location svc",sub:"pings, cells",cls:"acc",go:"loc",note:"Takes the stream of pings, drops bad ones, finds the cell for each position and updates the geo index. About 250,000 writes a second at one million drivers pinging every 4 seconds. Open it to see how."},
+    {id:"geo",x:294,y:22,w:112,h:46,t:"Geo index",sub:"cell to drivers",cls:"acc",go:"loc",note:"Memory only: city cell mapped to the set of free drivers in it, each with a short expiry. Fast to write and read, and safe to lose, because the next pings rebuild it."},
+    {id:"price",x:438,y:22,w:112,h:46,t:"Pricing",sub:"fare, surge",cls:"acc",go:"surge",note:"Quotes the fare and sets the surge multiplier for each cell from the balance of requests and free drivers. Open it to see how surge is computed."},
+    {id:"rider",x:10,y:98,w:96,h:50,t:"Rider app",sub:"ask, watch",note:"Shows nearby cars, sends the ride request, and follows the driver on the map once matched. Position updates arrive over a WebSocket; a push notification covers a sleeping phone. See <a href='#sd-w-notify'>notifications</a>."},
+    {id:"gw",x:150,y:98,w:112,h:50,t:"Gateway",sub:"auth, sockets",note:"Terminates TLS, checks the user, applies rate limits, and keeps the long-lived WebSocket connections for live positions and offers."},
+    {id:"ride",x:294,y:98,w:112,h:50,t:"Ride service",sub:"trip + state",cls:"acc",go:"trip",note:"Owns each trip from request to payment. It creates the trip, asks matching for a driver, and moves the trip through its states with conditional updates. Open it to see the state machine."},
+    {id:"match",x:438,y:98,w:112,h:50,t:"Matching",sub:"pick a driver",cls:"acc",go:"match",note:"Finds candidate drivers near the rider, ranks them by road time, and offers the trip to one at a time. Open it to see the steps."},
+    {id:"pay",x:150,y:174,w:112,h:46,t:"Payments",sub:"charge later",note:"Charges the rider after the trip with an idempotency key, so a retry never double-charges. See <a href='#sd-w-pay'>payment system</a>."},
+    {id:"db",x:294,y:174,w:112,h:46,t:"Trip store",sub:"strong, by city",note:"A strongly consistent database sharded by city. The trip state lives here; the location index does not."},
+    {id:"route",x:438,y:174,w:112,h:46,t:"Routing / ETA",sub:"road time",note:"Computes travel time over the road graph with live traffic. It is the same engine as in <a href='#sd-geo'>Maps</a>, called for the pickup ETA and the trip ETA."}
+  ],
+  edges:[["driver","loc"],["loc","geo"],["geo","price"],["rider","gw"],["gw","ride"],["ride","match"],["match","geo"],["match","route"],["ride","db"],["ride","pay"]],
+  notes:[[10,244,"Locations are huge and disposable. Trips and payments are small and exact.","b"]],
+  steps:[
+    {on:["driver","loc"],msg:"While online, the driver app sends its position every few seconds."},
+    {on:["loc","geo"],msg:"The location service moves the driver to the right cell and restarts a short expiry. A driver who stops pinging drops out."},
+    {on:["rider","gw"],msg:"The rider taps request. The gateway checks who they are and passes the request on."},
+    {on:["gw","ride"],msg:"The ride service creates the trip in state REQUESTED, and a fare quote comes from pricing."},
+    {on:["ride","match"],msg:"Matching is asked for a driver for this pickup point."},
+    {on:["match","geo"],msg:"Matching reads the rider's cell and its neighbors for free drivers."},
+    {on:["match","route"],msg:"For each candidate, routing returns the road time to the pickup. Ranking uses that, not the straight line."},
+    {on:["ride","db"],msg:"When a driver accepts, the trip moves to MATCHED with a conditional update. Every later state works the same way."},
+    {on:["geo","price"],msg:"Pricing counts requests and free drivers per cell, and raises the multiplier where demand outruns supply."},
+    {on:["ride","pay"],msg:"After the trip ends, payments charge the rider. It runs after the trip, off the matching path."}
+  ],
+  metrics:[
+    ["Time to match p50 / p95","From the request until a driver accepts","Tens of seconds at the median","p95 climbing: too few drivers, slow offers or slow routing"],
+    ["No-driver rate","Requests that end with nobody found","Low and steady","Rising in one area: supply gap, or the index missing drivers"],
+    ["Offer acceptance rate","Offers a driver accepts","High and stable","Falling: bad ranking, long pickups or a pay problem"],
+    ["Cancellation rate","Trips cancelled before the ride starts","Low; split by who cancelled","Rising after a release or a longer pickup ETA"],
+    ["Pickup ETA error","Promised minus actual time to pickup","Median error a few percent","Drifting bias: stale traffic or a routing bug"],
+    ["Location freshness and ping loss","Age of the newest ping and share of lost pings","Seconds old; low loss","Age growing or loss rising: ghost drivers get offers"],
+    ["Geo query latency p99","Time to read a cell and its ring","A few milliseconds","p99 climbing: hot cell or an overloaded shard"],
+    ["Stuck trips per state","Trips that stay in one state too long","Near zero","Any build-up: lost events or a failing step"],
+    ["Payment success","Rides charged on the first try","High, with retries recovering the rest","A fall: provider issue or a bug in retries"]
+  ],
+  fail:"A ride service fails in two ways. The location stream can lag, so drivers shown on the map are no longer there, and offers go to people who have left. Or a trip event is lost or repeated, leaving a trip stuck or charged twice. Watch ping freshness and stuck trips, and make every trip change a conditional update.",
+  parts:{
+    loc:{
+      name:"Locations",h:206,label:"Inside the location path: ping, connection, location service, cell lookup, geo index, expiry, shards, event log and analytics",
+      summary:"Pings arrive constantly and only the newest matters. Keep the latest position in memory, and let old entries expire on their own.",
+      nodes:[
+        {id:"ping",x:8,y:34,w:112,h:48,t:"Driver ping",sub:"id, pos, time",note:"A tiny message: driver ID, latitude, longitude, heading, speed and the phone's clock. It is sent every 2 to 5 seconds while online, and less often when parked."},
+        {id:"conn",x:134,y:34,w:112,h:48,t:"Connection",sub:"kept open",note:"A persistent connection avoids setting up a new one for every ping, which would cost far more than the ping itself."},
+        {id:"locsvc",x:260,y:34,w:112,h:48,t:"Location svc",sub:"check, route",cls:"acc",note:"Rejects impossible jumps and old timestamps, snaps the point to a road if needed, and hands it on. It is stateless, so more copies can be added when pings grow."},
+        {id:"cell",x:386,y:34,w:112,h:48,t:"Cell lookup",sub:"point to H3",cls:"acc",note:"Turns latitude and longitude into one cell ID of a hexagon grid such as H3. A cell edge of about half a kilometer is a common choice for city dispatch. All six neighbors of a hexagon are the same distance away."},
+        {id:"geo",x:512,y:34,w:112,h:48,t:"Geo index",sub:"Redis, TTL",cls:"acc",note:"Memory only. A cell holds the set of free drivers in it. When a driver moves between cells, they are removed from one and added to the other, and the entry gets a fresh expiry."},
+        {id:"kafka",x:134,y:130,w:112,h:48,t:"Event log",sub:"Kafka copy",note:"Every ping is also appended to a log for history. It feeds analytics, ETA models and safety checks, but is never read on the matching path."},
+        {id:"an",x:8,y:130,w:112,h:48,t:"Analytics",sub:"models, safety",note:"Uses past pings to learn traffic, predict demand and check trips. Allowed to be minutes behind."},
+        {id:"shard",x:386,y:130,w:112,h:48,t:"Shards",sub:"by city",note:"The index is split by city or region, because a request never needs a driver from another city. Each shard handles its own load."},
+        {id:"expiry",x:512,y:130,w:112,h:48,t:"Expiry",sub:"about 12 s",cls:"acc",note:"Each entry expires if no new ping arrives. A driver in a tunnel or with a dead battery simply disappears, with no cleanup job and no ghost drivers."}
+      ],
+      edges:[["ping","conn"],["conn","locsvc"],["locsvc","cell"],["cell","geo"],["locsvc","kafka"],["kafka","an"],["cell","shard"],["geo","expiry"]],
+      facts:[
+        "One million drivers pinging every 4 seconds is 250,000 writes a second, about 1,000 times the rate of ride requests, so the location path is the one to engineer for volume.",
+        "Locations are eventually consistent on purpose: a position that is 4 seconds old is good enough to pick candidates, and the exact road time is computed afterwards."
+      ],
+      steps:[
+        {on:["ping","conn"],msg:"The driver app sends a small ping over an already open connection."},
+        {on:["conn","locsvc"],msg:"The location service checks it: is the time recent, is the jump possible?"},
+        {on:["locsvc","cell"],msg:"The point becomes a cell ID. Similar points get the same cell."},
+        {on:["cell","geo"],msg:"If the cell changed, the driver is moved to the new cell in the index and the expiry restarts."},
+        {on:["locsvc","kafka"],msg:"A copy of the ping goes to the event log for history and models."},
+        {on:["cell","shard"],msg:"The cell decides the shard, so each city's pings stay on their own servers."},
+        {on:["geo","expiry"],msg:"No ping for about 12 seconds and the entry vanishes by itself."}
+      ],
+      metrics:[
+        ["Ping rate","Pings received per second","Steady in line with online drivers","A sudden drop: an app or network problem"],
+        ["Location freshness","Age of the newest ping per driver","Few seconds","Growing: a backlog in the pipeline"],
+        ["Ping loss","Share of expected pings that never arrive","Low","Rising in an area: poor coverage or a broken release"],
+        ["Index write latency","Time to update a cell","Under a millisecond to a few","Climbing: an overloaded shard"],
+        ["Hot cell size","Drivers in the busiest cell","Well within memory and read limits","One cell far larger than the rest: an event crowd"],
+        ["Log lag","How far the event log is behind","Seconds","Minutes: analytics and models go stale"]
+      ],
+      fail:"If the pipeline backs up, drivers are shown where they were a minute ago, and offers go to people who have already left. Watch location freshness and ping loss, not just the write rate."
+    },
+    match:{
+      name:"Matching",h:206,label:"Inside matching: request, rider's cell, geo index, filter, road ETA, rank, lock, offer, accept and widen",
+      summary:"Narrow by place, then rank by road time, then ask one driver at a time. The straight line only finds candidates.",
+      nodes:[
+        {id:"req",x:8,y:34,w:112,h:48,t:"Ride request",sub:"pickup point",note:"The pickup point, the ride type and the rider. The ride service has already created the trip."},
+        {id:"cell",x:134,y:34,w:112,h:48,t:"Rider's cell",sub:"plus ring 1",cls:"acc",note:"The rider's cell and its six neighbors: seven cells to read. That is a small, fixed amount of work per request, whatever the size of the city."},
+        {id:"geo",x:260,y:34,w:112,h:48,t:"Geo index",sub:"drivers here",note:"Returns the free drivers in those cells with their last known position. It is the same index the location service keeps up to date."},
+        {id:"filter",x:386,y:34,w:112,h:48,t:"Filter",sub:"free, fits ride",note:"Keep only drivers who are free, have the right car type, and are not locked by another offer or past their shift limit."},
+        {id:"eta",x:512,y:34,w:112,h:48,t:"Road ETA",sub:"routing calls",cls:"acc",note:"Ask routing for the time by road from each remaining driver to the pickup, usually in one batch call. A driver across a river can be near on the map and far by road."},
+        {id:"widen",x:8,y:130,w:112,h:48,t:"Widen ring",sub:"none found",note:"If the first ring has no free driver, read ring 2, then 3, up to a limit, and then end the request as no cars available. Each ring adds many more cells."},
+        {id:"accept",x:134,y:130,w:112,h:48,t:"Accept",sub:"state MATCHED",cls:"acc",note:"When the driver accepts, the trip moves to MATCHED with a conditional update, the lock becomes the trip's assignment, and both apps start streaming positions."},
+        {id:"offer",x:260,y:130,w:112,h:48,t:"Offer",sub:"10-15 s window",cls:"acc",note:"Send the offer to the top driver with a short window. On a decline or timeout, free the lock and offer to the next. Offering to many at once would leave drivers who accept too late with nothing."},
+        {id:"lock",x:386,y:130,w:112,h:48,t:"Driver lock",sub:"SET NX EX 15",cls:"acc",note:"Before offering, set a key for the driver that only succeeds if it does not exist, with an expiry a little longer than the offer. A driver can then never hold two offers, and a crash cannot leave the lock forever."},
+        {id:"rank",x:512,y:130,w:112,h:48,t:"Rank",sub:"ETA first",cls:"acc",note:"Order by road time to pickup, with adjustments such as rating, how likely the driver is to accept, and whether the trip fits their direction. Real systems tune this heavily."}
+      ],
+      edges:[["req","cell"],["cell","geo"],["geo","filter"],["filter","eta"],["eta","rank"],["rank","lock"],["lock","offer"],["offer","accept"],["cell","widen"]],
+      facts:[
+        "Matching one rider at a time is simple and fast. Batching requests for a few seconds and solving them together can lower the total waiting time, but one rider may wait a little longer than they would have alone. Try both in <a href='#lab-dispatch'>the dispatch lab</a>.",
+        "Straight-line distance is only used to find candidates. Ranking needs the time by road: see <a href='#sd-geo'>Maps</a>."
+      ],
+      steps:[
+        {on:["req","cell"],msg:"The request becomes a cell ID, and the cell and its six neighbors are chosen."},
+        {on:["cell","geo"],msg:"Those seven cells are read for free drivers."},
+        {on:["geo","filter"],msg:"Drivers who are busy, the wrong type or already locked are dropped."},
+        {on:["filter","eta"],msg:"Routing returns the road time from each remaining driver to the pickup."},
+        {on:["eta","rank"],msg:"Candidates are ordered by ETA, with rating and acceptance chance as tie-breakers."},
+        {on:["rank","lock"],msg:"The top driver is locked, so no other request can offer to them."},
+        {on:["lock","offer"],msg:"The offer is sent with a window of 10 to 15 seconds."},
+        {on:["offer","accept"],msg:"On accept, the trip becomes MATCHED. On decline or timeout, unlock and offer to the next driver."},
+        {on:["cell","widen"],msg:"No free driver in the first ring? Widen to the next ring and repeat, up to a limit."}
+      ],
+      metrics:[
+        ["Time to match","From the request until a driver accepts","Tens of seconds at the median","p95 climbing: slow offers or too few drivers"],
+        ["Offers per match","Offers sent before one is accepted","Close to 1 to 2","Rising: bad ranking or a supply shortage"],
+        ["Offer acceptance rate","Offers accepted","High and stable","Falling: long pickups or low pay"],
+        ["No-driver rate","Requests with no match","Low","Rising in an area: supply gap or a stale index"],
+        ["Ring widened","Requests needing more than ring 1","Low in busy areas","A rise: thinner supply"],
+        ["Lock conflicts","Failed lock attempts","Small","A surge: two requests chasing the same drivers"]
+      ],
+      fail:"The risks are slow matching and unfair matching. Slow: a stale index offers trips to drivers who have gone, so offers time out. Unfair: a ranking that only minimizes distance leaves some riders far from any driver waiting longer than others. Watch the time to match by area, and the share of requests that need more than one ring."
+    },
+    trip:{
+      name:"Trip",h:206,label:"Inside the ride service: the trip states, cancellation, no drivers, payment and the trip store",
+      summary:"Every trip is a small state machine. A conditional update makes each step safe to repeat.",
+      nodes:[
+        {id:"req",x:8,y:34,w:112,h:48,t:"REQUESTED",sub:"rider taps",note:"The trip exists and is waiting for a driver. A fare quote is attached."},
+        {id:"match",x:134,y:34,w:112,h:48,t:"MATCHED",sub:"driver says yes",cls:"acc",note:"A driver accepted. Both apps now see each other, and the driver heads to the pickup."},
+        {id:"arr",x:260,y:34,w:112,h:48,t:"ARRIVED",sub:"at pickup",note:"The driver is at the pickup point. Cancelling now may cost the rider a fee."},
+        {id:"on",x:386,y:34,w:112,h:48,t:"ONGOING",sub:"trip started",cls:"acc",note:"The rider is in the car. The position keeps streaming and is stored for the receipt and safety checks."},
+        {id:"done",x:512,y:34,w:112,h:48,t:"COMPLETED",sub:"dropped off",note:"The trip is over and the fare is final. A payment is started."},
+        {id:"cancel",x:8,y:130,w:112,h:48,t:"CANCELLED",sub:"rider or driver",cls:"bad",note:"Allowed from REQUESTED, MATCHED or ARRIVED. Record who cancelled and when, since it decides a fee and driver ratings."},
+        {id:"none",x:134,y:130,w:112,h:48,t:"NO_DRIVERS",sub:"gave up",cls:"bad",note:"The rings were widened to the limit and nobody accepted. Tell the rider and offer to try again."},
+        {id:"db",x:260,y:130,w:112,h:48,t:"Trip store",sub:"cond. update",cls:"acc",note:"One row per trip in a strongly consistent database sharded by city. A change is <code>UPDATE trip SET state = 'MATCHED' WHERE id = 981 AND state = 'REQUESTED'</code>. If zero rows change, the event was a repeat or arrived out of order."},
+        {id:"payfail",x:386,y:130,w:112,h:48,t:"PAY_FAILED",sub:"retry later",cls:"bad",note:"The charge was declined. Retry with the same idempotency key, ask for another payment method, and do not block the driver's pay."},
+        {id:"paid",x:512,y:130,w:112,h:48,t:"PAID",sub:"charged",cls:"acc",note:"The rider has been charged, a receipt is sent, and the trip is closed. See <a href='#sd-w-pay'>payment system</a>."}
+      ],
+      edges:[["req","match"],["match","arr"],["arr","on"],["on","done"],["req","cancel"],["req","none"],["arr","db"],["done","paid"],["done","payfail"]],
+      facts:[
+        "Because every event can arrive twice or late, a state change is a conditional update that names the state it expects. A repeat changes nothing, and nothing needs a distributed lock.",
+        "Payment runs after COMPLETED, off the matching path, with an idempotency key so a retry never charges twice."
+      ],
+      steps:[
+        {on:["req","match"],msg:"A driver accepts the offer: REQUESTED becomes MATCHED."},
+        {on:["match","arr"],msg:"The driver reaches the pickup point: MATCHED becomes ARRIVED."},
+        {on:["arr","on"],msg:"The rider gets in and the driver starts the trip: ARRIVED becomes ONGOING."},
+        {on:["on","done"],msg:"At the destination the trip ends: ONGOING becomes COMPLETED, and the fare is fixed."},
+        {on:["done","paid"],msg:"The payment succeeds: COMPLETED becomes PAID."},
+        {on:["done","payfail"],msg:"The charge is declined: the trip waits in PAY_FAILED and is retried later."},
+        {on:["req","cancel"],msg:"Before the trip starts, either side can cancel."},
+        {on:["req","none"],msg:"No driver accepted after the rings were widened: NO_DRIVERS."},
+        {on:["arr","db"],msg:"Every one of these moves is a conditional update in the trip store, so a repeated event does nothing."}
+      ],
+      metrics:[
+        ["Stuck trips per state","Trips that stay in one state too long","Near zero","Any build-up: lost events"],
+        ["Time in each state","Seconds spent in MATCHED, ARRIVED, ONGOING","Stable by city","A jump: longer pickups or stuck drivers"],
+        ["Cancellation rate by state","Who cancels and when","Low, mostly early","Late cancels rising"],
+        ["Conditional update failures","Updates that changed nothing","Small and expected","A large share: duplicates or a racing component"],
+        ["Payment success","Trips charged on the first try","High","A fall: provider problem or a retry bug"],
+        ["Trip store latency p99","Time of a state change","Milliseconds","Climbing: hot shard"]
+      ],
+      fail:"Trips fail by getting stuck or by being charged twice. A trip stuck in ONGOING after the car has stopped needs a timeout and a sweeper job; a double charge needs an idempotency key. Watch stuck trips per state and the share of conditional updates that fail."
+    },
+    surge:{
+      name:"Surge",h:224,label:"Inside surge pricing: requests, free drivers, ratio, smoothing, multiplier table, guard rails, fare quote and driver heat map",
+      summary:"Where requests outrun free drivers, the price goes up. That draws drivers in and lets some riders wait.",
+      nodes:[
+        {id:"dem",x:8,y:34,w:112,h:48,t:"Requests",sub:"per cell, 1 min",note:"Count ride requests per cell over a short sliding window. Counting app opens as well as requests gives an earlier signal."},
+        {id:"sup",x:8,y:130,w:112,h:48,t:"Free drivers",sub:"per cell",note:"Read from the geo index: the drivers who are online and free in each cell, plus those about to finish a trip nearby."},
+        {id:"ratio",x:140,y:82,w:112,h:48,t:"Ratio",sub:"demand/supply",cls:"acc",note:"Demand divided by supply for each cell. Near 1 is balanced, well above 1 means riders are competing for few cars."},
+        {id:"smooth",x:270,y:82,w:112,h:48,t:"Smooth",sub:"blend neighbors",cls:"acc",note:"Blend each cell with its neighbors and with the last minute, so that prices do not flip between cells or from one minute to the next."},
+        {id:"table",x:400,y:82,w:112,h:48,t:"Multiplier",sub:"capped table",cls:"acc",note:"Map the smoothed ratio to a multiplier with a table or a curve, for example 1.0x, 1.3x, 1.6x, 2.1x, with a cap. The values here are examples."},
+        {id:"guard",x:400,y:160,w:112,h:48,t:"Guard rails",sub:"cap, rules",note:"A maximum multiplier, a limit on how fast it can rise, and rules that cap prices in emergencies or where regulations require it."},
+        {id:"quote",x:528,y:34,w:100,h:48,t:"Fare quote",sub:"show surge",cls:"acc",note:"The rider sees the multiplier before confirming, and the quoted price is held for a short time, so the price they accept is the price they pay."},
+        {id:"heat",x:528,y:130,w:100,h:48,t:"Driver map",sub:"heat map",note:"Drivers see where the multiplier is high, which pulls supply toward those cells. That is the point: price is a signal that moves cars."}
+      ],
+      edges:[["dem","ratio"],["sup","ratio"],["ratio","smooth"],["smooth","table"],["guard","table"],["table","quote"],["table","heat"]],
+      facts:[
+        "Surge does two jobs at once: it asks riders who can wait to wait, and it tells drivers where to go. Both bring the ratio back toward 1.",
+        "The multipliers in this explainer are examples; real tables, windows and caps differ by city and by rules."
+      ],
+      steps:[
+        {on:["dem","ratio"],msg:"Count requests in each cell over the last minute or so."},
+        {on:["sup","ratio"],msg:"Count free drivers in each cell, from the geo index."},
+        {on:["ratio","smooth"],msg:"Divide demand by supply, then blend with the neighbors and the previous minute."},
+        {on:["smooth","table"],msg:"A table turns the smoothed ratio into a multiplier, such as 1.6x."},
+        {on:["guard","table"],msg:"Guard rails cap the multiplier and limit how fast it can change."},
+        {on:["table","quote"],msg:"The rider sees the multiplier in their fare quote, held for a short time."},
+        {on:["table","heat"],msg:"Drivers see the hot cells on their map and move toward them."}
+      ],
+      metrics:[
+        ["Supply to demand ratio","Free drivers against requests per cell","Close to balanced","Far from 1 for long: surge is not clearing the market"],
+        ["Surge coverage","Share of cells or time with a multiplier above 1","Small in normal hours","Large share: a data bug or a real shortage"],
+        ["Quote to booking rate","Riders who confirm after seeing a price","Stable","A fall: price shock"],
+        ["Multiplier jumps","Size of cell-to-cell and minute-to-minute changes","Small","Large flips: smoothing too weak"],
+        ["Pickup ETA in surge cells","Waiting time where the multiplier is high","Falls as drivers arrive","Not falling: drivers are not responding"]
+      ],
+      fail:"Surge fails by being jumpy or unfair: a price that flips between neighboring cells, a multiplier that stays high after the crowd has gone, or a surge in an emergency. Smooth the signal, cap the multiplier, and watch whether the pickup time actually falls where the price rises."
+    }
+  }
+};
+
+/* ---- Ride hailing labs: the drill-down and the dispatch lab ---- */
+LABS.ride=function(el){lxDrill(el,DRILL.ride)};
+
+/* Dispatch lab: straight line vs road time vs batch, on a small city with a river */
+LABS.dispatch=function(el){
+  var W=14,H=9,RV=7,BR=[2,6],CS=30,X0=10,Y0=10,STEP=0.5,MAXR=6,MAXD=10,BIG=1000;
+  var st={r:4,d:6,mode:"air",seed:281};
+  var MODES={air:"Nearest by straight line",road:"Nearest by road time",batch:"Batch: lowest total"};
+  var LET="ABCDEFGHIJ";
+  function rng(seed){var a=seed>>>0;return function(){a=(a+0x6D2B79F5)>>>0;var t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296}}
+  function isRiver(x,y){return x===RV&&BR.indexOf(y)<0}
+  function bfs(sx,sy){
+    var dist=[],par=[],i,q=[sy*W+sx],h,D=[[1,0],[-1,0],[0,1],[0,-1]],k;
+    for(i=0;i<W*H;i++){dist.push(-1);par.push(-1)}
+    dist[q[0]]=0;
+    for(h=0;h<q.length;h++){
+      var c=q[h],cx=c%W,cy=(c-cx)/W;
+      for(k=0;k<4;k++){
+        var nx=cx+D[k][0],ny=cy+D[k][1];
+        if(nx<0||ny<0||nx>=W||ny>=H||isRiver(nx,ny)) continue;
+        var n=ny*W+nx;if(dist[n]>=0) continue;
+        dist[n]=dist[c]+1;par[n]=c;q.push(n);
+      }
+    }
+    return {dist:dist,par:par};
+  }
+  /* a scenario holds MAXR riders and MAXD drivers; the sliders just take the first few */
+  function build(seed){
+    var g=rng(seed),used={},R=[],Dr=[],i;
+    function pick(){
+      for(;;){
+        var x=Math.floor(g()*W),y=Math.floor(g()*H);
+        if(isRiver(x,y)||used[y*W+x]) continue;
+        used[y*W+x]=1;return {x:x,y:y};
+      }
+    }
+    for(i=0;i<MAXR;i++) R.push(pick());
+    for(i=0;i<MAXD;i++) Dr.push(pick());
+    var B=R.map(function(r){return bfs(r.x,r.y)});
+    var road=R.map(function(r,a){return Dr.map(function(d){return B[a].dist[d.y*W+d.x]*STEP})});
+    var air=R.map(function(r){return Dr.map(function(d){return Math.sqrt((r.x-d.x)*(r.x-d.x)+(r.y-d.y)*(r.y-d.y))})});
+    return {R:R,D:Dr,B:B,road:road,air:air};
+  }
+  function greedy(M,n,m){
+    var as=[],used=[],i,j;
+    for(i=0;i<n;i++){
+      var best=-1;
+      for(j=0;j<m;j++){if(used[j]) continue;if(best<0||M[i][j]<M[i][best]-1e-9) best=j}
+      as.push(best);if(best>=0) used[best]=1;
+    }
+    return as;
+  }
+  function batch(M,n,m){
+    var S=1<<m,dp=[],pv=[],i,mask,j;
+    for(i=0;i<=n;i++){dp.push(new Array(S).fill(Infinity));pv.push(new Array(S))}
+    dp[0][0]=0;
+    for(i=0;i<n;i++)for(mask=0;mask<S;mask++){
+      var v=dp[i][mask];if(v===Infinity) continue;
+      if(v+BIG<dp[i+1][mask]){dp[i+1][mask]=v+BIG;pv[i+1][mask]=[mask,-1]}
+      for(j=0;j<m;j++){
+        if(mask&(1<<j)) continue;
+        var nm=mask|(1<<j),c=v+M[i][j];
+        if(c<dp[i+1][nm]-1e-9){dp[i+1][nm]=c;pv[i+1][nm]=[mask,j]}
+      }
+    }
+    var bm=0,bv=Infinity;
+    for(mask=0;mask<S;mask++) if(dp[n][mask]<bv-1e-9){bv=dp[n][mask];bm=mask}
+    var as=new Array(n);
+    for(i=n;i>0;i--){var p=pv[i][bm];as[i-1]=p[1];bm=p[0]}
+    return as;
+  }
+  function run(sc,n,m,mode){
+    var M=mode==="air"?sc.air:sc.road,as=mode==="batch"?batch(M,n,m):greedy(M,n,m),eta=[],tot=0,mx=0,cnt=0,cross=0,i;
+    for(i=0;i<n;i++){
+      if(as[i]<0){eta.push(null);continue}
+      var e=sc.road[i][as[i]];eta.push(e);tot+=e;cnt++;if(e>mx) mx=e;
+      if((sc.R[i].x<RV)!==(sc.D[as[i]].x<RV)) cross++;
+    }
+    return {as:as,eta:eta,total:tot,avg:cnt?tot/cnt:0,max:mx,matched:cnt,cross:cross};
+  }
+  function f1(v){return (Math.round(v*10)/10).toFixed(1)}
+  function f2(v){return (Math.round(v*100)/100).toFixed(2)}
+  function cx(x){return X0+x*CS+CS/2}
+  function cy(y){return Y0+y*CS+CS/2}
+  var sc=build(st.seed);
+  el.innerHTML='<div class="lbtns" role="group" aria-label="Matching method">'+Object.keys(MODES).map(function(k){return '<button type="button" data-mode="'+k+'" aria-pressed="'+(k===st.mode)+'">'+MODES[k]+'</button>'}).join("")+'<button type="button" data-new="1">New scenario</button></div>'
+    +lxRange("r","Riders",2,MAXR,1,st.r)+lxRange("d","Drivers",2,MAXD,1,st.d)
+    +'<div class="lscroll"><div class="ltl"></div></div><p class="lk"></p>'
+    +'<ul class="lstat"></ul><div class="lcmp"></div><p class="lsay"></p>';
+  function draw(){
+    var n=st.r,m=st.d,out=run(sc,n,m,st.mode),s="",x,y,i;
+    for(y=0;y<H;y++)for(x=0;x<W;x++){
+      var rv=isRiver(x,y),br=(x===RV&&!rv);
+      s+='<rect x="'+(X0+x*CS+1)+'" y="'+(Y0+y*CS+1)+'" width="'+(CS-2)+'" height="'+(CS-2)+'" rx="3" '
+        +(rv?'style="fill:var(--ink-faint);fill-opacity:.35"':(br?'class="nd ok"':'class="nd"'))+'/>';
+    }
+    s+=T(cx(RV),Y0+H*CS+15,"river","s","middle");
+    /* routes */
+    for(i=0;i<n;i++){
+      if(out.as[i]<0) continue;
+      var d=sc.D[out.as[i]],par=sc.B[i].par,c=d.y*W+d.x,pts=[];
+      for(;;){pts.push([cx(c%W),cy((c-c%W)/W)]);if(par[c]<0) break;c=par[c]}
+      s+='<path d="M'+pts.map(function(p){return p[0]+" "+p[1]}).join(" L")+'" style="fill:none;stroke:var(--accent);stroke-width:3;stroke-linejoin:round;stroke-linecap:round;stroke-opacity:.85"/>';
+    }
+    /* drivers then riders */
+    var taken={};out.as.forEach(function(a){if(a>=0) taken[a]=1});
+    for(i=0;i<m;i++){
+      var dd=sc.D[i];
+      s+='<circle cx="'+cx(dd.x)+'" cy="'+cy(dd.y)+'" r="10" style="fill:'+(taken[i]?'var(--accent)':'var(--ink-faint)')+'"/>'
+        +T(cx(dd.x),cy(dd.y)+4,LET[i],"s","middle").replace('class="tx s"','class="tx s" style="fill:var(--bg)"');
+    }
+    for(i=0;i<n;i++){
+      var rr=sc.R[i];
+      s+='<rect x="'+(cx(rr.x)-9)+'" y="'+(cy(rr.y)-9)+'" width="18" height="18" rx="2" style="fill:var(--ink)"/>'
+        +T(cx(rr.x),cy(rr.y)+4,String(i+1),"s","middle").replace('class="tx s"','class="tx s" style="fill:var(--bg)"');
+    }
+    /* legend */
+    var lx=452;
+    s+=T(lx,28,"Key","b")
+      +'<rect x="'+lx+'" y="40" width="16" height="16" rx="2" style="fill:var(--ink)"/>'+T(lx+26,52,"rider (number)","s")
+      +'<circle cx="'+(lx+8)+'" cy="76" r="8" style="fill:var(--accent)"/>'+T(lx+26,80,"driver (letter), matched","s")
+      +'<circle cx="'+(lx+8)+'" cy="100" r="8" style="fill:var(--ink-faint)"/>'+T(lx+26,104,"driver, not used","s")
+      +'<rect x="'+lx+'" y="116" width="16" height="16" rx="3" style="fill:var(--ink-faint);fill-opacity:.35"/>'+T(lx+26,128,"river: cannot cross","s")
+      +'<rect x="'+lx+'" y="140" width="16" height="16" rx="3" class="nd ok"/>'+T(lx+26,152,"bridge","s")
+      +'<path d="M'+lx+' 172 L'+(lx+16)+' 172" style="fill:none;stroke:var(--accent);stroke-width:3"/>'+T(lx+26,176,"road route to pickup","s")
+      +T(lx,208,"One block = 0.5 minute","s")+T(lx,226,"(illustrative, no traffic)","s")
+      +T(lx,250,"Only the two bridges","s")+T(lx,266,"cross the river.","s");
+    el.querySelector(".ltl").innerHTML='<svg viewBox="0 0 640 304" role="img" aria-label="A small city grid with a river, riders, drivers and the road route from each matched driver to its rider">'+s+'</svg>';
+    el.querySelector(".lk").textContent="Squares are riders, circles are drivers. The line from a driver to a rider is the road route, found by searching the grid; it has to use a bridge to cross the river. The drivers and riders stay the same when you change the method, so you can compare.";
+    /* the per-rider list */
+    var li='<li>Method: <b>'+MODES[st.mode]+'</b>, with <b>'+n+'</b> riders and <b>'+m+'</b> drivers</li>';
+    for(i=0;i<n;i++){
+      var a=out.as[i];
+      if(a<0){li+='<li>Rider <b>'+(i+1)+'</b>: no driver left</li>';continue}
+      li+='<li>Rider <b>'+(i+1)+'</b> gets driver <b>'+LET[a]+'</b>: straight line <b>'+f1(sc.air[i][a])+'</b> blocks, by road <b>'+f1(sc.road[i][a])+' min</b>'
+        +((sc.R[i].x<RV)!==(sc.D[a].x<RV)?' (crosses the river)':'')+'</li>';
+    }
+    li+='<li>Total wait <b>'+f1(out.total)+' min</b>, average <b>'+f1(out.avg)+' min</b>, longest <b>'+f1(out.max)+' min</b>'+(out.matched<n?', <b>'+(n-out.matched)+'</b> rider(s) unmatched':'')+'</li>';
+    el.querySelector(".lstat").innerHTML=li;
+    /* all three methods, side by side */
+    var tb='<div class="lscroll"><table class="ltab"><thead><tr><th>Method</th><th>Total wait</th><th>Average</th><th>Longest</th><th>Cross the river</th></tr></thead><tbody>';
+    Object.keys(MODES).forEach(function(k){
+      var o=run(sc,n,m,k);
+      tb+='<tr'+(k===st.mode?' class="on"':'')+'><td>'+MODES[k]+'</td><td class="v">'+f1(o.total)+' min</td><td class="v">'+f1(o.avg)+' min</td><td class="v">'+f1(o.max)+' min</td><td class="v">'+o.cross+'</td></tr>';
+    });
+    el.querySelector(".lcmp").innerHTML=tb+'</tbody></table></div>';
+    el.querySelector(".lsay").textContent="The straight line is a good way to find candidates, but a bad way to rank them: a driver can be close across the river and far by road, so ranking by road time is almost always better. Matching one rider at a time is simple, but it is greedy: the first rider takes the best driver even if that driver would have been perfect for the second rider. Batching requests for a few seconds and solving them together finds the lowest total wait. The cost is that the total is lower but not every rider is better off, and the longest wait can go up. Real systems also weigh the driver's rating, heading, chance of accepting and the fare, and a batch window lasts only a few seconds. The grid, times and rules here are simplified.";
+  }
+  lxBind(el,st,draw);
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b||!el.contains(b)) return;
+    if(b.hasAttribute("data-mode")){st.mode=b.getAttribute("data-mode");lxPress(el,"[data-mode]",b);draw();return}
+    if(b.hasAttribute("data-new")){st.seed=st.seed+7;sc=build(st.seed);draw()}
+  });
+  el.__api={build:build,run:run,bfs:bfs,state:st,setSeed:function(v){st.seed=v;sc=build(v);draw()},scenario:function(){return sc},W:W,H:H,RV:RV};
   draw();
 };
 
