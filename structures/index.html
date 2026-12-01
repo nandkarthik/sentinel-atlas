@@ -165,7 +165,7 @@ td code{font-family:var(--font-mono);font-size:.85em;background:var(--code-bg);p
 .pipe{fill:var(--surface);stroke:var(--line)}
 .dot{fill:var(--ink-faint)}.ptok{fill:var(--ok)}.tok{fill:var(--accent)}.user{fill:var(--accent)}
 .hl{fill:var(--accent-soft)}
-.bw{fill:var(--ok)}.bw.bad{fill:var(--bad)}.bw.acc{fill:var(--accent)}
+.bw{fill:var(--ok)}.bw.bad{fill:var(--bad)}.bw.acc{fill:var(--accent)}.bw.soft{fill:var(--ink-faint)}
 .pk{fill:var(--tok-bi);opacity:0;offset-distance:0%;offset-rotate:0deg;animation-timing-function:linear;animation-iteration-count:infinite}
 .pk.ok{fill:var(--ok)}.pk.bad{fill:var(--bad)}.pk.acc{fill:var(--accent)}
 .gt{animation-timing-function:linear;animation-iteration-count:infinite}
@@ -185,8 +185,23 @@ td code{font-family:var(--font-mono);font-size:.85em;background:var(--code-bg);p
 .lab button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .lab button:disabled{opacity:.45;cursor:not-allowed;border-color:var(--line)}
 .lab :focus-visible,.vctl :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* drill-down explorer */
+.dcrumb{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem}
+.dcrumb button[aria-current="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.dsep{color:var(--ink-faint);font-family:var(--font-mono)}
+.dbody{display:grid;grid-template-columns:minmax(0,1fr);gap:.8rem;margin-top:.8rem}
+.dbody>div{display:grid;grid-template-columns:minmax(0,1fr);gap:.8rem}
+.dbody pre.dcode{overflow-x:auto;max-width:100%}
+.dsum{margin:0;max-width:82ch}
+.dn{cursor:pointer;outline:none}
+.dn:hover .nd,.dn:focus-visible .nd{stroke:var(--accent);stroke-width:2.4}
+.dn.go .nd{stroke-dasharray:none}
+.dh{margin:.2rem 0 0;font-family:var(--font-mono);font-size:.72rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-faint)}
+.dfail{margin:0;max-width:82ch}
+.dfacts{margin:0;padding-left:1.1rem;font-size:.88rem;color:var(--ink-soft)}
+.dcode{margin:0;padding:.55rem .75rem;background:var(--surface);border:1px solid var(--line);border-radius:6px;font-family:var(--font-mono);font-size:.78rem;overflow-x:auto;white-space:pre}
 /* hands-on labs */
-.lab{display:grid;gap:.8rem;padding:.4rem .95rem 1.1rem;background:var(--card);font-size:.93rem;color:var(--ink)}
+.lab{display:grid;grid-template-columns:minmax(0,1fr);gap:.8rem;padding:.4rem .95rem 1.1rem;background:var(--card);font-size:.93rem;color:var(--ink)}
 .lab .tx{font-family:var(--font-mono);font-size:11.5px;fill:var(--ink-soft)}
 .lab .tx.b{font-family:var(--font-body);font-size:13.5px;font-weight:600;fill:var(--ink)}
 .lab .tx.s{font-size:11px}
@@ -6180,7 +6195,7 @@ DOCS.push(
       "Also generate thumbnails, captions, previews, and run content checks."
     ])],
   ["Pick: codec and protocol",
-    table(["Choice","Pick it when","Note"],[
+    '<p>How codecs and frames actually work: <a href="#sd-v-codec">Video encoding &amp; decoding</a>.</p>'+table(["Choice","Pick it when","Note"],[
       ["H.264 (AVC)","Must play everywhere","Baseline codec; the safe default"],
       ["H.265 (HEVC)","Apple and TV devices","About 30&ndash;50% smaller than H.264; licensing"],
       ["VP9 / AV1","Web at scale, bandwidth costs matter","AV1 smallest, slow to encode, hardware decode is growing"],
@@ -8882,7 +8897,7 @@ var DGROUPS=[
   ["Reliability & operations",["sd-reliability","sd-retry","sd-v-fault","sd-v-region","sd-v-bg","sd-v-eks","sd-arch","sd-v-qps"]],
   ["Service boundaries",["sd-modular","sd-split","sd-micro"]],
   ["Walkthroughs",["sd-w-url","sd-w-feed","sd-w-chat","sd-w-notify","sd-w-crawler","sd-w-drive","sd-w-ride","sd-w-pay","sd-w-ticket","sd-w-kv"]],
-  ["Product deep-dives",["sd-geo","sd-video","sd-upload"]]
+  ["Product deep-dives",["sd-geo","sd-video","sd-v-codec","sd-upload"]]
 ];
 var LGROUPS=[
   ["Start here",["sd-l-approach","sd-l-solid"]],
@@ -8892,6 +8907,7 @@ var LGROUPS=[
 ];
 var XGROUPS=[
   ["Scale & data",["lab-estimate","lab-ring","lab-quorum","lab-raft","lab-lru","lab-lfu","lab-lb"]],
+  ["Video & media",["lab-codec","lab-gop","lab-dct"]],
   ["Reliability & traffic",["lab-rate","lab-breaker","lab-retry","lab-pc"]],
   ["Data structures",["lab-hashmap","lab-bloom","lab-heap","lab-topk"]],
   ["Algorithms",["lab-sort","lab-bsearch","lab-window","lab-mono","lab-dp","lab-queens","lab-grid","lab-topo","lab-dijkstra","lab-mst"]],
@@ -8997,6 +9013,7 @@ var GIST={
 "sd-v-qps":["Average QPS = requests a day \u00f7 86,400","Watch latency, traffic, errors, saturation","SLO and error budget drive alerts"],
 "sd-geo":["Geohash, S2, H3 turn a location into a cell ID","Search the cell plus its 8 neighbors","A* and contraction hierarchies for routes"],
 "sd-video":["Transcode into a ladder, package as HLS","Player adapts quality to bandwidth","CDN is the main cost saver"],
+"sd-v-codec":["Predict, transform, quantize, entropy-code","I, P and B frames; keyframes start segments","More encoder effort saves bits; live gets less"],
 "sd-upload":["Split into parts, one presigned URL each","Retry only the failed part","S3: parts 5 MiB\u20135 GiB, up to 10,000"],
 "sd-structures":["Consistent hashing, Bloom filter, sketches","Tries, geo indexes, skip lists","Know what each one buys you"],
 "sd-classics":["One-line core idea per classic design","URL shortener, feed, chat, video, maps, payments","Same checklist for every design"]
@@ -9023,6 +9040,154 @@ function plain(s){return decode(stripTags(s)).replace(/\s+/g," ").trim()}
 function cap(s){return s.charAt(0).toUpperCase()+s.slice(1)}
 
 // ---- Hands-on labs: placeholders in the docs; widgets are built after render (see LABS below) ----
+/* ---- Video codec topic ---- */
+VIS.codec=function(){
+  var enc=[["Predict","intra / inter"],["Subtract","get residual"],["Transform","to frequencies"],["Quantize","lossy step"],["Entropy","code to bits"]];
+  var dec=[["Entropy","decode bits"],["Dequantize","scale back"],["Inverse","transform"],["Add","prediction"],["Loop filter","deblock"]];
+  var cap=[
+    "Predict: guess the block from neighbors (intra) or from an earlier frame (inter).",
+    "Subtract the guess from the real block. A good guess leaves a residual of mostly zeros.",
+    "Transform to frequencies. Smooth areas become a few big numbers and many tiny ones.",
+    "Quantize: divide and round. Tiny numbers become 0. The only step that loses data.",
+    "Entropy code: common values get short codes. The output is the bitstream.",
+    "Decoder, step 1: read the bitstream back into numbers. This step loses nothing.",
+    "Dequantize: multiply back. Close to the original, not equal. The loss is permanent.",
+    "Inverse transform: from frequencies back to pixel differences.",
+    "Add the same prediction the encoder used (it has the same earlier pixels and frames).",
+    "Loop filter smooths block seams. Show the frame; keep it as a reference for later ones."
+  ];
+  var F=[];
+  function row(y,list,cur,lossy){
+    var s="",w=116,g=10,i;
+    for(i=0;i<5;i++){
+      var x=10+i*(w+g),on=i===cur,c=on?(lossy&&i===3?"bad ov":"acc ov"):"";
+      s+=B(x,y,w,44,list[i][0],list[i][1],c);
+      if(i<4) s+=AR(x+w+1,y+22,x+w+g-1,y+22);
+    }
+    return s;
+  }
+  for(var i=0;i<10;i++){
+    var s=T(10,24,"ENCODER: runs once per video, can be slow","s")+row(34,enc,i<5?i:-1,true)
+      +T(10,112,"DECODER: runs on every play, must be fast","s")+row(122,dec,i>=5?i-5:-1,false);
+    F.push([s,cap[i]]);
+  }
+  return FR(F,2.4,200,"Video codec: the encoder predicts, subtracts, transforms, quantizes and entropy-codes each block; the decoder reverses the steps");
+};
+
+VIS.motion=function(){
+  var gx=20,gy=34,pw=256,ph=128,cell=16,F=[];
+  function grid(x0){
+    var d="",i;
+    for(i=0;i<=pw/cell;i++) d+="M"+(x0+i*cell)+" "+gy+" L"+(x0+i*cell)+" "+(gy+ph)+" ";
+    for(i=0;i<=ph/cell;i++) d+="M"+x0+" "+(gy+i*cell)+" L"+(x0+pw)+" "+(gy+i*cell)+" ";
+    return '<rect class="nd" x="'+x0+'" y="'+gy+'" width="'+pw+'" height="'+ph+'" rx="2"/><path class="ln" style="opacity:.18" d="'+d+'"/>';
+  }
+  var ax=gx,bx=364;
+  function blk(x0,cx,cy,c){return '<rect class="nd '+(c||"")+'" x="'+(x0+cx*cell)+'" y="'+(gy+cy*cell)+'" width="'+cell+'" height="'+cell+'"/>'}
+  function titles(){return T(ax,24,"Frame 1 (already decoded)","s")+T(bx,24,"Frame 2 (being encoded)","s")}
+  var A=grid(ax)+grid(bx);
+  F.push([titles()+A+blk(ax,3,3,"acc"),"A ball sits in frame 1. Everything else is background."]);
+  F.push([titles()+A+blk(ax,3,3,"acc")+blk(bx,7,4,"acc"),"In frame 2 the ball moved 4 blocks right and 1 down. The background is unchanged."]);
+  F.push([titles()+A+blk(ax,3,3,"ok ov")+blk(bx,7,4,"acc")+AR(bx+7*cell+2,gy+4*cell+8,ax+pw+4,gy+4*cell+8,"acc"),"The encoder searches frame 1 for the block that best matches this one."]);
+  F.push([titles()+A+blk(ax,3,3,"ok ov")+blk(bx,7,4,"acc ov")+T(320,gy+ph+22,"motion vector (&minus;64, &minus;16) pixels + tiny residual","b","middle"),"Send the vector and a small correction instead of the block's pixels."]);
+  return FR(F,2.8,214,"Motion vectors: a block that moved between frames is stored as a pointer to its earlier position plus a small correction");
+};
+
+VIS.gop=function(){
+  var N=12,m=3,cw=44,gp=3,x0=14,i,F=[],types=[];
+  for(i=0;i<=N;i++) types.push(i===0||i===N?"I":i%m===0?"P":"B");
+  var Y=60;
+  function cx(k){return x0+k*(cw+gp)+cw/2}
+  function cells(y,order){
+    var s="";
+    (order||types.map(function(t,j){return j})).forEach(function(f,k){
+      var t=types[f];
+      s+=CL(x0+k*(cw+gp),y,cw,30,t+f,t==="I"?"acc":t==="P"?"ok":"");
+    });
+    return s;
+  }
+  function arc(a,b,c){return ARq(cx(a),Y,(cx(a)+cx(b))/2,Y-16-Math.abs(a-b)*5,cx(b),Y-1,c)}
+  var base=cells(Y),disp=T(14,108,"display order: how frames appear on screen","s");
+  F.push([T(14,40,"A group of pictures (GOP): 12 frames, then the next I-frame starts a new one","s")+base+disp,"I is a full picture. P is predicted from an earlier frame. B is predicted from both sides."]);
+  F.push([base+disp+arc(3,0,"acc")+arc(6,3,"acc")+arc(9,6,"acc")+arc(12,9,"acc"),"P-frames point back at an earlier frame and store only what changed."]);
+  F.push([base+disp+arc(1,0,"ok")+arc(1,3,"ok")+arc(2,0,"ok")+arc(2,3,"ok"),"B-frames point both ways, so they can be the smallest. Here B1 and B2 use I0 and P3."]);
+  var order=[0,3,1,2,6,4,5,9,7,8,12,10,11];
+  F.push([base+disp+T(14,134,"decode order: how frames are stored and sent","s")+cells(142,order),"A B-frame needs its later reference first, so P3 is sent before B1 and B2."]);
+  var bars="",base2=176;
+  types.forEach(function(t,k){var h=({I:64,P:28,B:10})[t];bars+='<rect class="bw'+(t==="I"?" acc":t==="P"?"":" soft")+'" x="'+(x0+k*(cw+gp)+8)+'" y="'+(base2-h)+'" width="'+(cw-16)+'" height="'+h+'" rx="2"/>'});
+  F.push([cells(40)+T(14,92,"size on the wire (illustrative; real sizes depend on the picture)","s")+bars,"Typically I is big, P medium, B small. This is why more B-frames means fewer bytes."]);
+  var xe=x0+13*(cw+gp)-gp;
+  F.push([base+disp+'<path class="ln acc" d="M'+x0+' 114 L'+x0+' 122 L'+xe+' 122 L'+xe+' 114"/>'+T(320,142,"one segment","b","middle")+T(320,160,"starts at an I-frame, so a player can join or switch quality here","s","middle"),"HLS and DASH cut segments at keyframes for exactly this reason."]);
+  return FR(F,2.8,220,"I, P and B frames: how frames depend on each other, why decode order differs from display order, and why segments start at keyframes");
+};
+
+DOCS.push(["sd-v-codec","Video encoding & decoding","codecs, frames, GOP, bitrate, quality","gop",[
+  ["Animation: the codec pipeline",vis("codec")],
+  ["Animation: motion vectors",vis("motion")],
+  ["Animation: I, P and B frames",vis("gop")],
+  ["Why compress at all",
+    '<p>Raw video is enormous, and a network or a disk cannot carry it. A codec (coder-decoder) is the program pair that shrinks it and expands it again.</p>'
+    +table(["Form","Per frame (1080p)","At 30 fps","One hour"],[
+      ["Raw RGB, 8 bits per color","1920 &times; 1080 &times; 3 = 6.2 MB","187 MB/s &asymp; 1.5 Gbps","&asymp; 670 GB"],
+      ["Raw YUV 4:2:0 (color at half size)","3.1 MB","93 MB/s &asymp; 750 Mbps","&asymp; 336 GB"],
+      ["H.264, good streaming quality","&asymp; 20 KB average","&asymp; 5 Mbps","&asymp; 2.25 GB"]
+    ])+'<p>So a codec removes about 99% of the bits: 150&times; against YUV, 300&times; against RGB. It can do that because video is highly redundant: neighboring pixels look alike, and one frame looks like the last one.</p>'],
+  ["How an encoder works, step by step",
+    ol([
+      "<b>Split</b> each frame into blocks: 16&times;16 pixels in H.264, up to 64&times;64 in HEVC and 128&times;128 in AV1. Busy areas are split into smaller blocks.",
+      "<b>Predict</b> each block. <em>Intra</em>: extrapolate from already-coded neighbors in the same frame. <em>Inter</em>: copy a block from an earlier (or later) frame, with a <b>motion vector</b> saying where it came from.",
+      "<b>Subtract</b> the prediction from the real pixels. What is left, the <b>residual</b>, is mostly zeros if the guess was good.",
+      "<b>Transform</b> the residual from pixels to frequencies (a DCT-like transform). Smooth detail collapses into a few numbers.",
+      "<b>Quantize</b>: divide the numbers by a step size and round. Small values become 0. This is the one lossy step, and the step size is the quality knob.",
+      "<b>Entropy-code</b> what is left with arithmetic coding (CABAC in H.264 and HEVC): common values get short codes.",
+      "<b>Rebuild and filter</b> the block exactly as the decoder will, smooth the block edges (a loop filter), and keep it as a reference for later frames. Encoder and decoder must always agree on the references."
+    ])+'<p>The <b>decoder</b> runs the same steps backwards: read the bits, scale the numbers back up, inverse-transform, add the same prediction, filter. It does far less work than the encoder, because the encoder had to <em>search</em> for good predictions and the decoder is simply told what they are.</p>'],
+  ["Frame types and the GOP",
+    table(["Type","Built from","Size","Seek or switch here?"],[
+      ["<b>I</b> (intra)","Only itself","Largest","Yes. A fresh start."],
+      ["<b>P</b> (predicted)","Earlier frames","Medium","No. Needs its references."],
+      ["<b>B</b> (bi-predicted)","Earlier and later frames","Smallest","No."]
+    ])+ul([
+      "A <b>GOP</b> (group of pictures) runs from one keyframe to the next. A common streaming setting is a keyframe every 2 seconds.",
+      "<b>Decode order differs from display order.</b> A B-frame needs a later frame, so that frame is sent first. The player reorders them before showing.",
+      "An <b>IDR</b> frame is a keyframe that also empties the reference buffer, so nothing after it looks back past it. Segments for HLS and DASH start with one, which is what lets a player join or switch quality at a segment boundary.",
+      "<b>More B-frames:</b> smaller files, a bit more delay. Live and video calls use few or none. <b>Longer GOPs:</b> smaller files, slower seek and slower recovery from a lost frame."
+    ])],
+  ["Codec or container?",
+    '<p>Two different things people mix up. The <b>codec</b> compresses the pictures or sound. The <b>container</b> is the file wrapper that holds the compressed video, the audio, subtitles and timing, side by side.</p>'
+    +table(["","Examples","Job"],[
+      ["Video codec","H.264, HEVC, VP9, AV1","Shrink the pictures"],
+      ["Audio codec","AAC, Opus","Shrink the sound"],
+      ["Container","MP4, MPEG-TS, WebM, MKV","Interleave streams, hold timestamps and an index"],
+      ["Streaming format","HLS, DASH (CMAF segments)","Cut a container into short pieces plus a manifest"]
+    ])+'<p>&ldquo;An .mp4 file&rdquo; says nothing about which codec is inside. For streaming, small fragmented MP4 pieces (CMAF) can serve both HLS and DASH.</p>'],
+  ["Pick: codec generation",
+    table(["Codec","Year","Rough saving vs H.264","Catch"],[
+      ["H.264 / AVC","2003","Baseline","Plays everywhere, hardware decode nearly everywhere"],
+      ["H.265 / HEVC","2013","About 30&ndash;50%","Patent pools and licensing; strong on Apple and TVs"],
+      ["VP9","2013","Similar to HEVC","Royalty-free; common on the web and Android"],
+      ["AV1","2018","Often more than HEVC","Royalty-free; very slow to encode; hardware decode only on newer devices"]
+    ])+'<p>Each generation trades much more encoding work for fewer bits. A service encodes once and plays millions of times, so for popular titles the extra encoding is worth it. Savings depend heavily on content; treat these as ballpark. Protocols and the ladder: <a href="#sd-video">Video streaming</a>.</p>'],
+  ["Rate control and measuring quality",
+    table(["Mode","What it holds fixed","Use it for"],[
+      ["<b>CRF</b> (constant quality)","Quality; the bitrate floats","Files and on-demand, usually with a cap"],
+      ["<b>CBR</b> (constant bitrate)","Bitrate; quality floats","Live and fixed-rate links"],
+      ["<b>VBR / two-pass</b>","An average bitrate; spends bits where they are needed","On-demand ladders that must hit a size"],
+      ["<b>Per-title</b>","The ladder is chosen per video","A cartoon needs fewer bits than a football match"]
+    ])+'<p>To judge quality you cannot just look. <b>PSNR</b> is simple math on pixel error and ignores how people see. <b>SSIM</b> compares structure. <b>VMAF</b> (from Netflix) predicts what viewers would rate; higher is better, and it is the usual tool for comparing encodes. The <a href="#lab-dct">compress-a-block lab</a> shows PSNR on a single block.</p>'],
+  ["Metrics to watch",
+    table(["Metric","Tells you","Healthy","Alert when"],[
+      ["Bitrate per rung (average and peak)","Cost, and whether it fits the viewer's link","Within about 10% of the rung target","Peak far above the rung, which stalls slow links"],
+      ["VMAF per rung","Picture quality","Top rung high 90s, none far below its neighbor","A drop after a codec or setting change"],
+      ["Encode speed, in &times; real time","Can the farm keep up?","Live: always above 1&times;","Live below 1&times; (falling behind); queue wait growing"],
+      ["Time from upload to playable","Creator experience","Minutes","Over your SLA"],
+      ["Keyframe interval","Switching, joining, recovery","Constant, e.g. 2 s, on every rung","Rungs misaligned: switching glitches"],
+      ["Decode: dropped frames, time to first frame","What the viewer sees","Under 1% dropped; first frame in about 2 s or less","Rising drops on one device or codec family"]
+    ])],
+  ["Say it",
+    '<p class="lsay">A codec removes redundancy. It predicts each block from neighbors or from other frames, stores only the difference, turns that into frequencies, rounds away the detail people will not miss (the only lossy step), and codes the rest compactly. I-frames are standalone, P and B frames point at others, so streams cut segments at keyframes so players can switch quality. More effort in the encoder, like more B-frames or a newer codec, saves bits but costs time and delay, so on-demand gets the heavy settings and live gets the light ones. Related: <a href="#sd-video">Video streaming</a>, <a href="#sd-v-cdn">CDN</a>, <a href="#sd-upload">Large file uploads</a>.</p>']
+]]);
+
 function lab(n){return '<div class="lab" data-lab="'+n+'"></div>'}
 var LABINFO={
   estimate:["Back-of-envelope estimator","Pick a preset or type your own numbers. Every result shows its math, so you can say it out loud."],
@@ -9051,6 +9216,9 @@ var LABINFO={
   hashmap:["Hash map: collisions and resize","Step through inserts with separate chaining or linear probing. Watch collisions, then a resize that doubles the table and rehashes every key."],
   raft:["Consensus (Raft)","Five scenarios on a small cluster: a leader crash and election, a split vote, replicating writes, a network partition, and losing a majority. Step through each and change the cluster size to see why a majority is the rule."],
   lfu:["LRU vs LFU","The same accesses go through both caches. LRU evicts what was used longest ago; LFU evicts what was used least often. Pick a workload: a scan, a shift in popularity or a loop bigger than the cache, and see which policy gets fooled."],
+  codec:["Inside a video codec","Start with the whole path from camera to screen, then click the encoder or the decoder to open it, and Predict to go one level deeper. Every level steps through what happens and lists the metrics to watch."],
+  gop:["Keyframes and B-frames","Change the keyframe interval and the number of B-frames, then click a frame to seek. See how file size, join time, error spread and delay trade against each other."],
+  dct:["Compress a block","An 8 by 8 block goes through a real DCT and quantization. Pick a pattern, move the quality slider, and watch how many numbers survive and how close the result is."],
   queens:["N-Queens backtracking","Place queens row by row; when a row has no safe column, undo the last choice. Raise N to see how fast the work grows."]
 };
 var LAB_AT={"sd-numbers":["estimate"],"sd-v-qps":["estimate"],"sd-structures":["ring"],"sd-v-dynamo":["ring","quorum"],"sd-w-kv":["ring","quorum"],
@@ -9058,15 +9226,17 @@ var LAB_AT={"sd-numbers":["estimate"],"sd-v-qps":["estimate"],"sd-structures":["
   "sd-al-sort":["sort"],"sd-al-bsearch":["bsearch"],"sd-al-twoptr":["window"],"sd-al-dp":["dp"],"sd-al-dijkstra":["dijkstra"],"sd-al-backtrack":["queens"],
   "sd-al-heap":["topk"],"sd-al-topo":["topo"],"sd-al-grid":["grid"],"sd-al-mono":["mono"],"sd-al-mst":["mst"],"sd-conpar":["race","deadlock"],"sd-l-concurrency":["race","deadlock"],
   "sd-v-queue":["pc"],"sd-async":["pc"],"sd-reliability":["breaker"],"sd-v-fault":["breaker"],"sd-retry":["retry"],
-  "sd-ds-hash":["hashmap","bloom"],"sd-w-crawler":["bloom"]};
-function labBlock(n,pre){return [(pre||"")+LABINFO[n][0],'<p>'+LABINFO[n][1]+'</p>'+lab(n)]}
+  "sd-ds-hash":["hashmap","bloom"],"sd-w-crawler":["bloom"],
+  "sd-v-codec":["codec","gop","dct"]};
+var DRL={codec:1};
+function labBlock(n,pre){return [(DRL[n]?"Explore: ":(pre||""))+LABINFO[n][0],'<p>'+LABINFO[n][1]+'</p>'+lab(n)]}
 DOCS.forEach(function(d){
   var L=LAB_AT[d[0]];if(!L)return;
   var bl=typeof d[3]==="string"?d[4]:d[3];
   var at=1;bl.forEach(function(b,i){if(/^Animation/.test(b[0])) at=i+1});
   L.slice().reverse().forEach(function(n){bl.splice(at,0,labBlock(n,"Try it: "))});
 });
-var LABTAG={estimate:"QPS, storage and bandwidth with the math shown",ring:"add and remove nodes, count the keys that move",quorum:"N, R, W and stale reads",rate:"token bucket vs fixed window",lru:"LRU vs FIFO vs LFU on the same accesses",lfu:"scans, popularity shifts and loops: who wins",raft:"elections, replication, partitions and quorum loss",lb:"round robin vs least connections",heap:"push, pop, sift up and down",sort:"compares and swaps, step by step",bsearch:"halve the range; lower bound",window:"two pointers and sliding windows",dp:"edit distance table",topk:"size-k heap and running median",topo:"Kahn vs DFS, cycle detection",grid:"draw walls, BFS vs DFS",mono:"next greater, largest rectangle",mst:"Kruskal vs Prim",dijkstra:"priority queue, nearest first",queens:"N-Queens backtracking",race:"lost updates, locks and async",deadlock:"lock order, waiting cycles, try-lock",pc:"backpressure vs dropping vs unbounded",breaker:"closed, open, half-open",retry:"backoff, jitter and retry storms",bloom:"bits, hashes and false positives",hashmap:"chaining vs probing, load factor and resize"};
+var LABTAG={estimate:"QPS, storage and bandwidth with the math shown",ring:"add and remove nodes, count the keys that move",quorum:"N, R, W and stale reads",rate:"token bucket vs fixed window",lru:"LRU vs FIFO vs LFU on the same accesses",lfu:"scans, popularity shifts and loops: who wins",raft:"elections, replication, partitions and quorum loss",codec:"open the encoder and decoder, level by level",gop:"keyframes, B-frames, seek and delay",dct:"DCT, quantization and quality on a block",lb:"round robin vs least connections",heap:"push, pop, sift up and down",sort:"compares and swaps, step by step",bsearch:"halve the range; lower bound",window:"two pointers and sliding windows",dp:"edit distance table",topk:"size-k heap and running median",topo:"Kahn vs DFS, cycle detection",grid:"draw walls, BFS vs DFS",mono:"next greater, largest rectangle",mst:"Kruskal vs Prim",dijkstra:"priority queue, nearest first",queens:"N-Queens backtracking",race:"lost updates, locks and async",deadlock:"lock order, waiting cycles, try-lock",pc:"backpressure vs dropping vs unbounded",breaker:"closed, open, half-open",retry:"backoff, jitter and retry storms",bloom:"bits, hashes and false positives",hashmap:"chaining vs probing, load factor and resize"};
 var LAB_HOME={};
 Object.keys(LAB_AT).forEach(function(t){LAB_AT[t].forEach(function(n){(LAB_HOME[n]=LAB_HOME[n]||[]).push(t)})});
 (function(){
@@ -9074,7 +9244,7 @@ Object.keys(LAB_AT).forEach(function(t){LAB_AT[t].forEach(function(n){(LAB_HOME[
   Object.keys(LABINFO).forEach(function(n){
     var home=(LAB_HOME[n]||[]).filter(function(t){return DI[t]}),th="";
     home.forEach(function(t){if(!th&&typeof DI[t][3]==="string") th=DI[t][3]});
-    var bl=[["Try it",'<p>'+LABINFO[n][1]+'</p>'+lab(n)]];
+    var bl=[[DRL[n]?"Explore":"Try it",'<p>'+LABINFO[n][1]+'</p>'+lab(n)]];
     if(home.length) bl.push(["Learn the idea",'<ul>'+home.map(function(t){return '<li><a href="#'+t+'">'+DI[t][1]+'</a>: '+DI[t][2]+'</li>'}).join("")+'</ul>']);
     DOCS.push(["lab-"+n,LABINFO[n][0],LABTAG[n]||"",th,bl]);
   });
@@ -11394,6 +11564,359 @@ LABS.raft=function(el){
   el.addEventListener("click",function(e){var b=e.target.closest("button[data-p]");if(b) pick(b.getAttribute("data-p"))});
   pick("elect");
 };
+
+/* ---- Drill-down explorer: a top-level diagram; click a box to open its internals; metrics at every level ---- */
+var DRILL={};
+function drDraw(d,on,sel,P,stack){
+  var N=d.nodes,by={},b="",i;
+  N.forEach(function(n){by[n.id]=n});
+  function clip(n,tx,ty){
+    var cx=n.x+n.w/2,cy=n.y+n.h/2,dx=tx-cx,dy=ty-cy;
+    var sx=dx?(n.w/2+2)/Math.abs(dx):1e9,sy=dy?(n.h/2+2)/Math.abs(dy):1e9,s=Math.min(sx,sy);
+    return [Math.round((cx+dx*s)*10)/10,Math.round((cy+dy*s)*10)/10];
+  }
+  var live="";
+  (d.edges||[]).forEach(function(e){
+    var a=by[e[0]],c=by[e[1]];if(!a||!c) return;
+    var acx=a.x+a.w/2,acy=a.y+a.h/2,ccx=c.x+c.w/2,ccy=c.y+c.h/2;
+    var p=clip(a,ccx,ccy),q=clip(c,acx,acy);
+    var act=on.indexOf(e[0])>=0&&on.indexOf(e[1])>=0;
+    b+=AR(p[0],p[1],q[0],q[1],act?"acc":"");
+    if(act) live+=seg("M"+p[0]+" "+p[1]+" L"+q[0]+" "+q[1],4,96,1.6,"acc");
+    if(e[2]) b+=T(Math.round((p[0]+q[0])/2),Math.round((p[1]+q[1])/2)-5,e[2],"s","middle");
+  });
+  N.forEach(function(n){
+    var tgt=n.go||n.id,go=!!P[tgt]&&stack.indexOf(tgt)<0,hot=on.indexOf(n.id)>=0;
+    var cls=(hot?"acc ov":(n.cls||""))+(sel===n.id?" ov":"");
+    b+='<g class="dn'+(go?' go':'')+'" data-id="'+n.id+'" tabindex="0" role="button" aria-label="'+(go?'Open ':'About ')+n.t.replace(/<[^>]*>|&[a-z]+;/g,"")+'">'
+      +B(n.x,n.y,n.w,n.h,n.t,n.sub,cls)+(go?T(n.x+n.w-9,n.y+13,"&#9656;","s","middle"):"")+'</g>';
+  });
+  (d.notes||[]).forEach(function(t){b+=T(t[0],t[1],t[2],t[3]||"s",t[4])});
+  return SV(d.h||240,d.label||d.name||"Diagram",b+live);
+}
+function drOut(d,sel){
+  var h="",n,i;
+  if(sel){
+    (d.nodes||[]).forEach(function(x){if(x.id===sel) n=x});
+    if(n&&n.note) h+='<p class="lsay"><b>'+n.t+'</b>: '+n.note+'</p>';
+  }
+  if(d.code) h+='<pre class="dcode">'+d.code+'</pre>';
+  if(d.facts&&d.facts.length) h+='<ul class="dfacts">'+d.facts.map(function(f){return '<li>'+f+'</li>'}).join("")+'</ul>';
+  if(d.metrics&&d.metrics.length){
+    h+='<p class="dh">Metrics to watch</p><div class="lscroll"><table class="ltab"><thead><tr><th>Metric</th><th>Tells you</th><th>Healthy</th><th>Alert when</th></tr></thead><tbody>'
+      +d.metrics.map(function(m){return '<tr><th>'+m[0]+'</th><td>'+m[1]+'</td><td class="v">'+m[2]+'</td><td class="v">'+m[3]+'</td></tr>'}).join("")
+      +'</tbody></table></div><p class="lk">Typical targets for a large service. Yours depend on your users and your SLOs.</p>';
+  }
+  if(d.fail) h+='<p class="dfail"><b>When it breaks:</b> '+d.fail+'</p>';
+  return h;
+}
+function lxDrill(el,spec){
+  var P=spec.parts||{},stack=[],sel=null,S=null;
+  el.innerHTML='<div class="dcrumb"></div><div class="dbody"></div>';
+  var crumb=el.querySelector(".dcrumb"),body=el.querySelector(".dbody");
+  function cur(){return stack.length?P[stack[stack.length-1]]:spec}
+  function open(){
+    sel=null;
+    var d=cur(),lvl=stack.length,h='<button type="button" data-d="top"'+(lvl?'':' aria-current="true"')+'>'+(spec.crumb||"Whole system")+'</button>';
+    stack.forEach(function(id,i){h+='<span class="dsep">&rsaquo;</span><button type="button" data-d="'+i+'"'+(i===lvl-1?' aria-current="true"':'')+'>'+P[id].name+'</button>'});
+    crumb.innerHTML=h;
+    var hint=lvl?'Level '+(lvl+1)+' &middot; boxes with &#9656; open further; any box explains itself':'Level 1 &middot; click any box to open its internals';
+    var head=(d.summary?'<p class="dsum">'+d.summary+'</p>':'')+'<p class="lk">'+hint+'</p>';
+    body.innerHTML="";
+    var sub=document.createElement("div");body.appendChild(sub);
+    S=lxStepper(sub,head,function(){return d.steps&&d.steps.length?d.steps:[{msg:d.summary||"",on:[]}]},function(st,i,all,view,out){
+      view.innerHTML=drDraw(d,st.on||[],sel,P,stack);
+      ensureKF();
+      out.innerHTML=drOut(d,sel);
+    });
+    S.reset();
+  }
+  function pick(id){
+    var d=cur(),n=null;
+    (d.nodes||[]).forEach(function(x){if(x.id===id) n=x});
+    var tgt=n&&(n.go||n.id);
+    if(tgt&&P[tgt]&&stack.indexOf(tgt)<0){stack.push(tgt);open();return}
+    sel=sel===id?null:id;S.show();
+  }
+  el.addEventListener("click",function(e){
+    var g=e.target.closest&&e.target.closest(".dn");
+    if(g&&el.contains(g)){pick(g.getAttribute("data-id"));return}
+    var b=e.target.closest&&e.target.closest("button[data-d]");
+    if(b){var k=b.getAttribute("data-d");stack=k==="top"?[]:stack.slice(0,+k+1);open()}
+  });
+  el.addEventListener("keydown",function(e){
+    if(e.key!=="Enter"&&e.key!==" ") return;
+    var g=e.target.closest&&e.target.closest(".dn");
+    if(g){e.preventDefault();pick(g.getAttribute("data-id"))}
+  });
+  open();
+}
+
+LABS.gop=function(el){
+  var FPS=30,st={sec:2,b:2,mo:"low",pick:-1};
+  var MO={low:{n:"Talking head",p:0.18,b:0.07},high:{n:"Sports",p:0.4,b:0.2}};
+  el.innerHTML='<div class="lbtns" role="group" aria-label="Kind of video"><button type="button" data-m="low" aria-pressed="true">Talking head (little motion)</button><button type="button" data-m="high" aria-pressed="false">Sports (lots of motion)</button></div>'
+    +lxRange("sec","Keyframe interval (s)",0.5,8,0.5,2)
+    +lxRange("b","B-frames between anchors",0,4,1,2)
+    +'<div class="lscroll"><div class="ltl"></div></div><p class="lk">Click the bars to seek to a frame. Green is a P-frame, grey a B-frame, accent an I-frame. Sizes are an illustrative model, not measured.</p>'
+    +'<ul class="lstat"></ul><p class="lsay"></p>';
+  function model(){
+    var m=st.b+1,N=Math.max(m,Math.round(st.sec*FPS/m)*m),M=MO[st.mo],t=[],i;
+    for(i=0;i<N;i++) t.push(i===0?"I":i%m===0?"P":"B");
+    return {m:m,N:N,t:t,M:M};
+  }
+  function size(k,M){return k==="I"?1:k==="P"?M.p:M.b}
+  function draw(){
+    var g=model(),N=g.N,M=g.M,i,tot=0,cnt={I:0,P:0,B:0},s="",W=600,x0=20,base=104,bw=W/(2*N);
+    g.t.forEach(function(k){cnt[k]++;tot+=size(k,M)});
+    var avg=tot/N,pj=st.pick<0?-1:st.pick%N,chain={},dec=0;
+    if(pj>=0){
+      var last=g.t[pj]==="B"?Math.ceil(pj/g.m)*g.m:pj;
+      for(i=0;i<=last;i+=g.m){chain[i]=1;dec++}
+      if(g.t[pj]==="B"){chain[pj]=1;dec++}
+      if(last>=N) dec=dec;
+    }
+    for(var f=0;f<2*N;f++){
+      var k=g.t[f%N],h=Math.round(size(k,M)*78),w=Math.max(0.6,bw-(bw>=3?1:0.4)),cls=k==="I"?"bw acc":k==="P"?"bw":"bw soft";
+      var on=pj<0||chain[f];
+      s+='<rect class="'+cls+'" x="'+(x0+f*bw).toFixed(2)+'" y="'+(base-h)+'" width="'+w.toFixed(2)+'" height="'+h+'"'+(on?'':' style="opacity:.2"')+'/>';
+    }
+    s+='<line class="ln" x1="'+x0+'" y1="'+base+'" x2="'+(x0+W)+'" y2="'+base+'"/>';
+    s+='<path class="ln d" d="M'+(x0+W/2)+' 8 L'+(x0+W/2)+' '+base+'"/>';
+    s+=T(x0,base+16,"0 s","s")+T(x0+W/2,base+16,"next keyframe at "+(N/FPS).toFixed(1)+" s","s","middle")+T(x0+W,base+16,(2*N/FPS).toFixed(1)+" s","s","end");
+    if(pj>=0){var px=x0+st.pick*bw+bw/2;s+='<path class="ln acc" d="M'+px.toFixed(1)+' 16 L'+px.toFixed(1)+' '+base+'"/>'+T(Math.min(Math.max(px,60),W-40),11,"seek here","s","middle")}
+    s+='<rect x="0" y="0" width="640" height="130" fill="transparent" data-seek="1"/>';
+    el.querySelector(".ltl").innerHTML='<svg viewBox="0 0 640 130" role="img" aria-label="Frame sizes over two groups of pictures">'+s+'</svg>';
+    var allI=1,rel=avg/allI*100,intv=N/FPS;
+    var li='<li><b>'+N+' frames</b> per group: '+cnt.I+' I, '+cnt.P+' P, '+cnt.B+' B</li>'
+      +'<li>Average frame is <b>'+rel.toFixed(0)+'%</b> of an all-keyframe stream: '+(1/avg).toFixed(1)+'&times; smaller</li>'
+      +'<li>A viewer who joins or switches quality waits <b>'+(intv/2).toFixed(1)+' s</b> on average (up to '+intv.toFixed(1)+' s) for the next keyframe</li>'
+      +'<li>A lost or corrupt keyframe can damage <b>'+N+' frames ('+intv.toFixed(1)+' s)</b> until the next one</li>'
+      +'<li>Reordering for B-frames adds <b>'+Math.round(st.b*1000/FPS)+' ms</b> of delay'+(st.b===0?" (none: this is the live, low-latency setting)":"")+'</li>';
+    if(pj>=0) li+='<li>Seeking to frame '+(pj+1)+' ('+g.t[pj]+'-frame): the decoder must first decode <b>'+dec+' frames</b> back to the keyframe</li>';
+    el.querySelector(".lstat").innerHTML=li;
+    el.querySelector(".lsay").innerHTML=st.b===0?"No B-frames: each frame depends only on the past, so a live stream can show it immediately. The price is bigger files."
+      :st.sec<=1?"Short groups: quick joins and quality switches, but keyframes are expensive, so the file grows."
+      :st.sec>=5?"Long groups: smallest files, but slow to join or switch, and an error lingers for seconds."
+      :"A 2-second interval with a few B-frames is the common streaming choice: small files and a quick quality switch.";
+  }
+  lxBind(el,st,function(){st.pick=-1;draw()});
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button[data-m]");
+    if(b){st.mo=b.getAttribute("data-m");lxPress(el,"[data-m]",b);draw();return}
+    var sk=e.target.closest("[data-seek]");
+    if(sk){
+      var svg=sk.ownerSVGElement,r=svg.getBoundingClientRect(),vx=(e.clientX-r.left)/r.width*640,N=model().N;
+      var f=Math.floor((vx-20)/(600/(2*N)));
+      st.pick=f>=0&&f<2*N?f:-1;draw();
+    }
+  });
+  draw();
+};
+
+LABS.dct=function(el){
+  var QT=[16,11,10,16,24,40,51,61,12,12,14,19,26,58,60,55,14,13,16,24,40,57,69,56,14,17,22,29,51,87,80,62,18,22,37,56,68,109,103,77,24,35,55,64,81,104,113,92,49,64,78,87,103,121,120,101,72,92,95,98,112,100,103,99];
+  var C=[],u,x;
+  for(u=0;u<8;u++){C.push([]);for(x=0;x<8;x++) C[u].push((u?0.5:Math.sqrt(0.125))*Math.cos((2*x+1)*u*Math.PI/16))}
+  var PAT={flat:"Flat",grad:"Smooth gradient",edge:"Sharp edge",stripes:"Fine stripes",noise:"Noise"};
+  var st={pat:"grad",q:50,px:[]};
+  function make(p){
+    var a=[],i,j,seed=7;
+    for(i=0;i<8;i++) for(j=0;j<8;j++){
+      var v;
+      if(p==="flat") v=140;
+      else if(p==="grad") v=40+25*j;
+      else if(p==="edge") v=j<4?40:210;
+      else if(p==="stripes") v=i%2?60:200;
+      else{seed=(seed*1103515245+12345)%2147483648;v=40+Math.floor(seed/2147483648*180)}
+      a.push(v);
+    }
+    return a;
+  }
+  function fwd(f){
+    var t=[],F=[],i,j,k;
+    for(i=0;i<8;i++){t.push([]);for(j=0;j<8;j++){var s=0;for(k=0;k<8;k++) s+=C[i][k]*(f[k*8+j]-128);t[i].push(s)}}
+    for(i=0;i<8;i++) for(j=0;j<8;j++){var s2=0;for(k=0;k<8;k++) s2+=t[i][k]*C[j][k];F.push(s2)}
+    return F;
+  }
+  function inv(F){
+    var t=[],o=[],i,j,k;
+    for(i=0;i<8;i++){t.push([]);for(j=0;j<8;j++){var s=0;for(k=0;k<8;k++) s+=C[k][i]*F[k*8+j];t[i].push(s)}}
+    for(i=0;i<8;i++) for(j=0;j<8;j++){var s2=0;for(k=0;k<8;k++) s2+=t[i][k]*C[k][j];o.push(Math.max(0,Math.min(255,Math.round(s2+128))))}
+    return o;
+  }
+  function qtab(q){
+    var sc=q<50?5000/q:200-2*q;
+    return QT.map(function(v){return Math.max(1,Math.min(255,Math.floor((v*sc+50)/100)))});
+  }
+  var orig=make(st.pat);
+  el.innerHTML='<div class="lbtns" role="group" aria-label="Block pattern">'+Object.keys(PAT).map(function(k){return '<button type="button" data-p="'+k+'" aria-pressed="'+(k===st.pat)+'">'+PAT[k]+'</button>'}).join("")+'</div>'
+    +lxRange("q","Quality (1 = tiny file, 100 = near lossless)",1,100,1,50)
+    +'<div class="lscroll"><div class="ltl"></div></div><p class="lk">Click a pixel in the left block to change its brightness and see how the numbers react.</p><ul class="lstat"></ul><p class="lsay"></p>';
+  function gcell(x0,y0,v,i,extra){var r=Math.floor(i/8),c=i%8;return '<rect x="'+(x0+c*24)+'" y="'+(y0+r*24)+'" width="24" height="24" fill="rgb('+v+','+v+','+v+')" stroke="var(--line)" stroke-width=".6"'+(extra||"")+'/>'}
+  function draw(){
+    var F=fwd(orig),Q=qtab(st.q),qc=F.map(function(v,i){return Math.round(v/Q[i])}),dq=qc.map(function(v,i){return v*Q[i]}),rec=inv(dq),i,s="",nz=0,mse=0,mx=0;
+    qc.forEach(function(v){if(v) nz++});
+    orig.forEach(function(v,i){var d=v-rec[i];mse+=d*d;mx=Math.max(mx,Math.abs(d))});mse/=64;
+    var psnr=mse===0?Infinity:10*Math.log10(255*255/mse);
+    var gx=[12,224,436],gy=34;
+    s+=T(gx[0],22,"1 Original block","b")+T(gx[1],22,"2 Kept coefficients","b")+T(gx[2],22,"3 What the decoder shows","b");
+    orig.forEach(function(v,i){s+=gcell(gx[0],gy,v,i,' data-px="'+i+'" style="cursor:pointer"')});
+    for(i=0;i<64;i++){
+      var r=Math.floor(i/8),c=i%8,v=qc[i],x=gx[1]+c*24,y=gy+r*24;
+      s+='<rect x="'+x+'" y="'+y+'" width="24" height="24" class="nd'+(v?" acc":"")+'" style="stroke-width:.6"/>';
+      s+='<text class="tx" x="'+(x+12)+'" y="'+(y+16)+'" text-anchor="middle" style="font-size:9.5px;'+(v?'fill:var(--ink)':'opacity:.35')+'">'+v+'</text>';
+    }
+    rec.forEach(function(v,i){s+=gcell(gx[2],gy,v,i)});
+    s+=AR(gx[0]+196,gy+96,gx[1]-4,gy+96)+AR(gx[1]+196,gy+96,gx[2]-4,gy+96);
+    s+=T(gx[0],gy+212,"8 &times; 8 pixels","s")+T(gx[1],gy+212,"top-left = average, then finer detail to the right and down","s")+T(gx[2],gy+212,"PSNR "+(psnr===Infinity?"&infin; (identical)":psnr.toFixed(1)+" dB"),"s");
+    el.querySelector(".ltl").innerHTML='<svg viewBox="0 0 640 262" role="img" aria-label="An 8 by 8 block, its quantized frequency coefficients, and the reconstruction" style="min-width:540px">'+s+'</svg>';
+    var bar=Math.round(nz/64*100);
+    el.querySelector(".lstat").innerHTML='<li><b>'+nz+' of 64</b> coefficients are non-zero: only these (and how many zeros come between) get coded</li>'
+      +'<li>Largest pixel error: <b>'+mx+'</b> of 255 &middot; average squared error '+mse.toFixed(1)+'</li>'
+      +'<li><div class="lbar" aria-hidden="true"><i'+(nz>40?' class="bad"':'')+' style="width:'+bar+'%"></i></div></li>';
+    el.querySelector(".lsay").innerHTML=nz<=1?"One number describes the whole block. This is why flat sky and walls cost almost nothing."
+      :nz<=6?"A handful of numbers rebuild the block. Smooth areas are cheap because their detail lives in a few low frequencies."
+      :nz<=24?"Edges and detail need more coefficients. Raise the quality slider and watch both the count and the error."
+      :"Almost every coefficient is needed. Noise and fine texture cannot be summarized, which is why they dominate bitrate.";
+  }
+  lxBind(el,st,draw);
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button[data-p]");
+    if(b){st.pat=b.getAttribute("data-p");orig=make(st.pat);lxPress(el,"[data-p]",b);draw();return}
+    var p=e.target.closest("[data-px]");
+    if(p){var i=+p.getAttribute("data-px"),v=orig[i]+64;orig[i]=v>255?v-256:v;draw()}
+  });
+  draw();
+};
+
+DRILL.codec={
+  crumb:"Video pipeline",h:206,label:"Video pipeline: raw video, encoder, bitstream, decoder, screen",
+  summary:"The whole path of a video, from camera to screen. Click the encoder or the decoder to open it.",
+  nodes:[
+    {id:"src",x:10,y:78,w:100,h:56,t:"Raw video",sub:"750 Mbps",note:"Uncompressed frames from a camera or an editor: 1080p at 30 fps is about 93 MB every second (YUV 4:2:0)."},
+    {id:"enc",x:140,y:78,w:100,h:56,t:"Encoder",sub:"once per video",cls:"acc",note:"Finds redundancy and throws away detail people will not miss. Slow and expensive, but it runs once per video, on a farm of workers."},
+    {id:"bs",x:270,y:78,w:100,h:56,t:"Bitstream",sub:"5 Mbps",note:"The compressed data inside a container such as MP4. For streaming it is cut into segments that each start with a keyframe."},
+    {id:"dec",x:400,y:78,w:100,h:56,t:"Decoder",sub:"every play",cls:"acc",note:"Reverses the encoder. Must keep up with the frame rate on every phone and TV, so phones use dedicated hardware for it."},
+    {id:"scr",x:530,y:78,w:100,h:56,t:"Screen",sub:"30 pictures/s",note:"Shows each decoded frame at its timestamp, in display order."}
+  ],
+  edges:[["src","enc"],["enc","bs"],["bs","dec"],["dec","scr"]],
+  notes:[[10,60,"ENCODE: runs once, can be slow","s"],[400,60,"DECODE: every play, must be fast","s"],[10,172,"About 150 times smaller (about 300 against RGB)","b"]],
+  steps:[
+    {on:["src"],msg:"The camera or editor produces raw frames: about 750 Mbps for 1080p30."},
+    {on:["src","enc"],msg:"The encoder looks for redundancy inside and between frames."},
+    {on:["enc","bs"],msg:"It writes a bitstream of about 5 Mbps, about 150 times smaller, into a container."},
+    {on:["bs","dec"],msg:"The player downloads segments and feeds them to the decoder."},
+    {on:["dec","scr"],msg:"The decoder rebuilds frames, reorders them into display order and shows them in time."}
+  ],
+  metrics:[
+    ["Bitrate","Cost and the link the viewer needs","On the rung target, peaks within about 2&times;","Peaks well above the rung"],
+    ["VMAF (quality score)","How good it looks","High 90s at the top rung","Drops after a setting change"],
+    ["Encode speed","Whether the farm keeps up","Live: above 1&times; real time","Live below 1&times;"],
+    ["Time to first frame","How quickly play starts","About 2 s or less","Over 3 s, or rising"],
+    ["Dropped frames","Smooth playback","Under 1%","Over 2%"]
+  ],
+  fail:"A weak encode shows as blocky or blurry video that no CDN can fix. A slow decode shows as stutter on older phones.",
+  parts:{
+    enc:{
+      name:"Encoder",h:222,label:"Inside the encoder",
+      summary:"Seven steps repeated for every block of every frame. Only <b>Quantize</b> loses information. Click Predict to go one level deeper.",
+      nodes:[
+        {id:"split",x:7,y:34,w:96,h:48,t:"Split",sub:"into blocks",note:"Blocks are 16&times;16 in H.264 and up to 64&times;64 (HEVC) or 128&times;128 (AV1). Flat regions use big blocks and busy ones are split smaller, so bits go where the detail is."},
+        {id:"pred",x:113,y:34,w:96,h:48,t:"Predict",sub:"guess it",go:"pred",note:"Guess the block from neighbors in the same frame (intra) or from another frame (inter). The better the guess, the less is left to send."},
+        {id:"sub",x:219,y:34,w:96,h:48,t:"Subtract",sub:"get residual",note:"Real pixels minus the guess. With a good guess the result is mostly zeros."},
+        {id:"xf",x:325,y:34,w:96,h:48,t:"Transform",sub:"to frequencies",note:"A DCT-like transform turns pixel differences into a few strong low-frequency numbers and many tiny ones. The <a href=\"#lab-dct\">compress-a-block lab</a> shows it."},
+        {id:"qz",x:431,y:34,w:96,h:48,t:"Quantize",sub:"lossy step",cls:"bad",note:"Divide by a step size and round. Tiny values become 0. Bigger steps mean smaller files and more visible blur or blocks."},
+        {id:"ent",x:537,y:34,w:96,h:48,t:"Entropy",sub:"to bits",note:"Arithmetic coding (CABAC in H.264 and HEVC): common values and long runs of zeros cost very few bits."},
+        {id:"rec",x:250,y:138,w:130,h:46,t:"Rebuild",sub:"as decoder will",note:"Scale back up, inverse-transform and add the prediction, giving the same picture the decoder will see, with the quantization errors included."},
+        {id:"ref",x:60,y:138,w:150,h:46,t:"Reference frames",sub:"loop-filtered",note:"The rebuilt, filtered frames. Predictions use these, not the original, so encoder and decoder never drift apart."},
+        {id:"rate",x:470,y:138,w:150,h:46,t:"Rate control",sub:"picks the step",note:"Chooses the quantizer for each frame or block to hit the bitrate or quality target: CRF, CBR, VBR or two-pass."}
+      ],
+      edges:[["split","pred"],["pred","sub"],["sub","xf"],["xf","qz"],["qz","ent"],["qz","rec"],["rec","ref"],["ref","pred"],["rate","qz"]],
+      steps:[
+        {on:["split"],msg:"Cut the frame into blocks, smaller where there is detail."},
+        {on:["split","pred"],msg:"Predict each block from neighbors (intra) or another frame (inter, with a motion vector)."},
+        {on:["pred","sub"],msg:"Subtract the guess from the real pixels. The leftover is the residual."},
+        {on:["sub","xf"],msg:"Transform the residual into frequencies."},
+        {on:["xf","qz"],msg:"Quantize: round most small numbers to zero. This is where quality is traded for size."},
+        {on:["qz","ent"],msg:"Entropy-code the survivors into bits. This is the bitstream."},
+        {on:["qz","rec"],msg:"In parallel, rebuild the block exactly as the decoder will."},
+        {on:["rec","ref"],msg:"Filter it and store it as a reference."},
+        {on:["ref","pred"],msg:"Later blocks and frames predict from these references."},
+        {on:["rate","qz"],msg:"Rate control turns the quantizer up or down to hit the target."}
+      ],
+      code:"ffmpeg -i in.mov -c:v libx264 -preset slow -crf 23 -g 60 -bf 3 -c:a aac -b:a 128k -movflags +faststart out.mp4",
+      facts:[
+        "<code>-crf 23</code>: constant quality (lower is better and bigger). <code>-preset slow</code>: spend more encoding time to save bits.",
+        "<code>-g 60</code>: a keyframe every 60 frames, which is 2 s at 30 fps. <code>-bf 3</code>: up to 3 B-frames in a row."
+      ],
+      metrics:[
+        ["Encode speed (&times; real time)","Throughput of the farm","Live above 1&times;; on-demand as cheap as you like","Live below 1&times;"],
+        ["CPU-hours per hour of video","Encoding cost","Falls as presets get faster","Jumps after a preset or codec change"],
+        ["Bitrate against target","Is rate control tracking?","Within about 10%","Persistently above, or wild swings"],
+        ["VMAF or PSNR","Picture quality","Stable per rung","Sudden drop"],
+        ["Keyframe interval","Segment alignment","Constant on all rungs","Drift or extra keyframes at scene cuts breaking alignment"]
+      ],
+      fail:"If rate control undershoots, quality drops visibly; if it overshoots, slow viewers stall. If keyframes are not aligned across rungs, quality switches glitch."
+    },
+    pred:{
+      name:"Predict",h:206,label:"Inside prediction",
+      summary:"Prediction is where most of the savings come from. The encoder tries several guesses and keeps the cheapest.",
+      nodes:[
+        {id:"nbr",x:10,y:34,w:140,h:48,t:"Neighbor pixels",sub:"same frame",note:"Already-coded pixels above and to the left of the block."},
+        {id:"intra",x:190,y:34,w:130,h:48,t:"Intra modes",sub:"directions, flat",note:"Extend the neighbors across the block in a set of directions (vertical, horizontal, diagonal) or fill with their average. Good for new content with no useful earlier frame."},
+        {id:"refs",x:10,y:124,w:140,h:48,t:"Reference frames",sub:"earlier and later",note:"Frames already decoded: earlier ones for P, earlier and later for B."},
+        {id:"mot",x:190,y:124,w:130,h:48,t:"Motion search",sub:"find the match",note:"Slide the block around a search window in a reference frame to find the best match. The offset is the motion vector, kept to a fraction of a pixel (quarter-pixel in H.264). This is the most expensive part of encoding."},
+        {id:"mode",x:370,y:78,w:120,h:48,t:"Mode decision",sub:"cheapest wins",note:"For every option, estimate bits plus a penalty for visible error and pick the lowest total. This is rate-distortion optimization."},
+        {id:"out",x:520,y:78,w:110,h:48,t:"Prediction",sub:"for this block",note:"What gets subtracted next. A block predicted perfectly is a &ldquo;skip&rdquo; block: only the vector (or nothing) is sent."}
+      ],
+      edges:[["nbr","intra"],["refs","mot"],["intra","mode"],["mot","mode"],["mode","out"]],
+      steps:[
+        {on:["nbr","intra"],msg:"Intra: extrapolate from neighboring pixels in several directions."},
+        {on:["refs","mot"],msg:"Inter: search a reference frame for the best-matching block. The offset is the motion vector."},
+        {on:["intra","mot","mode"],msg:"Compare every candidate on cost: bits spent plus visible error."},
+        {on:["mode","out"],msg:"Keep the cheapest. That is the prediction for this block."}
+      ],
+      metrics:[
+        ["Share of intra vs inter blocks","What kind of content this is","Mostly inter in ordinary video","Intra-heavy outside scene cuts means prediction is failing"],
+        ["Skip-block share","How much of the frame is unchanged","High for static scenes","Falls on camera shake or noise"],
+        ["Motion search time","Share of encode CPU","Bounded by the preset","Grows with search range and block count"],
+        ["Average residual size","How good the guesses are","Small","Grows with noise and grain"]
+      ],
+      fail:"Noise, film grain and fast random motion cannot be predicted, so they stay in the residual and cost many bits. This is why denoising before encoding often cuts the bitrate sharply."
+    },
+    dec:{
+      name:"Decoder",h:200,label:"Inside the decoder",
+      summary:"The same steps in reverse, with no searching. Fast enough to run in dedicated hardware.",
+      nodes:[
+        {id:"parse",x:7,y:34,w:96,h:48,t:"Parse",sub:"decode bits",note:"Read the bitstream back into numbers: motion vectors, modes and coefficients. Loses nothing."},
+        {id:"dq",x:113,y:34,w:96,h:48,t:"Dequantize",sub:"scale up",note:"Multiply by the step size. Close to the original numbers but not equal: the rounding is permanent."},
+        {id:"ix",x:219,y:34,w:96,h:48,t:"Inverse",sub:"transform",note:"Frequencies back to pixel differences."},
+        {id:"add",x:325,y:34,w:96,h:48,t:"Add",sub:"prediction",note:"Build the prediction from earlier pixels or reference frames and add the residual."},
+        {id:"lf",x:431,y:34,w:96,h:48,t:"Loop filter",sub:"smooth seams",note:"Smooths the edges between blocks so they do not show."},
+        {id:"out",x:537,y:34,w:96,h:48,t:"Show",sub:"display order",note:"B-frames mean frames arrive out of order. The decoder keeps a small buffer and releases them in display order at the right time."},
+        {id:"dpb",x:300,y:130,w:190,h:46,t:"Reference frames",sub:"kept for later frames",note:"Recent decoded frames. Inter prediction reads from them, so they must be kept until nothing needs them."}
+      ],
+      edges:[["parse","dq"],["dq","ix"],["ix","add"],["add","lf"],["lf","out"],["dpb","add"],["lf","dpb"]],
+      steps:[
+        {on:["parse"],msg:"Read the compressed bits back into numbers."},
+        {on:["parse","dq"],msg:"Scale the quantized numbers back up."},
+        {on:["dq","ix"],msg:"Transform back to pixel differences."},
+        {on:["ix","add","dpb"],msg:"Add the prediction, which comes from the reference frames."},
+        {on:["add","lf"],msg:"Smooth the block seams."},
+        {on:["lf","out","dpb"],msg:"Show the frame in display order, and keep it as a reference."}
+      ],
+      metrics:[
+        ["Decode time per frame","Whether it keeps up","Well under the frame time (33 ms at 30 fps)","Close to it, or rising on one device"],
+        ["Dropped frames","Visible stutter","Under 1%","Over 2%"],
+        ["Hardware decoder in use","Battery and heat","Yes for H.264; HEVC and AV1 on newer devices","Software fallback: hot phone, fast battery drain"],
+        ["Time to first frame","Start of play","About 2 s or less","Rising: wait for the keyframe, buffer or decoder start"]
+      ],
+      fail:"On a device without hardware support for a codec, the CPU has to decode it: fans spin, batteries drain and frames drop. Services therefore keep a safe H.264 rung for older devices."
+    }
+  }
+};
+LABS.codec=function(el){lxDrill(el,DRILL.codec)};
 
 var pendingScroll=null;
 function route(){
