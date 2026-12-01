@@ -8891,7 +8891,7 @@ var LGROUPS=[
   ["Problems",["sd-l-parking","sd-l-elevator","sd-l-vending","sd-l-lru","sd-l-atm","sd-l-tictactoe","sd-l-splitwise","sd-l-logger"]]
 ];
 var XGROUPS=[
-  ["Scale & data",["lab-estimate","lab-ring","lab-quorum","lab-lru","lab-lfu","lab-lb"]],
+  ["Scale & data",["lab-estimate","lab-ring","lab-quorum","lab-raft","lab-lru","lab-lfu","lab-lb"]],
   ["Reliability & traffic",["lab-rate","lab-breaker","lab-retry","lab-pc"]],
   ["Data structures",["lab-hashmap","lab-bloom","lab-heap","lab-topk"]],
   ["Algorithms",["lab-sort","lab-bsearch","lab-window","lab-mono","lab-dp","lab-queens","lab-grid","lab-topo","lab-dijkstra","lab-mst"]],
@@ -8902,7 +8902,7 @@ var TABINTRO={
   dsa:["Which technique fits?","Every data structure and algorithm as an animated diagram, with what it can do and what it costs. Not sure where to start? Open <a href=\"#sd-al-pick\">Pick the technique</a>: the clue in the problem points to the tool.",["binary search","sliding window","dynamic programming","topological sort","dijkstra","heap","trie","union find","monotonic stack","backtracking","prefix sums"]],
   design:["How do you want to design it?","Terse notes, decision tables and animated diagrams. Each card is the whole idea in three lines; open it for the details. Groups follow the order of an interview: the approach first, then the building blocks, then full walkthroughs.",["load balancer","cache","CDN","rate limit","CAP theorem","sharding","queue","gRPC","JWT","retries","URL shortener","news feed","chat"]],
   lld:["Design the classes","The approach and principles, the patterns you will name, concurrency, then the classic class-design problems with code.",["SOLID","strategy","observer","factory","singleton","threads vs async","race condition","deadlock","parking lot","LRU cache","elevator"]],
-  labs:["Learn by doing","Every lab runs in the page. Change the inputs, step through it, and compare. Each one links back to the topic that explains it.",["race condition","deadlock","LRU vs LFU","circuit breaker","retry","bloom filter","hash map","rate limiter","consistent hashing","dijkstra"]]
+  labs:["Learn by doing","Every lab runs in the page. Change the inputs, step through it, and compare. Each one links back to the topic that explains it.",["race condition","deadlock","consensus","LRU vs LFU","circuit breaker","retry","bloom filter","hash map","rate limiter","consistent hashing","dijkstra"]]
 };
 var GIST={
 "sd-labs":["Estimate QPS, storage and bandwidth with the math shown","Watch keys move on a hash ring; fail replicas under a quorum","Drive a rate limiter, circuit breaker, retry storm, LRU cache and load balancer; race and deadlock two threads","Step through sorting, binary search, windows, edit distance, Dijkstra and N-Queens","Heaps for top k and the median, topological sort, maze BFS, monotonic stack, MST"],
@@ -9049,11 +9049,12 @@ var LABINFO={
   retry:["Retry storm: backoff and jitter","Hundreds of clients hit an outage and retry. Retrying at once or on a fixed delay hammers the server in waves; exponential backoff sends fewer requests, and jitter spreads them out. The table runs every policy on the same outage."],
   bloom:["Bloom filter","Add words: each sets k bits. Check a word: any 0 bit means definitely not there; all 1s means maybe. Shrink the bits or add more words to watch false positives climb."],
   hashmap:["Hash map: collisions and resize","Step through inserts with separate chaining or linear probing. Watch collisions, then a resize that doubles the table and rehashes every key."],
+  raft:["Consensus (Raft)","Five scenarios on a small cluster: a leader crash and election, a split vote, replicating writes, a network partition, and losing a majority. Step through each and change the cluster size to see why a majority is the rule."],
   lfu:["LRU vs LFU","The same accesses go through both caches. LRU evicts what was used longest ago; LFU evicts what was used least often. Pick a workload: a scan, a shift in popularity or a loop bigger than the cache, and see which policy gets fooled."],
   queens:["N-Queens backtracking","Place queens row by row; when a row has no safe column, undo the last choice. Raise N to see how fast the work grows."]
 };
 var LAB_AT={"sd-numbers":["estimate"],"sd-v-qps":["estimate"],"sd-structures":["ring"],"sd-v-dynamo":["ring","quorum"],"sd-w-kv":["ring","quorum"],
-  "sd-consistency":["quorum"],"sd-v-rate":["rate"],"sd-v-cache":["lru","lfu"],"sd-l-lru":["lru","lfu"],"sd-v-lb":["lb"],"sd-ds-heap":["heap"],
+  "sd-consistency":["quorum","raft"],"sd-v-rate":["rate"],"sd-v-cache":["lru","lfu"],"sd-l-lru":["lru","lfu"],"sd-v-lb":["lb"],"sd-ds-heap":["heap"],
   "sd-al-sort":["sort"],"sd-al-bsearch":["bsearch"],"sd-al-twoptr":["window"],"sd-al-dp":["dp"],"sd-al-dijkstra":["dijkstra"],"sd-al-backtrack":["queens"],
   "sd-al-heap":["topk"],"sd-al-topo":["topo"],"sd-al-grid":["grid"],"sd-al-mono":["mono"],"sd-al-mst":["mst"],"sd-conpar":["race","deadlock"],"sd-l-concurrency":["race","deadlock"],
   "sd-v-queue":["pc"],"sd-async":["pc"],"sd-reliability":["breaker"],"sd-v-fault":["breaker"],"sd-retry":["retry"],
@@ -9065,7 +9066,7 @@ DOCS.forEach(function(d){
   var at=1;bl.forEach(function(b,i){if(/^Animation/.test(b[0])) at=i+1});
   L.slice().reverse().forEach(function(n){bl.splice(at,0,labBlock(n,"Try it: "))});
 });
-var LABTAG={estimate:"QPS, storage and bandwidth with the math shown",ring:"add and remove nodes, count the keys that move",quorum:"N, R, W and stale reads",rate:"token bucket vs fixed window",lru:"LRU vs FIFO vs LFU on the same accesses",lfu:"scans, popularity shifts and loops: who wins",lb:"round robin vs least connections",heap:"push, pop, sift up and down",sort:"compares and swaps, step by step",bsearch:"halve the range; lower bound",window:"two pointers and sliding windows",dp:"edit distance table",topk:"size-k heap and running median",topo:"Kahn vs DFS, cycle detection",grid:"draw walls, BFS vs DFS",mono:"next greater, largest rectangle",mst:"Kruskal vs Prim",dijkstra:"priority queue, nearest first",queens:"N-Queens backtracking",race:"lost updates, locks and async",deadlock:"lock order, waiting cycles, try-lock",pc:"backpressure vs dropping vs unbounded",breaker:"closed, open, half-open",retry:"backoff, jitter and retry storms",bloom:"bits, hashes and false positives",hashmap:"chaining vs probing, load factor and resize"};
+var LABTAG={estimate:"QPS, storage and bandwidth with the math shown",ring:"add and remove nodes, count the keys that move",quorum:"N, R, W and stale reads",rate:"token bucket vs fixed window",lru:"LRU vs FIFO vs LFU on the same accesses",lfu:"scans, popularity shifts and loops: who wins",raft:"elections, replication, partitions and quorum loss",lb:"round robin vs least connections",heap:"push, pop, sift up and down",sort:"compares and swaps, step by step",bsearch:"halve the range; lower bound",window:"two pointers and sliding windows",dp:"edit distance table",topk:"size-k heap and running median",topo:"Kahn vs DFS, cycle detection",grid:"draw walls, BFS vs DFS",mono:"next greater, largest rectangle",mst:"Kruskal vs Prim",dijkstra:"priority queue, nearest first",queens:"N-Queens backtracking",race:"lost updates, locks and async",deadlock:"lock order, waiting cycles, try-lock",pc:"backpressure vs dropping vs unbounded",breaker:"closed, open, half-open",retry:"backoff, jitter and retry storms",bloom:"bits, hashes and false positives",hashmap:"chaining vs probing, load factor and resize"};
 var LAB_HOME={};
 Object.keys(LAB_AT).forEach(function(t){LAB_AT[t].forEach(function(n){(LAB_HOME[n]=LAB_HOME[n]||[]).push(t)})});
 (function(){
@@ -11204,6 +11205,194 @@ LABS.lfu=function(el){
     else if(b.getAttribute("data-a")==="run"){st.keys=inp.value;st.p="";lxPress(el,"[data-p]",null);S.reset()}});
   inp.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();st.keys=inp.value;st.p="";lxPress(el,"[data-p]",null);S.reset()}});
   load("scan");
+};
+
+LABS.raft=function(el){
+  var SC={
+    elect:"Leader crashes",
+    split:"Split vote",
+    repl:"Replicating writes",
+    part:"Network partition",
+    quorum:"Majority down"
+  };
+  var TM=[0,0,150,210,260,190,230,280];
+  var st={n:5,p:"elect"},S;
+  var head='<div class="lbtns">'+Object.keys(SC).map(function(k){return '<button type="button" data-p="'+k+'">'+SC[k]+'</button>'}).join("")+'</div>'
+    +lxRange("n","Nodes",3,7,2,st.n);
+  function mk(n){var a=[];for(var i=1;i<=n;i++) a.push({id:i,role:i===1?"L":"F",term:1,up:true,log:[],info:""});return a}
+  function build(){
+    var n=st.n,q=Math.floor(n/2)+1,m=n-q,G=mk(n),F=[],cut=false,i;
+    function N(k){return G[k-1]}
+    function fr(msg,ar){F.push({nodes:JSON.parse(JSON.stringify(G)),ar:ar||[],cut:cut,m:m,msg:msg})}
+    function side(k){return k<=m?0:1}
+    function others(x){var r=[];for(var k=1;k<=n;k++) if(k!==x) r.push(k);return r}
+    function livers(list){return list.filter(function(k){return N(k).up})}
+    function send(from,list,cls,lane){
+      return list.map(function(t){
+        var blocked=!N(t).up||(cut&&side(t)!==side(from));
+        return [from,t,blocked?"bad d":cls,lane||0];
+      });
+    }
+    function reply(list,to,cls){return list.map(function(k){return [k,to,cls,1]})}
+    function rangeTxt(a,b){return "N"+a+(b>a?"&ndash;N"+b:"")}
+    var p=st.p,vs,live,c;
+    if(p==="elect"){
+      G.forEach(function(z){if(z.id>1) z.info="timer "+TM[z.id]+" ms"});
+      fr("<b>N1 is the leader of term 1.</b> It sends heartbeats so followers stay followers. Each follower runs an election timer, randomized between 150 and 300 ms, and every heartbeat resets it.",send(1,others(1),"ok"));
+      N(1).up=false;N(1).info="";
+      fr("<b>N1 crashes.</b> Heartbeats stop. The followers' timers keep counting down.");
+      c=N(2);c.role="C";c.term=2;c.info="votes 1 / "+q;
+      fr("<b>N2's timer (150 ms, the shortest) fires first.</b> It becomes a candidate: it starts term 2 and votes for itself.");
+      fr("N2 sends <b>RequestVote</b> to everyone. N1 is down and cannot answer.",send(2,others(2),"acc"));
+      vs=livers(others(2));
+      vs.forEach(function(k){N(k).term=2;N(k).info="voted N2"});
+      c.info="votes "+(1+vs.length)+" / "+q;
+      fr("Each live node grants <b>one vote per term</b>, first come first served. N2 now holds <b>"+(1+vs.length)+" of "+n+"</b> votes; a majority is "+q+".",reply(vs,2,"ok"));
+      c.role="L";c.info="";
+      vs.forEach(function(k){N(k).info=""});
+      fr("<b>"+(1+vs.length)+" &ge; "+q+": N2 is the leader of term 2.</b> It sends heartbeats at once so nobody else starts an election.",send(2,vs,"ok"));
+      N(1).up=true;N(1).role="F";
+      fr("N1 restarts as a follower. It still believes it is in term 1.");
+      N(1).term=2;
+      fr("The first heartbeat carries term 2. A higher term always wins, so N1 follows N2. <b>One leader per term:</b> winning needs a majority, and each node votes once per term.",send(2,[1],"ok"));
+    }
+    if(p==="split"){
+      G.forEach(function(z){if(z.id>1) z.info="timer "+(z.id===2?150:z.id===3?152:TM[z.id])+" ms"});
+      N(1).up=false;N(1).info="";
+      fr("<b>Leader N1 has crashed.</b> By bad luck N2 and N3 drew almost the same timer: 150 and 152 ms.");
+      N(2).role="C";N(3).role="C";N(2).term=2;N(3).term=2;N(2).info="votes 1 / "+q;N(3).info="votes 1 / "+q;
+      fr("Both time out before hearing from each other. Each becomes a candidate in <b>term 2</b> and votes for itself.");
+      var R=[],A=[],B=[];
+      for(i=4;i<=n;i++) R.push(i);
+      fr("Both send RequestVote. N2 and N3 refuse each other: each already used its vote this term."+(R.length?" The other nodes will answer whoever reaches them first.":""),send(2,others(2),"acc").concat(send(3,others(3),"acc",1)));
+      R.forEach(function(k,j){(j%2?B:A).push(k);N(k).term=2;N(k).info="voted N"+(j%2?3:2)});
+      N(2).info="votes "+(1+A.length)+" / "+q;N(3).info="votes "+(1+B.length)+" / "+q;
+      fr((R.length?"The rest vote for whoever asked first. ":"Nobody else is alive to break the tie. ")+"N2 has <b>"+(1+A.length)+"</b>, N3 has <b>"+(1+B.length)+"</b>. A majority is "+q+", so <b>nobody wins term 2</b>.",reply(A,2,"ok").concat(reply(B,3,"ok")));
+      N(2).info="new timer 240 ms";N(3).info="new timer 160 ms";
+      fr("With no leader there are no heartbeats. Each candidate waits for a <b>fresh random timeout</b> before trying again: N3 draws 160 ms, N2 draws 240 ms.");
+      N(3).term=3;N(3).info="votes 1 / "+q;
+      fr("<b>N3's timer fires first.</b> It starts term 3 and asks for votes.",send(3,others(3),"acc"));
+      vs=livers(others(3));
+      vs.forEach(function(k){N(k).term=3;N(k).info="voted N3"});
+      N(2).role="F";
+      N(3).info="votes "+(1+vs.length)+" / "+q;
+      fr("Every live node sees a higher term and grants its vote, N2 included: N2 drops out as a candidate. N3 holds <b>"+(1+vs.length)+" of "+n+"</b>.",reply(vs,3,"ok"));
+      N(3).role="L";N(3).info="";vs.forEach(function(k){N(k).info=""});
+      fr("<b>N3 is the leader of term 3.</b> Random timers make a repeated split unlikely, so the cluster settles after a retry or two.",send(3,vs,"ok"));
+    }
+    if(p==="repl"){
+      var last=n;
+      fr("<b>N1 is the leader.</b> A client sends it a write, <b>x</b>. Only the leader accepts writes. Each log cell shows command + term: <b>x1</b> is x written in term 1.");
+      N(1).log.push({c:"x1",s:"u"});N(1).info="acks 1 / "+q;
+      fr("The leader appends x to its own log first. It is <b>not committed</b>: it is not safe until a majority holds it.");
+      fr("It sends <b>AppendEntries</b> carrying x to every follower.",send(1,others(1),"acc"));
+      others(1).forEach(function(k){N(k).log.push({c:"x1",s:"u"})});N(1).info="acks "+n+" / "+q;
+      fr("Followers append x and acknowledge. The leader counts itself plus the replies: <b>"+n+" of "+n+"</b>.",reply(others(1),1,"ok"));
+      N(1).log[0].s="c";N(1).info="committed";
+      fr("<b>"+q+" copies are enough</b>; the leader does not wait for the slowest node. x is committed: the leader applies it and answers the client.");
+      others(1).forEach(function(k){N(k).log[0].s="c"});N(1).info="";
+      fr("The next heartbeat tells followers the commit point, so they apply x too.",send(1,others(1),"ok"));
+      N(last).up=false;
+      N(1).log.push({c:"y1",s:"u"});N(1).info="acks 1 / "+q;
+      fr("<b>N"+last+" crashes.</b> A second write, <b>y</b>, arrives and the leader appends it.");
+      live=others(1).filter(function(k){return k!==last});
+      live.forEach(function(k){N(k).log.push({c:"y1",s:"u"})});N(1).info="acks "+(1+live.length)+" / "+q;
+      fr("AppendEntries goes out. N"+last+" does not answer, but the other "+live.length+" do: <b>"+(1+live.length)+" of "+n+"</b>, still at least "+q+".",send(1,others(1),"acc").concat(reply(live,1,"ok")));
+      N(1).log[1].s="c";live.forEach(function(k){N(k).log[1].s="c"});N(1).info="committed";
+      fr("y is committed. A cluster of "+n+" survives <b>"+m+" failure"+(m>1?"s":"")+"</b> because it needs only "+q+" nodes up.",send(1,live,"ok"));
+      N(last).up=true;N(last).log=[{c:"x1",s:"c"}];N(1).info="";
+      fr("N"+last+" restarts with only x in its log. It is behind.");
+      N(last).log.push({c:"y1",s:"c"});
+      fr("The leader's AppendEntries finds the gap and sends y. <b>All "+n+" logs match again.</b>",send(1,[last],"ok"));
+    }
+    if(p==="part"){
+      var MAJ=[],MIN=[];
+      for(i=m+1;i<=n;i++) MAJ.push(i);
+      for(i=2;i<=m;i++) MIN.push(i);
+      G.forEach(function(z){z.log=[{c:"x1",s:"c"}]});
+      fr("<b>Healthy cluster.</b> N1 leads term 1 and every log holds x, committed.",send(1,others(1),"ok"));
+      cut=true;
+      fr("<b>A network partition</b> splits the cluster: "+rangeTxt(1,m)+" on the left ("+m+" of "+n+", a minority) and "+rangeTxt(m+1,n)+" on the right ("+q+", a majority). No node crashed; they just cannot talk across the cut.");
+      N(1).log.push({c:"z1",s:"u"});MIN.forEach(function(k){N(k).log.push({c:"z1",s:"u"})});N(1).info="acks "+m+" / "+q;
+      fr("A client still reaches N1 and writes <b>z</b>. N1 appends it and sends it out, but "+(MIN.length?"only "+rangeTxt(2,m)+" can hear it":"nobody can hear it")+". That is <b>"+m+" cop"+(m>1?"ies":"y")+", "+q+" needed</b>: z stays uncommitted and the client waits.",send(1,others(1),"acc").concat(reply(MIN,1,"ok")));
+      c=N(m+1);c.role="C";c.term=2;c.info="votes 1 / "+q;
+      fr("On the right, heartbeats stopped, so N"+(m+1)+"'s timer fires. It starts term 2 and asks for votes. Requests that cross the cut are lost.",send(m+1,others(m+1),"acc"));
+      vs=MAJ.filter(function(k){return k!==m+1});
+      vs.forEach(function(k){N(k).term=2});
+      c.role="L";c.info="";
+      fr("The right side casts "+q+" votes, a majority of "+n+" even without the left. <b>N"+(m+1)+" is the leader of term 2.</b> Now two nodes believe they lead, in different terms.",reply(vs,m+1,"ok"));
+      MAJ.forEach(function(k){N(k).log.push({c:"w2",s:"c"})});c.info="committed";
+      fr("A write <b>w</b> reaches the new leader. All "+q+" nodes on its side hold it: a majority, so it is <b>committed</b>. Only one side can ever commit.",send(m+1,vs,"ok").concat(reply(vs,m+1,"ok")));
+      cut=false;c.info="";
+      fr("<b>The partition heals.</b> N1 still thinks it leads term 1, and still holds an uncommitted z.");
+      N(1).role="F";N(1).term=2;
+      MIN.forEach(function(k){N(k).term=2});
+      [1].concat(MIN).forEach(function(k){N(k).log[1].s="x"});
+      fr("The new leader's AppendEntries carries term 2, so N1 steps down. Slot 2 on the left holds z (term 1) but the leader has w (term 2): a <b>conflict</b>, and the leader's log wins.",send(m+1,[1].concat(MIN),"acc"));
+      [1].concat(MIN).forEach(function(k){N(k).log[1]={c:"w2",s:"c"}});
+      fr("The conflicting entry is deleted and replaced with w. <b>z was never committed</b>, so the client never got a success reply: nothing promised was lost. Committed entries survive every election.",send(m+1,[1].concat(MIN),"ok"));
+    }
+    if(p==="quorum"){
+      G.forEach(function(z){z.log=[{c:"x1",s:"c"}]});
+      fr("<b>"+n+" nodes, N1 leads.</b> Every write needs "+q+" of them to hold it.",send(1,others(1),"ok"));
+      var dead=[];
+      for(i=n;i>n-q;i--) dead.push(i);
+      dead.forEach(function(k){N(k).up=false});
+      fr("<b>"+q+" nodes crash</b> ("+rangeTxt(n-q+1,n)+"). Only "+(n-q)+" are left, a minority. N1 is healthy and still the leader, because its heartbeats still reach the followers that are alive.");
+      live=[];
+      for(i=2;i<=n-q;i++) live.push(i);
+      N(1).log.push({c:"y1",s:"u"});live.forEach(function(k){N(k).log.push({c:"y1",s:"u"})});N(1).info="acks "+(n-q)+" / "+q;
+      fr("A client writes <b>y</b>. N1 appends it"+(live.length?" and the live follower"+(live.length>1?"s":"")+" acknowledge":"")+", but that is only "+(n-q)+" cop"+(n-q>1?"ies":"y")+" and "+q+" are needed. <b>y cannot commit.</b> The cluster refuses to guess: it gives up availability to stay consistent (CP).",send(1,others(1),"acc").concat(reply(live,1,"ok")));
+      var back=n-q+1;
+      N(back).up=true;N(back).log=[{c:"x1",s:"c"}];
+      fr("<b>N"+back+" restarts.</b> The live count is back to "+q+".");
+      N(back).log.push({c:"y1",s:"c"});N(1).log[1].s="c";live.forEach(function(k){N(k).log[1].s="c"});N(1).info="committed";
+      fr("N"+back+" receives y and acknowledges: <b>"+q+" of "+n+"</b>. y commits and the stalled write goes through. A majority is the line between stuck and working.",send(1,[back].concat(live),"ok").concat(reply([back],1,"ok")));
+    }
+    return F;
+  }
+  function render(p,i,all,view,out){
+    var nodes=p.nodes,n=nodes.length,step=528/(n-1),bw=Math.min(96,step-10),s="",k;
+    function cx(j){return 56+(j-1)*step}
+    var by=100;
+    if(p.cut){
+      var xc=(cx(p.m)+cx(p.m+1))/2;
+      s+='<path class="ln bad d" d="M'+xc+' 6 L'+xc+' 224"/>'+T(xc,238,"network cut","s","middle");
+    }
+    nodes.forEach(function(z,j){
+      var x=cx(j+1)-bw/2,cls=!z.up?"e":z.role==="L"?"acc ov":z.role==="C"?"rg":"";
+      s+=CL(x,by,bw,40,"",cls);
+      s+=T(cx(j+1),by+16,"N"+z.id,"b","middle");
+      s+=T(cx(j+1),by+32,!z.up?"down":z.role==="L"?"leader":z.role==="C"?"candidate":"follower","s","middle");
+      s+=T(cx(j+1),by+56,"term "+z.term,"s","middle");
+      var cw=(bw-8)/3;
+      for(k=0;k<3;k++){
+        var e=z.log[k],lx=x+k*(cw+4);
+        if(!e){s+='<rect class="az" x="'+lx+'" y="'+(by+64)+'" width="'+cw+'" height="24" rx="3"/>';continue}
+        s+=CL(lx,by+64,cw,24,e.c,e.s==="c"?"ok":e.s==="x"?"bad":"acc");
+      }
+      if(z.info&&z.up) s+=T(cx(j+1),by+106,z.info,"s","middle");
+    });
+    p.ar.forEach(function(a){
+      var dx=cx(a[1])-cx(a[0]),ad=Math.abs(dx),o=a[3]?6:-6,dir=dx>0?1:-1;
+      var x1=cx(a[0])+o,x2=cx(a[1])+o,cy=Math.max(-70,by-34-0.34*ad-(a[3]?16:0));
+      s+=ARq(x1,by-2,(x1+x2)/2,cy,x2,by-4,a[2]);
+    });
+    s+=LEG(20,266,[["nd ok","committed"],["nd acc","uncommitted"],["nd bad","to be discarded"]])+T(350,267,"cell = command + the term it was written in","s");
+    view.innerHTML='<svg viewBox="0 0 640 276" role="img" aria-label="Raft cluster of '+n+' nodes">'+s+'</svg>';
+    var q=Math.floor(n/2)+1;
+    out.innerHTML='<div class="lscroll"><table class="ltab"><thead><tr><th>Nodes</th><th>Majority</th><th>Failures survived</th><th>Note</th></tr></thead><tbody>'
+      +[[3,"smallest useful cluster"],[5,"common production choice"],[7,"each write waits on more nodes"]].map(function(r){var qq=Math.floor(r[0]/2)+1;
+        return '<tr'+(r[0]===n?' class="on"':'')+'><td class="v">'+r[0]+'</td><td class="v">'+qq+'</td><td class="v">'+(r[0]-qq)+'</td><td>'+r[1]+'</td></tr>'}).join("")
+      +'</tbody></table></div><p class="lk">Even sizes add cost without tolerance: 4 nodes still need 3 and survive only 1.</p>';
+    var ld=nodes.filter(function(z){return z.up&&z.role==="L"}).map(function(z){return "N"+z.id+" (term "+z.term+")"});
+    return ld.length?"leader "+ld.join(" and "):"no leader";
+  }
+  S=lxStepper(el,head,build,render);
+  function pick(k){st.p=k;lxPress(el,"[data-p]",el.querySelector('[data-p="'+k+'"]'));S.reset()}
+  lxBind(el,st,function(){S.reset()});
+  el.addEventListener("click",function(e){var b=e.target.closest("button[data-p]");if(b) pick(b.getAttribute("data-p"))});
+  pick("elect");
 };
 
 var pendingScroll=null;
