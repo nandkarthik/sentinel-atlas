@@ -4633,7 +4633,7 @@ var DOCS=[
     ul([
       "<a href='#sd-w-url'>URL shortener</a> &middot; <a href='#sd-w-feed'>News feed</a> &middot; <a href='#sd-w-chat'>Chat</a> &middot; <a href='#sd-w-notify'>Notification system</a> &middot; <a href='#sd-w-crawler'>Web crawler</a>",
       "<a href='#sd-w-drive'>File sync (Dropbox)</a> &middot; <a href='#sd-w-ride'>Ride hailing</a> &middot; <a href='#sd-w-pay'>Payment system</a> &middot; <a href='#sd-w-ticket'>Ticket booking</a> &middot; <a href='#sd-w-kv'>Key-value store</a>",
-      "Also covered elsewhere: <a href='#sd-v-rate'>Rate limiter</a>, <a href='#sd-search'>Typeahead</a>, <a href='#sd-video'>Video streaming</a>, <a href='#sd-geo'>Maps and nearby search</a>, <a href='#sd-ride'>Ride hailing</a>, <a href='#sd-notify'>Push notifications</a>, <a href='#sd-comments'>Comments</a>, <a href='#sd-reviews'>Reviews</a>, <a href='#sd-upload'>Large uploads</a>.",
+      "Also covered elsewhere: <a href='#sd-v-rate'>Rate limiter</a>, <a href='#sd-search'>Typeahead</a>, <a href='#sd-video'>Video streaming</a>, <a href='#sd-geo'>Maps and nearby search</a>, <a href='#sd-ride'>Ride hailing</a>, <a href='#sd-notify'>Push notifications</a>, <a href='#sd-comments'>Comments</a>, <a href='#sd-reviews'>Reviews</a>, <a href='#sd-ads'>Advertising</a>, <a href='#sd-upload'>Large uploads</a>.",
       "Every walkthrough uses the same steps: requirements, estimates, API, data, design, deep dives, say-it summary."
     ])],
   ["Problem, core idea, key pieces",
@@ -6649,6 +6649,206 @@ DOCS.push(
     ])+'<p>Also watch whether the average on the page tracks the real-buyer average: a growing gap is a sign that fake reviews are getting through.</p>'],
   ["Say it",
     '<p class="lsay">Reviews are read far more than written, and the real product is trust. A shopper opens a product and a read service returns the cached star summary, a page of ranked reviews fetched in batches, photos from a CDN and a cursor for the next page. Posting goes through an API that checks the user, looks up whether they bought the product, allows one review per user and product, runs integrity checks, writes one row to the product&rsquo;s shard with an event in the same transaction, and replies at once. Events update a small summary of five star counters, one add per event; an edit subtracts the old rating and adds the new. Sort lists by a weighted or Wilson score so three 5-star ratings do not beat 480 good ones, rank reviews by a confidence score on helpful votes and always show the best critical review. Fake detection adds weak signals into a risk score: publish the low, reject the very high, hold the middle for people, and allow appeals. Guard against review bombing, keep the reviews as the exact record, and treat the stars as a cache.</p>']
+]],
+["sd-ads","Online advertising","auction, eCPM, pacing, real-time bidding, tracking, fraud, billing","ads",[
+  ["Animation: how an ad is chosen",vis("ads")+'<p>Every ad on a page is picked in a fresh auction that takes a few tens of milliseconds. Open <a href="#lab-ads">the drill-down</a> to look inside the ad server, campaign store, ranker, auction, pacing, tracking, fraud and billing; <a href="#lab-auction">the auction lab</a> to compare first price, second price and quality-weighted pricing, with a reserve and a 2,000-auction simulation; and <a href="#lab-pacing">the pacing lab</a> to see how a budget survives a day of uneven traffic.</p>'],
+  ["The idea",
+    '<p>An advertising system connects <b>people who want to be seen</b> with <b>places where people look</b>, and decides in real time which ad goes in each free slot. Four parties matter:</p>'
+    +ul([
+      "<b>Advertiser:</b> sets a budget, a target audience and a bid. Wants clicks, sales or installs, not views.",
+      "<b>Platform:</b> stores campaigns, runs the auction, tracks results and bills. A search engine or social network is also the publisher.",
+      "<b>Publisher:</b> the page or app with the free slot. Gets a share of the money.",
+      "<b>Person:</b> the one who sees the ad. Their experience (speed, relevance, privacy) decides whether the whole thing keeps working."
+    ])
+    +table(["Pricing","The advertiser pays for","Who carries the risk","Typical use"],[
+      ["CPM (cost per mille)","1,000 views","Advertiser: pays even if nobody clicks","Brand awareness, video"],
+      ["CPC (cost per click)","A click","Shared: the platform must predict clicks","Search ads, most feed ads"],
+      ["CPA / CPI","A sale, signup or app install","Platform: pays out only on results","Performance campaigns, app installs"]
+    ])+'<p>Whatever the model, the platform compares ads on one scale, <b>expected money per 1,000 views (eCPM)</b>, so a per-click bid and a per-view bid can compete for the same slot.</p>'],
+  ["Two ways ads are sold",
+    table(["","In-house platform (search, social, retail)","Open exchange (real-time bidding)"],[
+      ["Who runs the auction","The platform that owns the page","A neutral exchange, between the page and many buyers"],
+      ["Who knows the user","The platform: queries, follows, purchases","Mostly the buyer's own data, brought in a cookie or device id"],
+      ["Request path","One company, a few internal calls","Page, ad server, exchange, then many bidders over HTTP"],
+      ["Time budget","Tens of ms, all internal","About 100 ms in total, set by the exchange (tmax)"],
+      ["Price rule","Often second price or quality-weighted second price","Both used; many exchanges moved to first price in the late 2010s, so bidders shade bids"],
+      ["Main risks","Pacing, relevance, advertiser trust","Fraud, fake sites, latency, privacy, fees along the chain"]
+    ])+'<p>The same ideas (a score, an auction, pacing, tracking, billing) appear in both. The animation shows the real-time bidding form in its seventh frame.</p>'],
+  ["One ad request, step by step",
+    ol([
+      "<b>Request.</b> The page or app asks the ad server for a slot of a size, with the page, the device and a user id if there is consent.",
+      "<b>Consent.</b> Check the person&rsquo;s choices first. If they declined personalization, use only contextual targeting and no user history.",
+      "<b>Candidates.</b> Look up ads whose targeting matches (country, interest, keyword, device), usually from an in-memory index. Millions become a few thousand.",
+      "<b>Filter.</b> Drop ads that are out of budget, paused, rejected by policy, wrong size, over the frequency cap or the wrong language. Cheap checks first.",
+      "<b>Score.</b> A model predicts the chance of a click, and for sale-based bids of a sale. Combined with the bid it gives each ad an eCPM.",
+      "<b>Auction.</b> Rank by score, apply the reserve price, pick the winner, and work out the price from the runner-up.",
+      "<b>Respond.</b> Send the winner&rsquo;s creative (a link to an image or video on a <a href='#sd-v-cdn'>CDN</a>) and tracking links. If time runs out, send a house ad or nothing.",
+      "<b>Log.</b> Write the request, the candidates and the result to a stream. Pacing, billing, fraud checks and model training all read from this log."
+    ])+'<p>The page never waits for the ad. Each step has its own timeout, and a late answer is dropped.</p>'],
+  ["A real-time bid request (simplified)",
+    '<p>On an open exchange the page&rsquo;s ad server sends each bidder a description of the slot, in a format such as OpenRTB, and waits a fixed time for a bid:</p>'
+    +codeBlk([
+      "bid request                              bid response",
+      "{ id: r-9f3a,                            { id: r-9f3a,",
+      "  imp: [{ id: 1,                           seatbid: [{ bid: [{",
+      "          banner: { w: 300, h: 250 },                impid: 1,",
+      "          bidfloor: 0.50 }],                         price: 3.40,",
+      "  site: { domain: news.example },                    adm: link to the creative,",
+      "  device: { type: phone, os: iOS },                  crid: c-771 }] }] }",
+      "  user: { id: u-42 },                    no bid is a valid answer",
+      "  tmax: 100 }                            a late bid is dropped"
+    ])+'<p>Only the fields the bidder needs are sent. A bidder that does not want the slot answers with no bid, and a fast no-bid saves everyone time.</p>'],
+  ["Auctions",
+    table(["Rule","Winner pays","Effect on bidding","Used"],[
+      ["First price","Its own bid","Bidders shade the bid below their value and must guess how far; wrong guesses lose or overpay","Many open exchanges"],
+      ["Second price","The next bid, plus a small step","Best plan is the real value, whatever the others do; no guessing","Early search ads and exchanges"],
+      ["Quality-weighted second price (GSP)","The lowest bid that would still beat the next ad on score: next score &divide; own click chance + a cent","Ads people like win with lower bids and pay less","Search and feed ads (the common pattern)"],
+      ["VCG","The cost the winner imposes on the others","Honest bidding is best even with several slots","Some platforms; harder to explain"]
+    ])
+    +ul([
+      "<b>Reserve price (floor):</b> no ad sells below it. It lifts revenue when only one bidder cares, and keeps cheap junk from filling a slot. Set too high, slots go empty.",
+      "<b>Ties</b> are broken by a stable rule (an earlier bid, or a hash), never by chance, so a replay gives the same answer.",
+      "<b>Several slots</b> (a search page with four ads) rank by score and each slot pays against the ad below it.",
+      "<b>Bid shading:</b> in a first-price auction a buying tool lowers each bid using the history of winning prices."
+    ])+'<p>Try all of this in <a href="#lab-auction">the auction lab</a>: with four random values, no reserve and equal click chances, a first-price auction in which bidders shade by a quarter ends up with about the same average price as a second-price one (run the simulation). Then switch to quality-weighted and watch Bidder B, with a 3% click chance, beat Bidder A&rsquo;s higher bid and pay less than A would have.</p>'],
+  ["Ranking: money per 1,000 views",
+    '<p>Showing the highest bid is not best: an ad nobody clicks earns nothing, and the page is worse for it. So the ranker computes <b>eCPM = bid &times; chance of the event &times; 1,000</b> and sorts by it.</p>'
+    +table(["","Bid","Click chance","eCPM","Rank"],[
+      ["Ad A","$4.00 per click","1%","$40","2"],
+      ["Ad B","$3.00 per click","3%","$90","1"]
+    ])
+    +ul([
+      "B wins and pays <b>$0.04 &divide; 0.03 + $0.01 &asymp; $1.34</b> per click, far below its $3.00 bid.",
+      "The platform earns about $40 per 1,000 views with B, against about $30 if A had won on bid alone. Users see an ad they click, and the advertiser pays less per click.",
+      "<b>The model matters.</b> The click chance comes from a model over the ad, the page, the person and the time. It must be <b>calibrated</b> (when it says 3%, about 3 in 100 click), or the auction ranks by noise.",
+      "<b>Explore a little.</b> A new ad with no history gets a bit of traffic so the model can learn it; otherwise only old ads ever win.",
+      "<b>Quality floors:</b> low-quality landing pages, slow pages and misleading ads are penalized in the score, not only blocked."
+    ])],
+  ["Budget and pacing",
+    '<p>An advertiser says &ldquo;spend $10,000 today.&rdquo; If the campaign joins every auction it matches, the money can be gone by mid-morning and the evening, often the busiest time, is missed. <b>Pacing</b> spreads the spend by entering only some of the auctions the campaign could win.</p>'
+    +table(["Plan","How","Weakness"],[
+      ["As fast as possible","Enter every auction until the money is gone","Misses the peak; wins the cheapest early traffic"],
+      ["Even by the clock","Spend at most budget &divide; number of steps in each step","Traffic is not even, so the busy evening gets too small a share of the spend"],
+      ["Follow the forecast","Enter a share equal to budget &divide; expected demand","Right only when the forecast is right"],
+      ["Forecast plus feedback","Adjust the share each step from how far ahead or behind the target curve spend is, and from the traffic just seen","More moving parts; needs fast, correct spend counters"]
+    ])
+    +ul([
+      "<b>Counters must be fast.</b> Spend is tracked in a stream and in-memory counters, per campaign, updated within seconds. A slow count means overspend.",
+      "<b>Many servers, one budget.</b> Each ad server takes a slice of the budget (a lease) and asks for more when it runs low, so no single counter is hit on every auction.",
+      "<b>Overspend is a bug, underspend is a miss.</b> An advertiser is not charged above the budget, so a small overshoot is the platform&rsquo;s loss; leftover budget is lost revenue.",
+      "<b>Bid modifiers</b> are the other control: raise or lower the bid instead of entering fewer auctions."
+    ])+'<p>Run the same day through four plans in <a href="#lab-pacing">the pacing lab</a>, then switch on the surge that the forecast did not expect.</p>'],
+  ["Targeting and retrieval",
+    table(["Type","Uses","Needs","Watch out"],[
+      ["Contextual","The page or the query: its topic, its words","Nothing about the person","Works without consent; weaker for products unrelated to the page"],
+      ["Interest and demographic","Inferred or declared traits, location, device","A profile","Consent and sensitive categories; must be explainable"],
+      ["Retargeting","Visited a product, did not buy","A way to recognize the person on the advertiser&rsquo;s site and later","The most privacy-sensitive; frequency caps matter"],
+      ["Lookalike","People similar to existing customers","A model over the customer list","Hard to explain; check for unfair exclusion"],
+      ["Keyword (search)","The words typed","The query","Matching types (exact, phrase, broad) change reach and cost"]
+    ])
+    +ul([
+      "<b>Index the campaigns, not the people.</b> Keep an inverted index from each targeting value (country=US, keyword=shoes) to the list of campaigns that want it, as in a <a href='#sd-search'>search index</a>. A request looks up its few values and intersects the lists.",
+      "<b>Shard and replicate in memory.</b> The campaign data is small enough to hold in RAM on every ad server, updated by a stream when an advertiser edits a campaign.",
+      "<b>Freshness:</b> a paused campaign must stop within seconds, so changes ride a fast channel and are checked again at the filter step."
+    ])],
+  ["Tracking and attribution",
+    ol([
+      "<b>Impression.</b> When the ad is shown, the page fires a small request (a beacon) to the tracker. It carries a signed token naming the auction.",
+      "<b>Click.</b> The ad link goes to the tracker first, which logs the click and then sends the browser on with a 302 redirect. The extra hop adds a few tens of ms but gives a reliable count.",
+      "<b>Conversion.</b> When a sale or install happens later on the advertiser&rsquo;s site or app, the advertiser sends a postback with the same token or an equivalent.",
+      "<b>Dedupe.</b> A double click, a retried request or a replay is counted once, using the token and a time window.",
+      "<b>Attribution.</b> The platform credits a result to a click or view, commonly the last click within a window such as 30 days. Other models spread credit over several touches.",
+      "<b>Late data.</b> Sales can arrive days later, so yesterday&rsquo;s numbers change. Keep a late-event path and mark recent figures as provisional."
+    ])
+    +table(["Privacy change","What it does","What the system does about it"],[
+      ["Consent rules (for example GDPR and similar laws)","Personal data and tracking need a lawful basis, often explicit consent","Check consent on every request; keep personalization and contextual paths separate"],
+      ["App tracking prompts on phones","The person chooses whether an app may track them across other apps","Fewer device ids; rely on aggregated, delayed install reports such as Apple&rsquo;s SKAdNetwork"],
+      ["Limits on third-party cookies in browsers","Some browsers block them by default; others have changed plans more than once","More first-party data, on-site measurement, contextual targeting, aggregated reporting"]
+    ])],
+  ["Fraud and quality",
+    '<p>Money moves on clicks that can be faked, so a share of traffic is <b>invalid traffic (IVT)</b>: bots, hidden ads, click farms and sites built only to show ads. An honest platform finds it <b>before</b> paying where it can, and corrects after.</p>'
+    +table(["Check","Catches","When"],[
+      ["Data-center and known-bot lists, headers that do not look like a browser","Simple bots","Before the auction"],
+      ["<b>ads.txt</b> and sellers.json","A seller claiming to sell a site it does not own: each site publishes who may sell its ads","Before or during the bid"],
+      ["Click and conversion patterns: very fast clicks, one device producing a flood, no later activity","Click farms and scripted clicks","Streaming, within minutes"],
+      ["<b>Viewability</b>: the ad was actually on screen (the MRC standard: at least half the pixels for at least one continuous second for display)","1 by 1 pixel ads, ads far below the fold","At measurement"],
+      ["Publisher audits: sudden traffic jumps, an odd geography, a site that is only ads","Made-for-advertising sites","Daily and weekly review"],
+      ["Post-bill review","What got through","Days later: credit the advertiser on the next invoice"]
+    ])
+    +'<p>Report fraud losses as a number, never as zero. A system that claims none is not looking.</p>'],
+  ["Frequency capping",
+    ul([
+      "A <b>cap</b> limits how often one person sees an ad or a campaign: for example 3 a day. It saves money and stops annoyance.",
+      "The count is a small <b>Redis key</b> such as <code>freq:person42:campaign9</code>, incremented on each impression, with an expiry set to the end of the window. It is checked in the filter step.",
+      "<b>Check on the fast path, count from the log.</b> A cached counter may be a few impressions late, so caps are approximate; do not promise exactness to the person.",
+      "Without consent there is no person to count: fall back to caps per page or device only.",
+      "The same machinery gives <b>competitive separation</b> (not two rival ads on one page) and <b>creative rotation</b> (do not repeat the same banner)."
+    ])],
+  ["Data pipeline and billing",
+    ul([
+      "<b>Raw events</b> (requests, impressions, clicks, conversions, with the auction details) go to a durable <a href='#sd-v-queue'>stream</a> and are written to cheap storage for good.",
+      "<b>Fast path:</b> a stream job keeps live counters per campaign for pacing, dashboards and alerts. It is accurate to a few seconds and slightly rough.",
+      "<b>Exact path:</b> a batch job validates events (no fraud, no duplicates, in the window), then aggregates by campaign and day. Re-running it gives the same totals.",
+      "<b>Reconcile:</b> compare the fast and exact numbers every day. A gap means lost or late events. Alert on it before it reaches an invoice.",
+      "<b>Bill from the exact path only,</b> in whole cents, with the fraud credits, taxes and the platform fee as separate lines. Pay publishers from the same totals.",
+      "<b>Audit:</b> keep the trail from an invoice line back to the raw events for as long as the contract requires. Advertisers will ask."
+    ])+'<p>Two numbers will always differ a little: the platform&rsquo;s and the advertiser&rsquo;s own. Agree on the rules (time zone, dedupe window, what counts) in advance, and the argument is short.</p>'],
+  ["Creatives and the CDN",
+    ul([
+      "The ad server returns a <b>link</b> to the creative, never the bytes. Images and video are served by a <a href='#sd-v-cdn'>CDN</a>, close to the person.",
+      "Creatives are <b>checked before they run</b>: size, file type, a malware scan, a policy review, and a check that the landing page loads. Rejected ones never reach the index.",
+      "Video ads use the same <a href='#sd-video'>adaptive streaming</a> as other video; keep the first segment small so the ad starts fast.",
+      "Cache by a content-hashed file name, so an edited creative has a new address and no purge is needed.",
+      "Beacons and clicks go to the <b>tracker</b>, not the CDN, because every one of them must be counted."
+    ])],
+  ["Numbers",
+    table(["Item","Math","Result"],[
+      ["Ad requests","200,000 a second across all slots","17 billion a day"],
+      ["Time budget","About 100 ms open, tens of ms in-house","Candidates ~20 ms, score ~30 ms, auction ~5 ms, the rest for the network"],
+      ["Candidates scored","Thousands matched, a few hundred left after filters","A model scoring 200 ads in 30 ms must be tiny or precomputed"],
+      ["Events","Request, impression, click, a few more each","About 50 billion events a day, a few TB of raw logs a day"],
+      ["Click rate","1% of impressions","A campaign with 10 million impressions has about 100,000 clicks"],
+      ["Counter","1 key for each campaign and day, about 100 bytes","Millions of campaigns still fit in memory"],
+      ["Invoice","Clicks &times; price in cents","Whole numbers, rounded once, at the end"]
+    ])+'<p>These are example figures to show the proportions, not measurements of a real platform. The message: the decision is tiny and fast, the logs are huge, and money must be exact.</p>'],
+  ["Hard cases",
+    table(["Case","What goes wrong","What to do"],[
+      ["Late or slow bidder","The page waits and the person leaves","A hard tmax; drop late bids; stop asking bidders that are often late"],
+      ["New campaign","No history, so the model scores it low and it never wins","A small exploration budget, with a quick check of the results"],
+      ["Click spike on one ad","Bot attack, or a real viral moment","Streaming rules; hold billing for the suspicious part, not the whole campaign"],
+      ["Counter lag","Budget is overspent because spend was not seen yet","Lease slices of budget to servers; cap spend rate; accept a small overshoot as the platform&rsquo;s cost"],
+      ["Region down","Ads stop for that region","Serve from a nearby region and a cached or house ad; do not wait on the failed one"],
+      ["Time zone and daily budgets","Midnight differs by advertiser","Store everything in UTC; apply the advertiser&rsquo;s zone only when cutting the day"],
+      ["Refunds and credits","A bill changes after it was sent","Never edit an old line; add a credit line in the next invoice"],
+      ["Clicks without consent","Legal and trust risk","Check consent on the request path and drop personal data from the log when it was not allowed"]
+    ])],
+  ["Pieces",
+    table(["Piece","Job","Store or tool"],[
+      ["Ad server","Run the request path and return the ad","Stateless services with in-memory campaign data"],
+      ["Campaign store","The source of truth for campaigns, budgets and creatives","Relational database, plus a stream that pushes changes"],
+      ["Ranker","Predict click and sale chance","Model service, features from a fast key-value store"],
+      ["Auction","Pick the winner and the price","Library inside the ad server: simple, tested and deterministic"],
+      ["Pacing service","Keep spend on its curve","Stream job and in-memory counters"],
+      ["Tracker","Log impressions, clicks and conversions","Small, very fast edge service writing to a stream"],
+      ["Fraud service","Filter and score traffic","Rules at the edge, models in the stream, review in batch"],
+      ["Billing and reports","Exact totals, invoices, payouts","Batch jobs on an immutable log; a warehouse for reports"]
+    ])],
+  ["Metrics to watch",
+    table(["Metric","Tells you","Healthy","Alert when"],[
+      ["Ad request latency p99","How long the whole decision takes","Inside the time budget","Climbing: a slow index, model or bidder"],
+      ["Timeout and no-bid rate","Bidders or steps that did not answer in time","Low and steady","A jump: a failing bidder or a network problem"],
+      ["Fill rate","Share of requests that showed a paid ad","High","Falling: targeting too narrow, budgets gone or a reserve set too high"],
+      ["Click rate (CTR) and eCPM","Relevance and revenue per 1,000 views","Stable by placement","A sudden drop: a model or tracking bug"],
+      ["Model calibration","Predicted click chance against actual","Close to 1.0","Drift: the auction ranks by noise"],
+      ["Pacing error","Spend against the target curve, per campaign","Within a few percent","Behind or ahead: the controller or the counters"],
+      ["Overspend","Spend above budget","Zero or tiny","Any big case: lagging counters"],
+      ["Invalid traffic rate","Share of traffic found invalid","Known and tracked","A jump, or a suspicious zero"],
+      ["Viewability","Ads actually seen","High for the format","Falling for a publisher"],
+      ["Counter against bill gap","Lost or late events","Within a tiny tolerance","Above it: fix before invoicing"],
+      ["Cap hit rate","How often caps remove an ad","Steady","A spike: a bug in counting or a very narrow audience"]
+    ])],
+  ["Say it",
+    '<p class="lsay">An ad system runs a small auction for every free slot, in a few tens of milliseconds. The ad server receives the request and checks consent, finds a few thousand matching campaigns in an in-memory index, drops those that are out of budget, over a frequency cap or against policy, and scores the rest with a model that predicts the chance of a click. Ads are ranked by eCPM, bid times that chance times 1,000, so a well-liked ad can beat a higher bid. The winner pays the least that would still win, so honest bidding is the best plan, and a reserve price sets a floor. The creative comes from a CDN and the page never waits: a late step means a house ad. A pacing controller spreads each budget over the day by entering only some auctions, using fast spend counters and the traffic it sees. A tracker logs impressions and clicks with a signed token and takes a postback for sales; fraud rules and ads.txt remove bad traffic before payment, and viewability and invalid-traffic rates are measured. Raw events go to a durable stream; a fast path drives pacing, and an exact, re-runnable batch path makes the bill, reconciled against the fast numbers every day. Watch latency, timeouts, fill rate, calibration, pacing error, overspend and the gap between the counters and the invoice.</p>']
 ]],
 ["sd-net","Protocols & multiplexing","HTTP/1.1 vs 2 vs 3, gRPC, WebSocket, SSE, polling","mux",[
   ["Animation: multiplexing",vis("mux")],
@@ -9490,7 +9690,7 @@ var DGROUPS=[
   ["Reliability & operations",["sd-reliability","sd-retry","sd-v-fault","sd-v-region","sd-v-bg","sd-v-eks","sd-arch","sd-v-qps"]],
   ["Service boundaries",["sd-modular","sd-split","sd-micro"]],
   ["Walkthroughs",["sd-w-url","sd-w-feed","sd-w-chat","sd-w-notify","sd-w-crawler","sd-w-drive","sd-w-ride","sd-w-pay","sd-w-ticket","sd-w-kv"]],
-  ["Product deep-dives",["sd-geo","sd-ride","sd-notify","sd-comments","sd-reviews","sd-video","sd-v-codec","sd-upload"]]
+  ["Product deep-dives",["sd-geo","sd-ride","sd-notify","sd-comments","sd-reviews","sd-ads","sd-video","sd-v-codec","sd-upload"]]
 ];
 var LGROUPS=[
   ["Start here",["sd-l-approach","sd-l-solid"]],
@@ -9504,6 +9704,7 @@ var XGROUPS=[
   ["Messaging & notifications",["lab-push","lab-pushlab"]],
   ["Comments & community",["lab-comments","lab-ranklab","lab-pagelab"]],
   ["Reviews & trust",["lab-reviews","lab-ratinglab","lab-fakelab"]],
+  ["Advertising",["lab-ads","lab-auction","lab-pacing"]],
   ["Search & discovery",["lab-search","lab-invidx","lab-shardtail"]],
   ["Video & media",["lab-stream","lab-cdn","lab-abrsim","lab-codec","lab-gop","lab-dct"]],
   ["Reliability & traffic",["lab-rate","lab-ratelab","lab-breaker","lab-retry","lab-pc"]],
@@ -9609,6 +9810,7 @@ var GIST={
 "sd-v-eks":["Pod, Deployment, Service, Ingress, HPA","HPA adds pods, Karpenter adds nodes","Lambda, Fargate or EKS: pick by ops effort"],
 "sd-arch":["Services, release strategy, monitoring, security","Observability: logs, metrics, traces","Pick the simplest architecture that fits"],
 "sd-v-qps":["Average QPS = requests a day \u00f7 86,400","Watch latency, traffic, errors, saturation","SLO and error budget drive alerts"],
+"sd-ads":["Rank by bid times click chance; the winner pays just enough to win","Pace the budget with fast counters; bill from an exact, re-runnable batch","Fraud filters and caps run before the auction; the creative comes from a CDN"],
 "sd-reviews":["Keep star counters, one add per event; an edit subtracts the old rating","Rank by a weighted or Wilson score so 3 ratings do not beat 480","Fake detection adds weak signals into a risk score; hold the middle for people"],
 "sd-comments":["Reads dominate: cache the first pages and fetch bodies, counts and your votes in batches","Rank Top by a confidence score (Wilson), never raw likes, and page by cursor, never by offset","Counts are approximate and batched; the comment text is never lost"],
 "sd-notify":["Your server hands the message to APNs or FCM, which deliver over the phone's shared line","A token is the address of one app on one phone: refresh it at each launch, delete it on a dead-token answer","Push is best effort and may be replaced or lost: the app fetches the truth when it opens"],
@@ -10995,6 +11197,145 @@ VIS.rate=function(){
   return FR(F,3,224,"Rate limiting: where the limiter sits, token bucket, leaky bucket, fixed window, sliding window log, two windows, concurrency limit, a shared counter store and the 429 reply");
 };
 
+/* ---- Advertising animation: parties, request path, funnel, second price, first vs second, quality, RTB, pacing, tracking, fraud and caps, counters vs bill ---- */
+VIS.ads=function(){
+  var cap=[
+    "Four parties: an advertiser pays, a platform matches, a page shows, a person sees.",
+    "One ad request: look up, filter, score, auction and answer in a few tens of ms.",
+    "Millions of ads become a few thousand, then a few hundred, then one winner.",
+    "Second price: the winner pays just above the next bid, not its own bid.",
+    "First price rewards guessing; second price rewards bidding your real value.",
+    "Rank by bid times the chance of a click: the ad people click can beat a higher bid.",
+    "On the open web an exchange asks many bidders at once and waits about 100 ms.",
+    "Without pacing a budget is gone by mid-morning; paced spend follows the traffic.",
+    "A beacon for the view, a redirect for the click, a postback for the sale, one token.",
+    "Bots and fakes are removed before they are paid; a cap stops one person seeing too much.",
+    "A fast counter runs the budget, a slow batch makes the exact bill; watch the gap."
+  ];
+  function bar(y,w,t){return '<rect class="nd" x="'+(320-w/2)+'" y="'+y+'" width="'+w+'" height="26" rx="6"/>'+T(320,y+17,t,"s","middle")}
+  function hb(x,y,w,full,cls){return '<rect class="az" x="'+x+'" y="'+y+'" width="'+full+'" height="16"/><rect x="'+x+'" y="'+y+'" width="'+w+'" height="16" style="fill:'+(cls||"var(--accent)")+';fill-opacity:.7"/>'}
+  var F=[],i;
+
+  /* 1: the parties */
+  F.push([
+    B(10,24,110,54,"Advertiser","budget, bid")+B(176,24,130,54,"Ad platform","server, auction","acc")+B(362,24,110,54,"Page, app","publisher")+B(528,24,92,54,"Person","sees the ad")
+    +AR(122,51,174,51)+AR(308,51,360,51)+AR(474,51,526,51)
+    +T(148,42,"ads","s","middle")+T(334,42,"slot","s","middle")+T(500,42,"views","s","middle")
+    +L("M65 80 V104 H417 V82","d")+AR(417,92,417,81)
+    +T(240,120,"money flows back: platform keeps a share, pays the page","s","middle")
+    +T(10,136,"Pay per 1,000 views (CPM), per click (CPC), or per sale or install (CPA).","s")
+    +T(10,156,"In-house platforms (search, social) run the auction themselves.","s")
+    +T(10,176,"On the open web an exchange sells each slot to many buyers.","s")
+    +T(10,194,"Every ad shown is chosen in a fresh auction, in about a tenth of a second.","s"),cap[0]]);
+
+  /* 2: request path */
+  var st=[["Request","slot, user",10],["Candidates","~20 ms",138],["Score","~30 ms",266],["Auction","~5 ms",394],["Ad back","creative",522]],s2="";
+  st.forEach(function(a,k){s2+=B(a[2],34,100,50,a[0],a[1],k===3?"acc":"")+(k<4?AR(a[2]+102,59,a[2]+136,59):"")});
+  F.push([
+    s2
+    +T(10,120,"Whole time limit: about 100 ms in open trading, usually less inside one company.","s")
+    +T(10,140,"The image or video comes from a CDN, never from the ad server.","s")
+    +T(10,160,"If a step is late: a house ad, a cached ad or no ad. The page never waits.","s")
+    +T(10,180,"Every decision, with the losers, is logged to a stream for billing and training.","s"),cap[1]]);
+
+  /* 3: funnel */
+  F.push([
+    bar(6,580,"all ads in the system: tens of millions")+AR(320,32,320,39)
+    +bar(40,460,"match the targeting: a few thousand")+AR(320,66,320,73)
+    +bar(74,360,"budget, policy, size, frequency: a few hundred")+AR(320,100,320,107)
+    +bar(108,220,"model scores them all")+AR(320,134,320,141)
+    +bar(142,90,"1 winner")
+    +T(10,192,"Cheapest checks first: most ads are dropped before any model runs.","s"),cap[2]]);
+
+  /* 4: second price */
+  var bd=[["Bidder A",4.00],["Bidder B",3.00],["Bidder C",2.50],["Bidder D",1.00]],s4="";
+  bd.forEach(function(b,k){var y=14+k*30;s4+=T(10,y+13,b[0]+"  $"+b[1].toFixed(2),"s")+hb(120,y,b[1]*80,340,k===0?"var(--accent)":"var(--ink-faint)")});
+  F.push([
+    s4
+    +L("M"+(120+3*80)+" 8 V132","d")+T(120+3*80+6,144,"price: $3.00 + 1 cent","s")
+    +T(10,164,"A wins with $4.00, and pays $3.01 for a click (the next bid plus a cent).","b")
+    +T(10,182,"With first price, A would pay its own $4.00.","s")
+    +T(10,198,"Bidding less cannot lower A's price, so A just bids its true value.","s"),cap[3]]);
+
+  /* 5: first vs second */
+  function col(x,t,l1,l2,l3,cls){return '<rect class="nd '+(cls||"")+'" x="'+x+'" y="10" width="200" height="132" rx="6"/>'+T(x+10,32,t,"b")+T(x+10,56,l1,"s")+T(x+10,76,l2,"s")+T(x+10,100,l3,"b")+T(x+10,124,cls==="bad"?"no profit to gain":cls==="acc"?"profit, but may lose":"profit and safe","s")}
+  F.push([
+    col(10,"First price, bid 4.00","click is worth $4.00","winner pays its own $4.00","profit $0.00","bad")
+    +col(220,"First price, shaded","click is worth $4.00","bid $3.20, pays $3.20","profit $0.80","acc")
+    +col(430,"Second price, bid 4.00","click is worth $4.00","next bid $3.00, pays $3.00","profit $1.00","ok")
+    +T(10,166,"First price makes everyone guess how far to shade; wrong guesses lose auctions.","s")
+    +T(10,186,"Many exchanges moved to first price, and bidders added bid shading tools.","s"),cap[4]]);
+
+  /* 6: quality */
+  F.push([
+    T(10,22,"Ad A: bid $4.00 per click, 1% click chance","s")+hb(10,28,120,300,"var(--ink-faint)")+T(318,41,"$40 per 1,000 views","s")
+    +T(10,74,"Ad B: bid $3.00 per click, 3% click chance","s")+hb(10,80,270,300,"var(--accent)")+T(318,93,"$90 per 1,000 views","b")
+    +T(10,124,"B wins and pays: A's score 0.04 / B's 0.03 + 1 cent = $1.34 per click.","b")
+    +T(10,146,"By bid alone A would win and pay about $3.01 per click, earning about $30 per 1,000 views.","s")
+    +T(10,166,"With B winning, the platform earns about $40 per 1,000 views, and people see an ad they click.","s")
+    +T(10,190,"eCPM = bid x click chance x 1,000. A bid per sale also multiplies by the chance of a sale.","s"),cap[5]]);
+
+  /* 7: RTB */
+  F.push([
+    B(10,62,90,46,"Page","free slot")+B(150,62,120,46,"Exchange","sells the slot","acc")+AR(102,85,148,85)
+    +B(340,14,120,40,"Buyer 1","bids $2.10")+B(340,66,120,40,"Buyer 2","bids $3.40","acc")+B(340,118,120,40,"Buyer 3","no bid")
+    +AR(272,78,338,38)+AR(272,85,338,86)+AR(272,92,338,136)
+    +T(474,38,"bid request (OpenRTB):","s")+T(474,56,"slot, page, device","s")+T(474,90,"timeout about 100 ms:","s")+T(474,108,"late bids are dropped","s")
+    +T(10,184,"Buyer 2 wins; the exchange tells it the price, and the page loads its ad from the CDN.","s"),cap[6]]);
+
+  /* 8: pacing */
+  function wf(h){var g=function(m,sd){return Math.exp(-(h-m)*(h-m)/(2*sd*sd))};return 0.2+0.6*g(8.5,2.2)+g(20,2.5)}
+  var tot=0,hh;for(hh=0;hh<24;hh+=0.25) tot+=wf(hh)*0.25;
+  var pc="",ac="",bc="",cum=0,hx;
+  for(hh=0;hh<=24;hh+=0.25){
+    var px=(40+hh*24.2).toFixed(1),vc=Math.min(1,cum/tot),va=Math.min(1,3*cum/tot);
+    pc+=(hh?"L":"M")+px+" "+(140-vc*118).toFixed(1)+" ";
+    ac+=(hh?"L":"M")+px+" "+(140-va*118).toFixed(1)+" ";
+    cum+=wf(hh)*0.25;
+  }
+  for(hh=0;hh<24;hh+=0.5) bc+='<rect x="'+(40+hh*24.2+1).toFixed(1)+'" y="'+(140-wf(hh)/1.9*28).toFixed(1)+'" width="11" height="'+(wf(hh)/1.9*28).toFixed(1)+'" style="fill:var(--ink-faint);fill-opacity:.35"/>';
+  F.push([
+    bc+L("M40 140 H622","")+L("M40 22 H622","d")+T(44,16,"daily budget","s")
+    +'<path d="'+ac+'" style="fill:none;stroke:var(--bad);stroke-width:2.4"/>'+'<path d="'+pc+'" style="fill:none;stroke:var(--accent);stroke-width:2.4"/>'
+    +T(330,52,"no pacing: gone by mid-morning","s")+T(430,100,"paced: follows traffic","b")
+    +T(40,156,"0:00","s")+T(185,156,"6:00","s")+T(331,156,"12:00","s")+T(476,156,"18:00","s")+T(622,156,"24:00","s","end")+T(24,142,"0","s","end")
+    +T(10,176,"Grey bars are the traffic. An unpaced campaign misses the busy evening.","s")
+    +T(10,194,"A controller adjusts how many auctions the campaign joins to keep on the curve.","s"),cap[7]]);
+
+  /* 9: tracking */
+  F.push([
+    B(10,24,90,46,"Page","shows the ad")+B(176,24,110,46,"Tracker","logs and signs","acc")+B(372,24,110,46,"Landing page","advertiser")+B(536,24,84,46,"Sale","later")
+    +AR(102,38,174,38)+T(138,32,"view","s","middle")+AR(174,56,102,56)+T(138,68,"click","s","middle")
+    +AR(288,47,370,47)+T(329,41,"redirect","s","middle")+AR(484,47,534,47)
+    +L("M578 72 V100 H231","acc")+AR(231,100,231,72,"acc")+T(404,94,"postback: sale with the click token","s","middle")
+    +T(10,130,"One signed token ties the view, the click and the sale to the same auction.","s")
+    +T(10,150,"Dedupe: a double click or a retried event counts once.","s")
+    +T(10,170,"Attribution: usually the last click within a window, for example 30 days.","s")
+    +T(10,190,"Sales arrive late, so recent numbers are provisional.","s"),cap[8]]);
+
+  /* 10: fraud and caps */
+  F.push([
+    '<rect class="nd" x="10" y="8" width="300" height="140" rx="6"/>'+T(22,30,"Fraud filter","b")
+    +'<circle cx="24" cy="52" r="5" style="fill:var(--bad)"/>'+T(36,57,"data center bot: drop","s")
+    +'<circle cx="24" cy="76" r="5" style="fill:var(--bad)"/>'+T(36,81,"seller not in ads.txt: ignore","s")
+    +'<circle cx="24" cy="100" r="5" style="fill:var(--bad)"/>'+T(36,105,"hidden 1 by 1 ad: not paid","s")
+    +'<circle cx="24" cy="124" r="5" style="fill:var(--accent)"/>'+T(36,129,"odd click pattern: score, refund","s")
+    +'<rect class="nd" x="330" y="8" width="290" height="140" rx="6"/>'+T(342,30,"Frequency cap","b")
+    +T(342,56,"key: person42:campaign9","s")+CL(342,66,50,28,"1","ok")+CL(396,66,50,28,"2","ok")+CL(450,66,50,28,"3","acc")+T(342,114,"cap 3 a day: 4th request skips it","s")+T(342,134,"counter expires at midnight","s")
+    +T(10,172,"Fake clicks cost advertisers money and honest publishers their reputation.","s")
+    +T(10,190,"Late finds are refunded as credits on the next bill.","s"),cap[9]]);
+
+  /* 11: counters vs bill */
+  F.push([
+    B(10,72,90,46,"Events","clean")+B(140,72,100,46,"Stream","Kafka","acc")+AR(102,95,138,95)
+    +B(300,22,140,46,"Live counters","seconds, rough")+B(488,22,132,46,"Pacer","throttle")+AR(242,84,298,50)+AR(442,45,486,45)
+    +B(300,122,140,46,"Batch job","hours, exact")+B(488,122,132,46,"Bill","invoice","acc")+AR(242,106,298,140)+AR(442,145,486,145)
+    +L("M370 70 V120","d")+T(380,98,"gap = lost or late events","s")
+    +T(10,194,"Count money in whole cents, and rerun the batch to get the same total every time.","s"),cap[10]]);
+
+  return FR(F,3,224,"Advertising: the parties, one ad request, the candidate funnel, second price, first price, quality ranking, real-time bidding, pacing, tracking, fraud and caps, and counters against the bill");
+};
+
 function lab(n){return '<div class="lab" data-lab="'+n+'"></div>'}
 var LABINFO={
   estimate:["Back-of-envelope estimator","Pick a preset or type your own numbers. Every result shows its math, so you can say it out loud."],
@@ -11036,6 +11377,9 @@ var LABINFO={
   reviews:["Inside a reviews system","Start with the whole system, then open the reviews API, integrity checks, the reviews database, aggregates, the ranker or the read service. Each level steps through what happens and lists the metrics to watch."],
   ratinglab:["Rating lab: why a 5.0 can be a bad score","Five products, three ways to rank them: simple average, weighted average and Wilson. Add ratings, change the prior weight, and watch a product with three ratings fall."],
   fakelab:["Fake-review lab: signals and a threshold","Sixteen reviews, eight fake and eight real. Switch signals on and off, move the line, and see which fakes are caught, which real reviews are held by mistake and how the average moves."],
+  ads:["Inside an ad system","Start with the whole system, then open the ad server, campaign store, ranker, auction, pacing, tracking, fraud checks or billing. Each level steps through what happens and lists the metrics to watch."],
+  auction:["Auction lab: first price, second price, quality","Four bidders with their own values and click chances. Switch the pricing rule, add a reserve, shade the bids and simulate 2,000 auctions to see price, platform revenue and winner profit."],
+  pacing:["Pacing lab: spending a budget over a day","One budget, one day of uneven traffic and four spending plans. See which one runs out early, which leaves money unspent, and what a surprise surge does."],
   zoomlab:["Map zoom lab","Slide the zoom and see which tile level is used, how much the tile is stretched, how many tiles cover the screen, and what a stretched parent looks like while a new level loads."],
   tilemath:["Map tile math","Pick a place and a zoom level and see its tile name, its quadkey, how big a pixel is, and how many tiles cover the world."],
   search:["Inside a search engine","Start with the whole engine, then open ingest, the indexer, the index shards, the query service or the ranker. Go one level deeper into text analysis, a postings list or a single shard. Every level steps through what happens and lists the metrics to watch."],
@@ -11055,8 +11399,8 @@ var LAB_AT={"sd-numbers":["estimate"],"sd-v-qps":["estimate"],"sd-structures":["
   "sd-al-heap":["topk"],"sd-al-topo":["topo"],"sd-al-grid":["grid"],"sd-al-mono":["mono"],"sd-al-mst":["mst"],"sd-conpar":["race","deadlock"],"sd-l-concurrency":["race","deadlock"],
   "sd-v-queue":["pc"],"sd-async":["pc"],"sd-reliability":["breaker"],"sd-v-fault":["breaker"],"sd-retry":["retry"],
   "sd-ds-hash":["hashmap","bloom"],"sd-w-crawler":["bloom"],
-  "sd-v-codec":["codec","gop","dct"],"sd-video":["stream","abrsim"],"sd-v-cdn":["cdn"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"],"sd-ride":["ride","dispatch"],"sd-notify":["push","pushlab"],"sd-comments":["comments","ranklab","pagelab"],"sd-reviews":["reviews","ratinglab","fakelab"]};
-var DRL={codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1};
+  "sd-v-codec":["codec","gop","dct"],"sd-video":["stream","abrsim"],"sd-v-cdn":["cdn"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"],"sd-ride":["ride","dispatch"],"sd-notify":["push","pushlab"],"sd-comments":["comments","ranklab","pagelab"],"sd-reviews":["reviews","ratinglab","fakelab"],"sd-ads":["ads","auction","pacing"]};
+var DRL={codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
 function labBlock(n,pre){return [(DRL[n]?"Explore: ":(pre||""))+LABINFO[n][0],'<p>'+LABINFO[n][1]+'</p>'+lab(n)]}
 /* The same lab used to sit on several pages. Each lab lives on one page; the others point to it. */
 var LAB_ALSO={"sd-v-qps":{estimate:"sd-numbers"},"sd-v-dynamo":{ring:"sd-structures",quorum:"sd-consistency"},"sd-w-kv":{ring:"sd-structures",quorum:"sd-consistency"},
@@ -11095,7 +11439,7 @@ document.addEventListener("click",function(e){
   strip.querySelectorAll("button[data-lt]").forEach(function(x){x.setAttribute("aria-pressed",x===b?"true":"false")});
   host.querySelectorAll(".lpanel").forEach(function(pn){if(pn.parentNode===host) pn.hidden=pn.getAttribute("data-lp")!==id});
 });
-var LABTAG={maps:"open tiles, search, routing, traffic and data",routelab:"Dijkstra vs A* vs bidirectional vs CH on a road map",zoomlab:"zoom to tile level, stretch and tiles per screen",ride:"open locations, matching, trips and surge",push:"open API, queues, tokens, APNs, FCM and the phone",comments:"open API, moderation, database, ranker, read path and counters",reviews:"open API, integrity, database, aggregates, ranker and read path",ratinglab:"simple, weighted and Wilson rating scores",fakelab:"fake-review signals, a risk line and its mistakes",ranklab:"newest, net, percent, Wilson and hot ordering",pagelab:"offset paging repeats and skips; cursor paging does not",pushlab:"what a phone that is off gets: iPhone vs Android",dispatch:"straight line vs road time vs batch matching",tilemath:"place and zoom to tile name, quadkey and scale",search:"open ingest, index, shards, query and ranker",invidx:"type a query, see postings, AND/OR and BM25",shardtail:"why more shards means more slow queries",stream:"open the transcoder, CDN and player, level by level",cdn:"edge, regional cache, shield and origin",abrsim:"network, player rule, buffer and stalls",estimate:"QPS, storage and bandwidth with the math shown",ring:"add and remove nodes, count the keys that move",quorum:"N, R, W and stale reads",rate:"open the gateway, rules, algorithms, counter store and 429 reply",ratelab:"six algorithms on the same traffic: bursts, window edges, 429",lru:"LRU vs FIFO vs LFU on the same accesses",lfu:"scans, popularity shifts and loops: who wins",raft:"elections, replication, partitions and quorum loss",codec:"open the encoder and decoder, level by level",gop:"keyframes, B-frames, seek and delay",dct:"DCT, quantization and quality on a block",lb:"round robin vs least connections",heap:"push, pop, sift up and down",sort:"compares and swaps, step by step",bsearch:"halve the range; lower bound",window:"two pointers and sliding windows",dp:"edit distance table",topk:"size-k heap and running median",topo:"Kahn vs DFS, cycle detection",grid:"draw walls, BFS vs DFS",mono:"next greater, largest rectangle",mst:"Kruskal vs Prim",dijkstra:"priority queue, nearest first",queens:"N-Queens backtracking",race:"lost updates, locks and async",deadlock:"lock order, waiting cycles, try-lock",pc:"backpressure vs dropping vs unbounded",breaker:"closed, open, half-open",retry:"backoff, jitter and retry storms",bloom:"bits, hashes and false positives",hashmap:"chaining vs probing, load factor and resize"};
+var LABTAG={maps:"open tiles, search, routing, traffic and data",routelab:"Dijkstra vs A* vs bidirectional vs CH on a road map",zoomlab:"zoom to tile level, stretch and tiles per screen",ride:"open locations, matching, trips and surge",push:"open API, queues, tokens, APNs, FCM and the phone",comments:"open API, moderation, database, ranker, read path and counters",reviews:"open API, integrity, database, aggregates, ranker and read path",ads:"open the ad server, campaigns, ranker, auction, pacing, tracking, fraud and billing",auction:"first vs second price vs quality-weighted, reserve, 2,000-auction simulation",pacing:"four ways to spend a budget over a day, with a surprise surge",ratinglab:"simple, weighted and Wilson rating scores",fakelab:"fake-review signals, a risk line and its mistakes",ranklab:"newest, net, percent, Wilson and hot ordering",pagelab:"offset paging repeats and skips; cursor paging does not",pushlab:"what a phone that is off gets: iPhone vs Android",dispatch:"straight line vs road time vs batch matching",tilemath:"place and zoom to tile name, quadkey and scale",search:"open ingest, index, shards, query and ranker",invidx:"type a query, see postings, AND/OR and BM25",shardtail:"why more shards means more slow queries",stream:"open the transcoder, CDN and player, level by level",cdn:"edge, regional cache, shield and origin",abrsim:"network, player rule, buffer and stalls",estimate:"QPS, storage and bandwidth with the math shown",ring:"add and remove nodes, count the keys that move",quorum:"N, R, W and stale reads",rate:"open the gateway, rules, algorithms, counter store and 429 reply",ratelab:"six algorithms on the same traffic: bursts, window edges, 429",lru:"LRU vs FIFO vs LFU on the same accesses",lfu:"scans, popularity shifts and loops: who wins",raft:"elections, replication, partitions and quorum loss",codec:"open the encoder and decoder, level by level",gop:"keyframes, B-frames, seek and delay",dct:"DCT, quantization and quality on a block",lb:"round robin vs least connections",heap:"push, pop, sift up and down",sort:"compares and swaps, step by step",bsearch:"halve the range; lower bound",window:"two pointers and sliding windows",dp:"edit distance table",topk:"size-k heap and running median",topo:"Kahn vs DFS, cycle detection",grid:"draw walls, BFS vs DFS",mono:"next greater, largest rectangle",mst:"Kruskal vs Prim",dijkstra:"priority queue, nearest first",queens:"N-Queens backtracking",race:"lost updates, locks and async",deadlock:"lock order, waiting cycles, try-lock",pc:"backpressure vs dropping vs unbounded",breaker:"closed, open, half-open",retry:"backoff, jitter and retry storms",bloom:"bits, hashes and false positives",hashmap:"chaining vs probing, load factor and resize"};
 var LAB_HOME={};
 Object.keys(LAB_AT).forEach(function(t){LAB_AT[t].forEach(function(n){(LAB_HOME[n]=LAB_HOME[n]||[]).push(t)})});
 (function(){
@@ -17153,6 +17497,596 @@ LABS.ratelab=function(el){
     reset:function(){fresh();run(0);draw()},
     set:function(k,v){st[k]=v;if(k==="burst"&&R.tb.tok>v) R.tb.tok=v},
     stats:function(){var o={};AL.forEach(function(a){var m=R.m[a[0]];o[a[0]]={ok:m.ok,no:m.no,pk:m.pk}});o.t=R.t;return o}
+  };
+};
+
+/* ---- Advertising drill-down ---- */
+DRILL.ads={
+  crumb:"Ad system",h:252,label:"An ad system: advertiser, campaigns, page or app, ad server, ranker, auction, CDN, tracking, fraud filter, budget and pacing, billing and reports",
+  summary:"An advertiser sets up a campaign. When a page has a free ad slot it asks the ad server, which finds matching campaigns, scores each one, runs an auction and returns the winner in tens of milliseconds. The page loads the creative from a CDN and fires a beacon. Events pass a fraud filter, update the budget counters and finally become a bill. Click any box with an arrow to open it.",
+  nodes:[
+    {id:"cdn",x:8,y:22,w:112,h:46,t:"CDN",sub:"images, video",cls:"acc",note:"The ad request itself cannot be cached, because every viewer gets a different answer. The creative can: the image, video or script of an ad is a static file, so it is served from a CDN near the viewer. Fast loading matters, because a slow ad hurts the page and the ad's own results. See <a href='#sd-v-cdn'>how a CDN works</a>."},
+    {id:"pub",x:134,y:22,w:112,h:46,t:"Page, app",sub:"has an ad slot",note:"The publisher's page or app. It reserves a slot and asks for an ad without waiting: the page must load even when the ad system is slow. The request carries the slot size, the page or app, the device and, if the person agreed, an identifier."},
+    {id:"server",x:260,y:22,w:112,h:46,t:"Ad server",sub:"request to ad",cls:"acc",go:"server",note:"The front of the ad system. It turns one request into a decision: check consent, load the user's profile, find candidates, filter, score, run the auction and answer, all inside a tight time limit. Open it to see the steps."},
+    {id:"rank",x:386,y:22,w:112,h:46,t:"Ranker",sub:"pCTR, eCPM",cls:"acc",go:"rank",note:"Gives every candidate a number: the expected money per thousand views. It multiplies the bid by the chance of a click (or a sale), so an ad people want to click can beat a higher bid that nobody clicks. Open it to see the model and how it is trained."},
+    {id:"auction",x:512,y:22,w:112,h:46,t:"Auction",sub:"winner, price",cls:"acc",go:"auction",note:"Picks the winner and sets the price. In a second-price or GSP auction the winner pays just enough to stay on top; in a first-price auction it pays its own bid. Open it to compare the rules."},
+    {id:"track",x:134,y:98,w:112,h:50,t:"Tracking",sub:"view, click",cls:"acc",go:"track",note:"Records what happened after the ad was served: the impression beacon, the click through a redirect, and later the sale or install. Open it to see click tokens, attribution and privacy limits."},
+    {id:"camp",x:260,y:98,w:112,h:50,t:"Campaigns",sub:"ads, targeting",cls:"acc",go:"camp",note:"Every advertiser, campaign, creative, bid, budget and targeting rule, plus the in-memory index the ad server searches. Open it to see how millions of ads are narrowed to a few hundred."},
+    {id:"adv",x:386,y:98,w:112,h:50,t:"Advertiser",sub:"console, API",note:"Creates campaigns, picks the audience, sets a bid or a goal (such as a target cost per sale) and a daily budget, and reads reports. The console writes to the campaign database; a change reaches the ad servers within seconds to minutes."},
+    {id:"fraud",x:134,y:174,w:112,h:46,t:"Fraud filter",sub:"bots, fakes",cls:"acc",go:"fraud",note:"Removes events that are not real people: bots, click farms, hidden ads and spoofed sites. Open it to see the rules, the model, and how advertisers are credited later."},
+    {id:"pace",x:260,y:174,w:112,h:46,t:"Budget, pace",sub:"spend evenly",cls:"acc",go:"pace",note:"Counts spend in near real time and slows a campaign down so its daily budget lasts all day instead of ending by morning. Open it to see the controller and the overspend problem."},
+    {id:"bill",x:386,y:174,w:112,h:46,t:"Billing",sub:"exact totals",cls:"acc",go:"bill",note:"The exact, slower book of record. A batch job recounts clean events, applies the budget cap and produces the invoice. Open it to see how fast counters and exact totals are reconciled."},
+    {id:"reports",x:512,y:174,w:112,h:46,t:"Reports",sub:"spend, results",note:"What the advertiser sees: impressions, clicks, spend and conversions by campaign, day and audience. Late events change the recent numbers for days, so reports label the most recent days as incomplete."}
+  ],
+  edges:[["adv","camp"],["pub","server"],["server","camp"],["server","rank"],["rank","auction"],["pub","cdn"],["pub","track"],["track","fraud"],["fraud","pace"],["pace","camp"],["pace","bill"],["bill","reports"]],
+  notes:[[8,244,"The ad request must never block the page; the money counters can lag a little, the bill cannot.","b"]],
+  steps:[
+    {on:["adv","camp"],msg:"An advertiser creates a campaign: creative, audience, bid or goal, and a daily budget."},
+    {on:["pub","server"],msg:"A page has a free slot and asks the ad server for an ad."},
+    {on:["server","camp"],msg:"The server looks up candidate campaigns whose targeting matches this request."},
+    {on:["server","rank"],msg:"The ranker scores each candidate: bid times the chance of a click."},
+    {on:["rank","auction"],msg:"The auction picks the winner and sets its price."},
+    {on:["pub","cdn"],msg:"The page loads the winner's image or video from a CDN, and fires a beacon."},
+    {on:["pub","track"],msg:"The beacon, and any later click, reaches the tracking service."},
+    {on:["track","fraud"],msg:"The fraud filter removes bots and fake traffic from the events."},
+    {on:["fraud","pace"],msg:"Clean events update the spend counters, the budget and the frequency caps."},
+    {on:["pace","camp"],msg:"The pacing rate is written back, so the next requests see a slower or faster campaign."},
+    {on:["pace","bill"],msg:"Events are recounted exactly in a batch job and the budget cap is applied."},
+    {on:["bill","reports"],msg:"The totals become the invoice and the advertiser's report."}
+  ],
+  metrics:[
+    ["Ad request latency p99","Time from request to answer","Under about 100 ms, with fewer than 5% timeouts","Climbing: a slow store, index or model"],
+    ["Fill rate","Requests that got an ad","High and steady","A drop: an outage, no budget left, or filters too strict"],
+    ["Revenue per 1,000 (RPM)","Money per thousand views","Steady or rising","A drop with steady traffic: a ranker or auction bug"],
+    ["CTR, by slot","Share of views clicked","Stable by slot and format","A sudden jump: bots; a sudden fall: broken creative or tracking"],
+    ["Budget delivery","Spend against budget per campaign","Close to the budget by day's end","Early exhaustion or under 80% spent for many campaigns"],
+    ["Invalid traffic rate","Share of events removed as fake","Low and steady","A jump: an attack or a new bot network"],
+    ["Counter vs bill gap","Fast spend counter against the exact total","Tiny","A growing gap: lost or late events"],
+    ["Beacon loss","Impressions with no beacon back","A small known share","A rise: a broken tag or a blocked domain"]
+  ],
+  fail:"The page must never wait for the ads. Give the request a hard time limit, and on a timeout show a house ad, a cached ad, or nothing. Keep the money path separate: if the counters are late, serve with a slightly stale budget and fix it in the bill, and if tracking is down, queue events on the device or the edge instead of dropping them.",
+  parts:{
+    server:{
+      name:"Ad server",h:206,label:"Inside the ad server: request, consent, user profile, candidates, filters, scoring, auction, response, decision log and fallback",
+      summary:"One request in, one ad out, in a few tens of milliseconds, with every step checking the clock.",
+      nodes:[
+        {id:"req",x:8,y:34,w:112,h:48,t:"Request",sub:"slot, user",note:"What the page sends: the slot size and position, the page or app, the device, a coarse location, an identifier if allowed, and a consent string. In open-web trading this is an OpenRTB bid request; inside one company it is a plain internal call."},
+        {id:"consent",x:134,y:34,w:112,h:48,t:"Consent",sub:"privacy flags",cls:"acc",note:"Checked first. If the person has not agreed to personalized ads, or a child's account or local law forbids it, the server uses only the page's context (its topic) and drops the profile. Skipping this step is a legal problem, not a bug."},
+        {id:"user",x:260,y:34,w:112,h:48,t:"User profile",sub:"interests, caps",cls:"acc",note:"A fast key-value lookup (a few milliseconds) of the person's interest segments and how many times each campaign was shown to them lately. Missing or slow profiles are skipped: a worse ad is better than a late page."},
+        {id:"cand",x:386,y:34,w:112,h:48,t:"Candidates",sub:"matching ads",cls:"acc",go:"camp",note:"Asks the in-memory ad index for every campaign whose targeting matches: place, language, device, audience, keywords or page topic. Millions of ads become a few thousand. Open the campaigns to see how."},
+        {id:"filter",x:512,y:34,w:112,h:48,t:"Filters",sub:"budget, policy",cls:"acc",note:"Cheap checks that drop candidates: out of budget or paused by the pacer, frequency capped for this person, wrong size or format, a blocked category on this publisher, a competitor the publisher refuses, or an ad that failed policy review."},
+        {id:"score",x:512,y:130,w:112,h:48,t:"Score",sub:"bid x chance",cls:"acc",go:"rank",note:"The ranker predicts the chance of a click (or a sale) for each remaining candidate and multiplies by the bid. A cheap model runs on all of them and a heavier one on the best few hundred. Open the ranker to see the model."},
+        {id:"auc",x:386,y:130,w:112,h:48,t:"Auction",sub:"pick, price",cls:"acc",go:"auction",note:"Sorts by score, applies the reserve price, picks the winner or winners for the slots and sets each price. Open the auction to compare first price, second price and GSP."},
+        {id:"resp",x:260,y:130,w:112,h:48,t:"Response",sub:"ad, tokens",cls:"acc",note:"Returns the creative id or URL, the size, and tracking links that carry a signed token: auction id, ad id and the price. The token later proves that a click belongs to this auction and cannot be forged."},
+        {id:"log",x:134,y:130,w:112,h:48,t:"Decision log",sub:"to a stream",note:"Every decision is written to a stream (Kafka): who asked, which candidates, their scores, who won and at what price. Billing needs the winner; model training also needs the losers, to learn what was not chosen."},
+        {id:"fallback",x:8,y:130,w:112,h:48,t:"Fallback",sub:"timeout plan",cls:"acc",note:"If a step is late the server stops and answers anyway: the best result so far, a cached ad for this slot, a house ad (the publisher's own promotion), or no ad. The page never waits longer than the budget."}
+      ],
+      edges:[["req","consent"],["consent","user"],["user","cand"],["cand","filter"],["filter","score"],["score","auc"],["auc","resp"],["resp","log"],["log","fallback"]],
+      facts:[
+        "The whole budget is small: for example 10 ms profile, 20 ms retrieval and filters, 30 ms scoring and auction, with the rest as a safety margin. Each step has its own time limit.",
+        "Ad servers are stateless: the index, the models and the counters are loaded in memory or read from fast stores, so any server can answer any request."
+      ],
+      steps:[
+        {on:["req","consent"],msg:"The request arrives and the privacy flags are checked first."},
+        {on:["consent","user"],msg:"With consent, the person's interests and recent ad counts are loaded."},
+        {on:["user","cand"],msg:"The index returns the campaigns whose targeting matches."},
+        {on:["cand","filter"],msg:"Budget, policy, size and frequency filters drop most of them."},
+        {on:["filter","score"],msg:"The ranker scores what is left."},
+        {on:["score","auc"],msg:"The auction picks the winner and the price."},
+        {on:["auc","resp"],msg:"The response carries the creative and signed tracking links."},
+        {on:["resp","log"],msg:"The decision, including the losers, is logged to a stream."},
+        {on:["log","fallback"],msg:"If any step had run late, the fallback would have answered instead."}
+      ],
+      metrics:[
+        ["Latency p50, p99","Time to answer","p99 under the time limit","p99 climbing: a slow dependency"],
+        ["Timeout rate","Requests answered by the fallback","Low","A rise: a slow step; find which one"],
+        ["Candidates per request","Ads left after each stage","Stable stage by stage","A collapse: a bad filter or a broken index"],
+        ["Fill rate","Requests that got a real ad","High","A drop: budgets, filters or an outage"],
+        ["Profile hit rate","Requests where the profile loaded","High","A drop: the profile store is slow or down"]
+      ],
+      fail:"If the index, the profile store or the model is slow, skip that stage with a default and keep the answer inside the time limit. If the whole ad system is down, the page still renders and the slot collapses or shows a house ad."
+    },
+    camp:{
+      name:"Campaigns",h:206,label:"Inside campaigns: database, publishing, ad index, targeting types, keywords, retrieval, pre-filters, shards, freshness and new ads",
+      summary:"Millions of campaigns live in a database; a copy in memory makes finding the few hundred that match this request fast.",
+      nodes:[
+        {id:"store",x:8,y:34,w:112,h:48,t:"Campaign DB",sub:"source of truth",cls:"acc",note:"Advertisers, campaigns, ad groups, creatives, bids, budgets, targeting rules and status, in a relational database. It is edited through the console and API, and it holds the truth that the serving copy follows."},
+        {id:"pub",x:134,y:34,w:112,h:48,t:"Publish",sub:"change events",note:"Changes flow to the serving side as events (change data capture): a paused campaign or a new bid reaches the ad servers within seconds, not at the next release. A new ad must also pass policy review first."},
+        {id:"index",x:260,y:34,w:112,h:48,t:"Ad index",sub:"in memory",cls:"acc",note:"A copy of every serving-relevant field in RAM on each ad server shard, laid out like a search index: from each targeting value (country=US, interest=running) to the ids of the ads that want it. See <a href='#sd-search'>how search indexes work</a>."},
+        {id:"target",x:386,y:34,w:112,h:48,t:"Targeting",sub:"who may see",cls:"acc",note:"The rules an advertiser sets: place, language, device, time of day, age range, interest or audience lists, the topic of the page, and keywords. More targeting means fewer, better matched views and a smaller audience; very narrow targeting can also identify people, so platforms limit it."},
+        {id:"kw",x:512,y:34,w:112,h:48,t:"Keywords",sub:"search ads",note:"For search ads, advertisers bid on phrases. A query matches a keyword exactly, by phrase or loosely (broad), and negative keywords block unwanted matches. Matching a query to related keywords is itself a retrieval and ranking problem."},
+        {id:"ret",x:512,y:130,w:112,h:48,t:"Retrieve",sub:"match, merge",cls:"acc",note:"Looks up each dimension in the request and combines the lists: all of them must match (AND), any one of an advertiser's values may match (OR). Merging sorted lists of ids is fast, and the result is thousands of ads, not millions."},
+        {id:"cap",x:386,y:130,w:112,h:48,t:"Pre-filters",sub:"cheap checks",note:"Cheap checks applied while merging: paused, outside the flight dates, wrong size, over the daily cap or throttled by the pacer. The cheapest, most selective check runs first so most ads are dropped before any model runs."},
+        {id:"shard",x:260,y:130,w:112,h:48,t:"Shards",sub:"split, copy",cls:"acc",note:"The index is split over many machines and copied for safety. A request asks every shard in parallel (scatter), each returns its best few candidates by a cheap score such as bid times past click rate, and the server merges them (gather)."},
+        {id:"fresh",x:134,y:130,w:112,h:48,t:"Freshness",sub:"new and edited",note:"A small, fast-updating delta index holds recent changes and is merged into the big index every few minutes. Budget exhaustion and pauses are marked immediately so a campaign does not keep serving after it should stop."},
+        {id:"cold",x:8,y:130,w:112,h:48,t:"New ads",sub:"no history yet",cls:"acc",note:"A new ad has no click history, so its click chance is unknown. Give it a prior, the average of similar ads, and a small exploration share of traffic so it can earn real numbers instead of being ignored forever."}
+      ],
+      edges:[["store","pub"],["pub","index"],["index","target"],["target","kw"],["kw","ret"],["ret","cap"],["cap","shard"],["shard","fresh"],["fresh","cold"]],
+      facts:[
+        "A typical retrieval step turns tens of millions of ads into a few thousand candidates, and later stages cut those to a few hundred and then to one winner.",
+        "This is the same idea as the inverted index in search, but with money rules mixed in: budgets and pauses change every second, so they are checked against live counters, not baked into the index."
+      ],
+      steps:[
+        {on:["store","pub"],msg:"The advertiser's edits are saved and published as change events."},
+        {on:["pub","index"],msg:"Every ad server shard updates its in-memory index."},
+        {on:["index","target"],msg:"Targeting values are the keys of the index."},
+        {on:["target","kw"],msg:"Search ads add keyword and match-type rules."},
+        {on:["kw","ret"],msg:"A request is turned into lookups, and the id lists are merged."},
+        {on:["ret","cap"],msg:"Cheap pre-filters drop paused, expired and throttled ads."},
+        {on:["cap","shard"],msg:"Every shard returns its best few candidates; the server merges them."},
+        {on:["shard","fresh"],msg:"A delta index keeps recent changes visible within minutes."},
+        {on:["fresh","cold"],msg:"New ads get a prior and a small share of exploration traffic."}
+      ],
+      metrics:[
+        ["Index lag","Time from an edit to serving","Seconds to minutes","Growing: a stuck publisher or a slow shard"],
+        ["Candidates per request","Ads returned by retrieval","Thousands, stable","A collapse: bad targeting rules; a flood: filters missing"],
+        ["Retrieval latency p99","Time to find candidates","A few ms to tens of ms","Climbing: an oversized index or a hot shard"],
+        ["Served after stop","Impressions of paused or exhausted ads","Near zero","Any real number: stale state in the servers"],
+        ["New ad delivery","Share of new ads that get any impressions","High","Low: exploration is too small"]
+      ],
+      fail:"If a shard is slow, answer with the others and accept a slightly smaller candidate set instead of waiting. If the publisher of changes is stuck, ads keep serving on old state, so watch the index lag and give budgets and pauses their own live path."
+    },
+    rank:{
+      name:"Ranker",h:206,label:"Inside the ranker: features, click model, conversion model, calibration, eCPM, quality, latency, exploration, training and experiments",
+      summary:"The ranker turns a bid into expected money by multiplying it with the chance that the ad works.",
+      nodes:[
+        {id:"feat",x:8,y:34,w:112,h:48,t:"Features",sub:"user, ad, page",cls:"acc",note:"The inputs to the model: the person's interests and recent behavior, the ad's text and image, the page's topic, the time, the device and the slot position, and the ad's own history. Many are precomputed and fetched in one call so the model stays fast."},
+        {id:"ctr",x:134,y:34,w:112,h:48,t:"pCTR model",sub:"click chance",cls:"acc",note:"Predicts the probability that this person clicks this ad here. Common models are logistic regression, gradient-boosted trees and neural networks with embeddings for ids and words. Trained on past impressions labeled click or no click."},
+        {id:"cvr",x:260,y:34,w:112,h:48,t:"pCVR model",sub:"sale chance",note:"For advertisers who pay for sales or installs, a second model predicts the chance that a click turns into a conversion. Its labels arrive late (days after the click), so it learns more slowly and needs careful handling of conversions that have not happened yet."},
+        {id:"calib",x:386,y:34,w:112,h:48,t:"Calibrate",sub:"match reality",cls:"acc",note:"A prediction of 3% must really mean about 3 clicks per 100 views, because the auction turns it into money. A small calibration step (a curve fitted on recent data) corrects bias. Check it by bucket: among ads predicted at 3%, how many were clicked?"},
+        {id:"ecpm",x:512,y:34,w:112,h:48,t:"eCPM",sub:"money per 1,000",cls:"acc",note:"Expected revenue per thousand views. For a cost per click bid: bid x pCTR x 1,000. For a cost per sale bid: bid x pCTR x pCVR x 1,000. For a cost per thousand views bid: the bid itself. Putting every kind of bid on this one scale lets them compete in one auction."},
+        {id:"qual",x:512,y:130,w:112,h:48,t:"Quality",sub:"user experience",note:"Adds more than money: ad relevance, landing page quality, and the cost to the user (too many ads, slow pages, hidden close buttons). A high bid on a poor ad can lose, because poor ads make people leave and then no one earns."},
+        {id:"lat",x:386,y:130,w:112,h:48,t:"Latency",sub:"cheap first",cls:"acc",note:"A cascade fits the time limit: a tiny model scores thousands of candidates, a bigger model re-scores the best few hundred. Models are served from memory, often on specialised hardware, with features fetched in a single batch."},
+        {id:"explore",x:260,y:130,w:112,h:48,t:"Explore",sub:"try the unsure",note:"Showing only the current best would never learn about ads whose estimates are uncertain. Add a bonus for uncertainty, or sample from the model's belief (Thompson sampling), so a small share of traffic goes to ads that might be better."},
+        {id:"train",x:134,y:130,w:112,h:48,t:"Training",sub:"hourly, daily",cls:"acc",note:"A pipeline joins the decision log with click and conversion events by the token, builds labeled rows, trains, checks offline (AUC and log loss) and releases gradually. Fresh models matter: an ad's click rate changes within hours."},
+        {id:"abtest",x:8,y:130,w:112,h:48,t:"Experiments",sub:"A/B on traffic",note:"Every change to a model or the ranking formula is tried on a slice of traffic first. Measure revenue, but also advertiser return and whether people keep using the product. A change that earns more today and annoys people is a loss."}
+      ],
+      edges:[["feat","ctr"],["ctr","cvr"],["cvr","calib"],["calib","ecpm"],["ecpm","qual"],["qual","lat"],["lat","explore"],["explore","train"],["train","abtest"]],
+      facts:[
+        "Example: bid $2.00 per click and pCTR 3% gives eCPM of $2.00 x 0.03 x 1,000 = $60. A $5.00 bid with pCTR 0.5% gives only $25, so the cheaper bid wins.",
+        "The click model is the heart of an ad business: a consistent 10% error in pCTR is a 10% error in the price of every auction."
+      ],
+      steps:[
+        {on:["feat","ctr"],msg:"Features about the user, the ad and the page are fed to the click model."},
+        {on:["ctr","cvr"],msg:"A second model predicts the chance of a sale after a click."},
+        {on:["cvr","calib"],msg:"Calibration makes the numbers match what really happens."},
+        {on:["calib","ecpm"],msg:"Bid times chance becomes expected money per thousand views."},
+        {on:["ecpm","qual"],msg:"Quality and user-experience terms adjust the score."},
+        {on:["qual","lat"],msg:"A cheap model runs on all, a heavier one on the best few hundred."},
+        {on:["lat","explore"],msg:"A small share of traffic tests ads with uncertain estimates."},
+        {on:["explore","train"],msg:"Logged results flow back into hourly or daily training."},
+        {on:["train","abtest"],msg:"Each new model is tested on a slice of traffic before release."}
+      ],
+      metrics:[
+        ["Calibration","Predicted against actual clicks, by bucket","Within a few percent","Drift: retrain, or a logging or feature bug"],
+        ["AUC, log loss","How well the model ranks and predicts","Stable, slowly improving","A fall after a release: roll back"],
+        ["Scoring latency p99","Time spent in the models","A few tens of ms","Climbing: bigger model, cold cache, hot host"],
+        ["Feature freshness","Age of user and ad features","Minutes","Hours: a stalled feature pipeline"],
+        ["Model age","Time since the live model was trained","Hours to a day","Days: a broken training pipeline"]
+      ],
+      fail:"If the model service fails or times out, fall back to a simple score such as the bid times the ad's recent average click rate. Keep the previous model ready, and roll out new ones to a small share first, because a bad model costs money on every auction."
+    },
+    auction:{
+      name:"Auction",h:206,label:"Inside the auction: bids, rank score, reserve price, pricing rule, winner, price, many slots, bid shading, truthful bidding and auto bidding",
+      summary:"Every request is a tiny auction: sort by score, apply the reserve, pick the winner and compute a price.",
+      nodes:[
+        {id:"bids",x:8,y:34,w:112,h:48,t:"Bids",sub:"CPM, CPC, CPA",cls:"acc",note:"Each candidate has a bid and a type: pay per thousand views (CPM), per click (CPC) or per sale or install (CPA). The platform converts every bid to expected money per thousand views so they can be compared."},
+        {id:"score",x:134,y:34,w:112,h:48,t:"Rank score",sub:"bid x quality",cls:"acc",note:"The score used for sorting is bid times the chance of a click, often with quality terms. Money alone is not the order: an ad people click earns more for the platform, and gives people a reason to keep looking."},
+        {id:"reserve",x:260,y:34,w:112,h:48,t:"Reserve",sub:"floor price",cls:"acc",note:"The lowest price at which the slot is sold. It stops a slot selling for almost nothing when only one weak bid arrives, and it can differ by publisher, country or page. Set too high, slots stay empty."},
+        {id:"rule",x:386,y:34,w:112,h:48,t:"Pricing rule",sub:"1st, 2nd, GSP",cls:"acc",note:"First price: the winner pays its own bid. Second price: the winner pays the next-highest bid. Generalized second price (GSP): the winner pays the least that would keep its position, scaled by quality. Try all three in the auction lab."},
+        {id:"win",x:512,y:34,w:112,h:48,t:"Winner",sub:"top score",note:"The candidate with the highest score above the reserve. Ties are broken at random or by the earlier bid, so no one gains by always being first. If no one clears the reserve the slot goes unsold or to a house ad."},
+        {id:"price",x:512,y:130,w:112,h:48,t:"Price",sub:"least to win",cls:"acc",note:"In GSP the price per click is the next ad's score divided by the winner's quality, plus one cent. The result never exceeds the winner's bid, and the winner is charged only if the click happens."},
+        {id:"slots",x:386,y:130,w:112,h:48,t:"Many slots",sub:"top 3 ads",note:"Search pages show several ads. Sort by score and give position one to the first, two to the second, and so on; each pays based on the ad just below it. Some platforms use VCG, which charges each winner the harm its presence causes to the others."},
+        {id:"shade",x:260,y:130,w:112,h:48,t:"Bid shading",sub:"in 1st price",cls:"acc",note:"In a first-price auction, bidding your full value leaves no profit, so a bidder bids lower than its value. Bidding systems learn how much lower they can go and still win, using the past winning prices. This is why shading tools exist on first-price exchanges."},
+        {id:"truth",x:134,y:130,w:112,h:48,t:"Truthful bid",sub:"in 2nd price",cls:"acc",note:"In a single-item second-price auction the best strategy is to bid your true value, whatever others do: if you win you pay less than that, and if you lose you would not have wanted the price. Advertisers need no guessing game. GSP with several slots is not exactly truthful, but works well in practice."},
+        {id:"auto",x:8,y:130,w:112,h:48,t:"Auto bidding",sub:"goal based",cls:"acc",note:"Many advertisers give a goal, such as a target cost per sale or return on ad spend, and let the platform set the bid in each auction from its own conversion prediction. The platform is then on both sides of the auction, so its predictions and rules are audited with care."}
+      ],
+      edges:[["bids","score"],["score","reserve"],["reserve","rule"],["rule","win"],["win","price"],["price","slots"],["slots","shade"],["shade","truth"],["truth","auto"]],
+      facts:[
+        "Example: bids of $4.00, $3.00, $2.50 and $1.00 with equal quality. First price: the winner pays $4.00. Second price: the winner pays $3.00 (or $3.01 with the one cent rule).",
+        "Many open-web exchanges moved from second price to first price in the late 2010s, and bidders responded by shading their bids; search platforms mostly kept a second-price style (GSP) with quality weights."
+      ],
+      steps:[
+        {on:["bids","score"],msg:"Each bid is turned into expected money: bid times the chance of a click."},
+        {on:["score","reserve"],msg:"Candidates below the reserve are dropped."},
+        {on:["reserve","rule"],msg:"The pricing rule says what the winner will pay."},
+        {on:["rule","win"],msg:"The top score wins; ties are broken at random."},
+        {on:["win","price"],msg:"The price is the least that keeps the winner on top."},
+        {on:["price","slots"],msg:"With several slots, each position pays based on the one below."},
+        {on:["slots","shade"],msg:"In first price, bidders shade their bids below their value."},
+        {on:["shade","truth"],msg:"In second price, the best bid is simply your true value."},
+        {on:["truth","auto"],msg:"With auto bidding the platform sets the bid for a goal."}
+      ],
+      metrics:[
+        ["Average price vs bid","How far below the bid winners pay","Stable","A drift to zero or to the bid: thin or too thick competition"],
+        ["Auction density","Eligible bids per auction","Several","Falling toward one: a weak market, set a reserve carefully"],
+        ["Reserve hit rate","Auctions where the reserve set the price","A small share","High: reserves too high or demand low"],
+        ["Win rate by bidder","Share of auctions each bidder wins","Matches their budgets","One bidder at 100%: a bug or a misconfigured bid"],
+        ["Unsold slots","Auctions with no valid bid","Low","A rise: reserves too high or filters too strict"]
+      ],
+      fail:"A bug in an auction is expensive because it runs on every request. Replay logged requests through a new auction build and compare winners and prices before release, cap the price at the bid, and alarm on a sudden fall in average price."
+    },
+    pace:{
+      name:"Budget, pace",h:206,label:"Inside budget and pacing: daily budget, spend counter, forecast, target curve, controller, throttle, bid scaling, many servers, overspend and alerts",
+      summary:"A daily budget is a promise not to charge more than a number; pacing spreads it over the day so it reaches the best traffic.",
+      nodes:[
+        {id:"budget",x:8,y:34,w:112,h:48,t:"Daily budget",sub:"a cap per day",cls:"acc",note:"The most an advertiser wants to spend per day (or per lifetime or month). The platform must not charge far above it, and should deliver most of it. Without pacing a popular campaign spends it all in the first hours."},
+        {id:"counter",x:134,y:34,w:112,h:48,t:"Live spend",sub:"fast counter",cls:"acc",note:"A fast counter per campaign, updated from the event stream within seconds and kept in memory or Redis. Servers read it to decide whether to serve. It is approximate: events arrive late, and the exact figure is made later by billing."},
+        {id:"forecast",x:260,y:34,w:112,h:48,t:"Forecast",sub:"traffic curve",cls:"acc",note:"Predicts how many matching opportunities will appear in each hour, from the same weekday last weeks, with holidays and events. Evening traffic is far heavier than the small hours for most campaigns."},
+        {id:"target",x:386,y:34,w:112,h:48,t:"Target curve",sub:"spend by hour",cls:"acc",note:"The ideal cumulative spend through the day: budget times the forecast share of traffic so far. Following the traffic curve, not the clock, gives the campaign its share of every period."},
+        {id:"ctrl",x:512,y:34,w:112,h:48,t:"Controller",sub:"feedback",cls:"acc",note:"Every minute it compares actual spend with the target and nudges the participation rate up or down, like a thermostat (a proportional or PID controller). It also reacts to surprises, such as a traffic spike that the forecast did not know about."},
+        {id:"throttle",x:512,y:130,w:112,h:48,t:"Throttle",sub:"join or skip",cls:"acc",note:"A probability for each campaign: at 0.3, 30% of matching requests include this campaign in the auction and the rest skip it. Simple and fair, but random skips also lose some of the best, cheapest chances."},
+        {id:"bidmod",x:386,y:130,w:112,h:48,t:"Bid scaling",sub:"price pacing",note:"Instead of skipping at random, scale the bid down: the campaign then wins fewer, mostly cheaper auctions, and spends the rest on the best traffic. It is harder to control because the effect on spend depends on competition."},
+        {id:"shards",x:260,y:130,w:112,h:48,t:"Many servers",sub:"act alone",note:"Hundreds of ad servers each decide on their own from a counter that is a few seconds old. Together they can overshoot a nearly spent budget. Fixes: give servers slices of the budget, slow down as the remainder shrinks, and tolerate a small overshoot."},
+        {id:"overspend",x:134,y:130,w:112,h:48,t:"Overspend",sub:"who pays",cls:"acc",note:"Late events can push spend above the budget. The platform does not charge the advertiser for the excess (it absorbs it), so a small, known overspend is a cost of doing business, and a large one is an incident. Track it in dollars."},
+        {id:"alerts",x:8,y:130,w:112,h:48,t:"Alerts",sub:"early, starved",note:"Two kinds of bad: a campaign that spent its day's budget by lunch, and one that is far behind its target. The first is a pacing failure; the second means the bid is too low, the audience too narrow, or the throttle too tight."}
+      ],
+      edges:[["budget","counter"],["counter","forecast"],["forecast","target"],["target","ctrl"],["ctrl","throttle"],["throttle","bidmod"],["bidmod","shards"],["shards","overspend"],["overspend","alerts"]],
+      facts:[
+        "Without pacing, a campaign with a 3 times larger appetite than its budget is spent about a third of the way through the day. Try it in the pacing lab.",
+        "The controller is deliberately slow and smooth: a jumpy throttle makes spend jumpy, which makes the next correction larger."
+      ],
+      steps:[
+        {on:["budget","counter"],msg:"The daily budget is the cap; the spend counter shows what is gone."},
+        {on:["counter","forecast"],msg:"A forecast predicts the traffic for each hour."},
+        {on:["forecast","target"],msg:"The target curve says how much should be spent by each hour."},
+        {on:["target","ctrl"],msg:"The controller compares actual spend with the target every minute."},
+        {on:["ctrl","throttle"],msg:"It sets the share of matching requests that join the auction."},
+        {on:["throttle","bidmod"],msg:"Or it scales the bid down, which wins fewer and cheaper auctions."},
+        {on:["bidmod","shards"],msg:"Hundreds of servers act on slightly old counters, so they can overshoot."},
+        {on:["shards","overspend"],msg:"Overshoot beyond the budget is absorbed by the platform and measured."},
+        {on:["overspend","alerts"],msg:"Alerts flag campaigns that spend too early or fall behind."}
+      ],
+      metrics:[
+        ["Delivery vs target","Actual cumulative spend over the target","Near 1.0 all day","Far above or below 1.0 for many campaigns"],
+        ["Exhausted early","Campaigns out of budget before 6 pm","Few","A rise: traffic spike or a broken controller"],
+        ["Underdelivery","Campaigns that spent under 80% of budget","A small share","A rise: low bids, narrow targeting or a stuck throttle"],
+        ["Overspend","Spend above budget in dollars","Small and known","A jump: late events or slow counters"],
+        ["Counter lag","Delay of the spend counter","Seconds","Minutes: a backed up stream"]
+      ],
+      fail:"If the spend counter stops updating, the controller must not run blind: hold the last throttle, and slow down gradually as the estimated remaining budget shrinks. If the stream is behind, prefer under-delivering for a few minutes over overspending."
+    },
+    track:{
+      name:"Tracking",h:206,label:"Inside tracking: impression beacon, click redirect, click token, deduplication, conversion, attribution, privacy limits, event stream, late events and bad events",
+      summary:"Tracking records what people did with an ad, so that advertisers can be charged and judged by results.",
+      nodes:[
+        {id:"imp",x:8,y:34,w:112,h:48,t:"Impression",sub:"beacon",cls:"acc",note:"A tiny request fired when the ad has actually rendered, not when it was chosen: the ad may have been dropped, too slow or never scrolled into view. For display ads, viewable means at least half of its pixels were visible for one second (the standard set by the MRC and the IAB)."},
+        {id:"click",x:134,y:34,w:112,h:48,t:"Click",sub:"via redirect",cls:"acc",note:"The ad's link points at the tracker, not at the advertiser. The tracker records the click and answers with a redirect (HTTP 302) to the real landing page. The extra hop costs a few tens of milliseconds, which is the price of an accurate count."},
+        {id:"token",x:260,y:34,w:112,h:48,t:"Click token",sub:"signed id",cls:"acc",note:"A signed string in every tracking link: auction id, ad id, price and expiry. It proves a click belongs to a real auction and cannot be guessed, copied for other ads or replayed forever. Anything with a bad signature is dropped."},
+        {id:"dedupe",x:386,y:34,w:112,h:48,t:"Dedupe",sub:"count once",note:"Double clicks, refreshes and retries happen. Keep the first event per token and time window, drop the rest, and make the pipeline idempotent: processing an event twice must not charge twice."},
+        {id:"conv",x:512,y:34,w:112,h:48,t:"Conversion",sub:"sale, install",note:"The advertiser's site or app reports a sale or install, by a pixel on the thank-you page or by a server-to-server postback with the click id. It is the proof that the ad worked, and it arrives minutes to days after the click."},
+        {id:"attr",x:512,y:130,w:112,h:48,t:"Attribution",sub:"which ad",cls:"acc",note:"Decides which ad gets the credit. Last click within a window (for example 30 days) is the common default; view-through credits an ad that was seen but not clicked; multi-touch splits the credit. Different rules give different answers, so state the rule in every report."},
+        {id:"priv",x:386,y:130,w:112,h:48,t:"Privacy",sub:"consent, limits",cls:"acc",note:"On iPhone, an app must ask permission (App Tracking Transparency) before tracking across other apps, and install results come through Apple's SKAdNetwork in limited, delayed form. On the web, browsers restrict third-party cookies. The industry moves to consented data, aggregated reports and modeled conversions."},
+        {id:"stream",x:260,y:130,w:112,h:48,t:"Event stream",sub:"Kafka",cls:"acc",note:"Every valid event is appended to a replicated log. A stream job counts in seconds for the budget counters; batch jobs read the same log later for exact billing and model training. One log, two speeds."},
+        {id:"late",x:134,y:130,w:112,h:48,t:"Late events",sub:"hours, days",note:"Phones go offline and conversions arrive days later. Recent numbers are therefore incomplete: reprocess a window, show recent days as provisional, and let models handle labels that are still missing (conversions that may yet come)."},
+        {id:"dlq",x:8,y:130,w:112,h:48,t:"Bad events",sub:"count, drop",note:"Malformed, unsigned, expired or duplicate events are counted and put aside (a dead-letter queue), not silently lost. A sudden rise in bad events points to a broken tag, a bug in the SDK or an attack."}
+      ],
+      edges:[["imp","click"],["click","token"],["token","dedupe"],["dedupe","conv"],["conv","attr"],["attr","priv"],["priv","stream"],["stream","late"],["late","dlq"]],
+      facts:[
+        "Impressions are counted on the page, so they are always a little lower than what the ad server chose: some ads never render or are blocked. Billing uses the count the contract names.",
+        "Click redirect example: ad link goes to the tracker with the token, the tracker logs it and answers 302, the browser opens the landing page with its own campaign parameters."
+      ],
+      steps:[
+        {on:["imp","click"],msg:"The beacon marks a view; a click goes through the tracker."},
+        {on:["click","token"],msg:"The signed token ties the click to its auction."},
+        {on:["token","dedupe"],msg:"Duplicates are dropped; processing twice must not charge twice."},
+        {on:["dedupe","conv"],msg:"Later, the advertiser reports a sale or install."},
+        {on:["conv","attr"],msg:"Attribution decides which ad gets the credit."},
+        {on:["attr","priv"],msg:"Privacy rules limit what can be linked across apps and sites."},
+        {on:["priv","stream"],msg:"Valid events are appended to the event stream."},
+        {on:["stream","late"],msg:"Late events are reprocessed, so recent numbers are provisional."},
+        {on:["late","dlq"],msg:"Bad events are counted and set aside, not lost."}
+      ],
+      metrics:[
+        ["Beacon loss","Chosen ads with no impression back","A small known share","A rise: a broken tag or a blocked domain"],
+        ["Click to landing latency","Time added by the redirect","Tens of ms","Climbing: a slow tracker"],
+        ["Bad event share","Events dropped as invalid","Low","A jump: a broken SDK or an attack"],
+        ["Late conversion share","Conversions arriving after a day or more","Known per advertiser","A shift: a tag change at the advertiser"],
+        ["Stream lag","Delay between an event and its count","Seconds","Minutes: a stuck consumer"]
+      ],
+      fail:"Tracking must survive its own outages. The page keeps rendering if the tracker is down, mobile apps queue events and retry, and the log is replicated so no accepted event is lost. A lost click is lost money for the publisher; a doubled click is money the advertiser must get back."
+    },
+    fraud:{
+      name:"Fraud filter",h:206,label:"Inside the fraud filter: bot traffic, rules, ads.txt, model, CTR checks, pre-bid blocking, post-bid refunds, viewability, publisher audit and advertiser credit",
+      summary:"Some clicks and views are not people. The filter finds them early, before they are paid for, and refunds the ones found later.",
+      nodes:[
+        {id:"bots",x:8,y:34,w:112,h:48,t:"Bot traffic",sub:"scripts, farms",cls:"acc",note:"Scripts in data centers, headless browsers, infected phones and paid click farms. Their goal is money: a fake site shows ads and sends fake traffic to it, or a rival drains a competitor's budget. Invalid traffic is usually called IVT."},
+        {id:"rules",x:134,y:34,w:112,h:48,t:"Rules",sub:"IP, rate, agent",cls:"acc",note:"Cheap, explainable checks: known data center addresses, an impossible number of clicks from one device, outdated or odd browser strings, clicks within milliseconds of a page load. They catch the obvious and cost almost nothing."},
+        {id:"adstxt",x:260,y:34,w:112,h:48,t:"ads.txt",sub:"who may sell",cls:"acc",note:"A publisher lists the sellers it authorizes in a public file (ads.txt, with sellers.json on the seller's side). A buyer ignores requests from anyone not on the list, which blocks fake copies of a site and unauthorized resellers."},
+        {id:"model",x:386,y:34,w:112,h:48,t:"Model",sub:"odd patterns",cls:"acc",note:"A model scores each event from patterns a rule cannot hold: timing between actions, device features, how a page was scrolled, and the traffic shape of a whole site. It improves with confirmed fraud as labels, and fraudsters adapt, so it needs frequent retraining."},
+        {id:"ctrchk",x:512,y:34,w:112,h:48,t:"CTR check",sub:"too good",note:"A site with a click rate far above its neighbors, or many clicks and no sales or no time on the landing page, is suspicious. Compare each publisher with similar ones, not with an absolute number."},
+        {id:"viewab",x:512,y:130,w:112,h:48,t:"Viewability",sub:"seen or not",note:"Ads stacked on top of each other, a 1 by 1 pixel ad, or an ad below the fold that no one scrolls to are paid for but not seen. Viewability measurement reports whether the ad was really in view, and many buyers pay only for viewable impressions."},
+        {id:"pre",x:386,y:130,w:112,h:48,t:"Pre-bid",sub:"block early",cls:"acc",note:"Block suspicious inventory before bidding, using block lists, ads.txt and the model's site score. Cheaper than a refund, but it can block real traffic by mistake, so it runs on strong signals only."},
+        {id:"post",x:260,y:130,w:112,h:48,t:"Post-bid",sub:"find, refund",cls:"acc",note:"Some fraud is only visible after hours or days, once conversion data and site patterns are known. Batch jobs rescan old events and mark them invalid, and the money is credited back to advertisers in the next bill."},
+        {id:"pubaudit",x:134,y:130,w:112,h:48,t:"Publisher",sub:"audit, hold",note:"Publishers with a high share of invalid traffic are reviewed, their payment is held, and repeat offenders are removed. A held payout is a strong deterrent, which is why payment terms are weeks, not instant."},
+        {id:"credit",x:8,y:130,w:112,h:48,t:"Advertiser",sub:"credit, appeal",note:"The advertiser's report shows invalid traffic that was removed, and a credit appears for fraud found later. Advertisers can dispute charges, and publishers can dispute a flag, so every decision stores the evidence."}
+      ],
+      edges:[["bots","rules"],["rules","adstxt"],["adstxt","model"],["model","ctrchk"],["ctrchk","viewab"],["viewab","pre"],["pre","post"],["post","pubaudit"],["pubaudit","credit"]],
+      facts:[
+        "Fraud is an arms race: every rule becomes a target. Keep a few cheap rules, a model that retrains, and people who study new attacks.",
+        "False positives matter too: removing real clicks costs a publisher revenue and is hard to explain, so most systems also publish their removal rate."
+      ],
+      steps:[
+        {on:["bots","rules"],msg:"Cheap rules reject the obvious bot traffic."},
+        {on:["rules","adstxt"],msg:"Requests from unlisted sellers are ignored."},
+        {on:["adstxt","model"],msg:"A model scores what the rules cannot describe."},
+        {on:["model","ctrchk"],msg:"Publishers with a too-good click rate are flagged."},
+        {on:["ctrchk","viewab"],msg:"Ads that were never in view are not paid for."},
+        {on:["viewab","pre"],msg:"Strong signals block suspicious sites before bidding."},
+        {on:["pre","post"],msg:"Later scans find more, and invalid events are credited back."},
+        {on:["post","pubaudit"],msg:"Publishers with a high invalid share are audited and held."},
+        {on:["pubaudit","credit"],msg:"Advertisers get a credit and can appeal."}
+      ],
+      metrics:[
+        ["Invalid traffic rate","Share of events removed","Low and steady","A jump: a new bot network or a false-positive bug"],
+        ["Refund rate","Money credited back after the fact","Small","A rise: pre-bid filters are missing attacks"],
+        ["Flagged sites","New publishers marked suspicious","A few each week","A burst: a coordinated attack"],
+        ["False positive rate","Real events wrongly removed (sampled)","Very low","A rise: a rule or model is too strict"],
+        ["Viewable share","Impressions that were in view","About half to two thirds, stable","A fall: layout changes or hidden ads"]
+      ],
+      fail:"A fraud filter that goes down must not let everything through for hours: keep the cheap rules in the serving path with a local copy, queue events for the model to rescan, and rely on the post-bid refund as a safety net."
+    },
+    bill:{
+      name:"Billing",h:206,label:"Inside billing: raw events, validation, aggregation, reconciliation, budget cap, fees and tax, invoice, publisher pay, audit and reports",
+      summary:"Fast counters keep the system running; billing recounts everything slowly and exactly, because money must add up.",
+      nodes:[
+        {id:"raw",x:8,y:34,w:112,h:48,t:"Raw events",sub:"billable log",cls:"acc",note:"The append-only stream of decisions, impressions and clicks with their auction ids and prices. It is the source for every bill and is kept for months to years, because disputes can come late."},
+        {id:"valid",x:134,y:34,w:112,h:48,t:"Validate",sub:"dedupe, IVT",cls:"acc",note:"Remove duplicates, events with bad tokens, events after the token expired and traffic marked invalid by the fraud filter. What remains is billable. The step is idempotent, so re-running it gives the same answer."},
+        {id:"agg",x:260,y:34,w:112,h:48,t:"Aggregate",sub:"per campaign",cls:"acc",note:"A batch job (hourly or daily) sums impressions, clicks, conversions and spend per campaign, day, publisher and so on. Doing it in a batch, with the full late data, is what makes the total exact."},
+        {id:"recon",x:386,y:34,w:112,h:48,t:"Reconcile",sub:"fast vs exact",cls:"acc",note:"Compares the near-real-time counters with the exact totals. The difference is the error of the live system: if big, events were lost or late. Reconciliation feeds back into the pacer so that tomorrow starts from the true figure."},
+        {id:"cap",x:512,y:34,w:112,h:48,t:"Apply cap",sub:"budget limit",note:"The advertiser is never charged more than the daily budget (with a small tolerance by contract). The excess from late events is the platform's loss, and it is recorded as overspend."},
+        {id:"fees",x:512,y:130,w:112,h:48,t:"Fees, tax",sub:"rev share",note:"Split each dollar: the publisher's share, the platform's fee, intermediaries in an open exchange, and taxes by country and currency. Every cut must be explainable line by line, to the publisher and the advertiser."},
+        {id:"invoice",x:386,y:130,w:112,h:48,t:"Invoice",sub:"pay or prepay",note:"Advertisers either prepay a balance that spend draws down, or are billed when spend crosses a threshold, or monthly on credit. Prepaid balances need a hard stop when they reach zero, or the platform lends money by accident."},
+        {id:"payout",x:260,y:130,w:112,h:48,t:"Payout",sub:"weeks later",note:"Publishers are paid after the month closes, often 30 to 60 days later, once invalid traffic has been removed and the money collected. Payment terms are a risk control as much as a convenience."},
+        {id:"audit",x:134,y:130,w:112,h:48,t:"Ledger",sub:"trace each cent",cls:"acc",note:"An append-only ledger of entries, never edits: a correction is a new entry that reverses the old one. Every cent can be traced to the events behind it, which is what an audit, a dispute and a bug hunt all require."},
+        {id:"reports",x:8,y:130,w:112,h:48,t:"Reports",sub:"with a delay",note:"What advertisers and publishers see. Recent days are marked provisional and settle as late events and fraud corrections arrive, so the same day can change for a week. Show the cutoff time so people know what the number covers."}
+      ],
+      edges:[["raw","valid"],["valid","agg"],["agg","recon"],["recon","cap"],["cap","fees"],["fees","invoice"],["invoice","payout"],["payout","audit"],["audit","reports"]],
+      facts:[
+        "Two systems on purpose: a fast one that is a little wrong and a slow one that is right. The gap between them is a number you watch.",
+        "Use whole cents or micro-dollars as integers, never floating point, so sums over billions of events are exact."
+      ],
+      steps:[
+        {on:["raw","valid"],msg:"Raw events are validated, deduplicated and cleaned of invalid traffic."},
+        {on:["valid","agg"],msg:"A batch job sums them per campaign and day."},
+        {on:["agg","recon"],msg:"The exact totals are compared with the live counters."},
+        {on:["recon","cap"],msg:"The budget cap is applied to the exact spend."},
+        {on:["cap","fees"],msg:"Publisher share, platform fee and taxes are split out."},
+        {on:["fees","invoice"],msg:"The advertiser is invoiced or the prepaid balance is drawn down."},
+        {on:["invoice","payout"],msg:"Publishers are paid weeks later."},
+        {on:["payout","audit"],msg:"Every entry goes to an append-only ledger."},
+        {on:["audit","reports"],msg:"Reports show provisional recent days and settled older ones."}
+      ],
+      metrics:[
+        ["Counter vs bill gap","Live spend against exact spend","Under about 1%","Growing: lost or late events"],
+        ["Late event share","Events arriving after the first batch","Small and known","A rise: a stuck mobile SDK or a backlog"],
+        ["Batch finish time","When the daily job completes","Before reports are due","Late: data growth or a slow stage"],
+        ["Ledger imbalance","Entries that do not net to zero","Zero","Any: a billing bug, page someone"],
+        ["Disputes","Charges contested by customers","Few","A rise: confusing reports or a counting bug"]
+      ],
+      fail:"Billing must be able to run again. Keep the raw events, make every stage idempotent so a rerun gives the same totals, and fix a mistake with a new correcting entry rather than an edit. If the batch fails, hold invoices instead of sending wrong ones."
+    }
+  }
+};
+
+/* ---- Advertising labs: the ad system drill-down, the auction, and budget pacing ---- */
+LABS.ads=function(el){lxDrill(el,DRILL.ads)};
+
+/* Auction lab: four bidders, three pricing rules, a reserve, and a 2,000-auction simulation */
+LABS.auction=function(el){
+  var NM=["A","B","C","D"],Q={A:0.01,B:0.03,C:0.015,D:0.02},TICK=0.01,X0=150,SC=90;
+  var MODES=[["first","First price"],["second","Second price"],["gsp","Quality-weighted"]];
+  var SAY={
+    first:"The winner pays its own bid. Bidding the real value earns nothing, so each bidder shades the bid below its value and hopes. Shade too little and the profit is thin, shade too much and a rival wins. Move the shade slider and watch the profit change.",
+    second:"The winner pays just above the next bid, so its own bid sets only whether it wins, not what it pays. Bidding the real value is the best plan whatever the others do, so there is nothing to guess.",
+    gsp:"Ads are ranked by bid times click chance. The winner pays the least that would still beat the next ad: the runner-up's score divided by the winner's click chance, plus a cent. A well-liked ad can win with a lower bid and pay less."
+  };
+  var st={m:"second",vA:4,vB:3,vC:2.5,vD:1,res:0.5,shade:25,sim:null};
+  function c2(x){return Math.round(x*100)/100}
+  function usd(x){return "$"+x.toFixed(2)}
+  function usdN(x){return "$"+(Math.round(x*10)/10).toLocaleString("en-US",{minimumFractionDigits:1,maximumFractionDigits:1})}
+  function auction(v,mode,shade,res){
+    var bids=NM.map(function(n){
+      var b=mode==="first"?c2(v[n]*(1-shade/100)):c2(v[n]);
+      return {n:n,v:v[n],bid:b,q:mode==="gsp"?Q[n]:1,p:Q[n],score:b*(mode==="gsp"?Q[n]:1)};
+    });
+    var ok=bids.filter(function(b){return b.bid>0&&b.bid>=res-1e-9});
+    ok.sort(function(a,b){return b.score-a.score||(a.n<b.n?-1:1)});
+    if(!ok.length) return {bids:bids,win:null,price:0,rev:0,surplus:0,ok:ok};
+    var w=ok[0],price;
+    if(mode==="first") price=w.bid;
+    else{
+      var sec=ok.length>1?c2(ok[1].score/w.q+TICK):0;
+      price=c2(Math.min(w.bid,Math.max(res,sec)));
+    }
+    return {bids:bids,win:w,price:price,rev:price*w.p*1000,surplus:(w.v-price)*w.p*1000,ok:ok};
+  }
+  function vals(){return {A:st.vA,B:st.vB,C:st.vC,D:st.vD}}
+  function mulberry(a){return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+  function simulate(n,seed){
+    var rnd=mulberry(seed),acc={},k;
+    MODES.forEach(function(m){acc[m[0]]={sold:0,price:0,rev:0,sur:0}});
+    for(k=0;k<n;k++){
+      var v={};NM.forEach(function(x){v[x]=c2(rnd()*5)});
+      MODES.forEach(function(m){
+        var r=auction(v,m[0],st.shade,st.res),a=acc[m[0]];
+        if(r.win){a.sold++;a.price+=r.price;a.rev+=r.rev;a.sur+=r.surplus}
+      });
+    }
+    var o={n:n};
+    MODES.forEach(function(m){var a=acc[m[0]];o[m[0]]={sold:a.sold,price:a.sold?a.price/a.sold:0,rev:a.rev/n,sur:a.sur/n}});
+    return o;
+  }
+  el.innerHTML='<div class="lbtns" role="group" aria-label="Pricing rule">'+MODES.map(function(m){return '<button type="button" data-m="'+m[0]+'" aria-pressed="'+(m[0]===st.m)+'">'+m[1]+'</button>'}).join("")+'</div>'
+    +lxRange("vA","Bidder A: a click is worth ($), click chance 1%",0.1,5,0.1,st.vA)
+    +lxRange("vB","Bidder B: a click is worth ($), click chance 3%",0.1,5,0.1,st.vB)
+    +lxRange("vC","Bidder C: a click is worth ($), click chance 1.5%",0.1,5,0.1,st.vC)
+    +lxRange("vD","Bidder D: a click is worth ($), click chance 2%",0.1,5,0.1,st.vD)
+    +lxRange("res","Reserve price ($ per click, 0 = none)",0,3,0.1,st.res)
+    +lxRange("shade","First price: how far bidders shade below value (%)",0,50,1,st.shade)
+    +'<div class="lbtns"><button type="button" data-a="sim">Simulate 2,000 auctions</button><button type="button" data-a="reset">Reset</button></div>'
+    +'<div class="lscroll"><div class="ltl"></div></div><p class="lk"></p><ul class="lstat"></ul><div class="lscroll"><div class="lcmp"></div></div><div class="lscroll"><div class="lsimt"></div></div><p class="lsay"></p>';
+  function draw(){
+    var v=vals(),r=auction(v,st.m,st.shade,st.res),s="",k;
+    if(st.res>0){var rx=X0+st.res*SC;s+='<path d="M'+rx.toFixed(1)+' 6 V150" style="fill:none;stroke:var(--bad);stroke-width:1.4;stroke-dasharray:4 3"/>'+T(rx+4,160,"reserve "+usd(st.res),"s")}
+    r.bids.forEach(function(b,i){
+      var y=8+i*36,isW=r.win&&r.win.n===b.n,low=b.bid<st.res-1e-9;
+      s+=T(8,y+13,"Bidder "+b.n+(isW?"  wins":low?"  out":""),"b")+T(8,y+26,"bid "+usd(b.bid)+(st.m==="gsp"?", eCPM $"+Math.round(b.score*1000):low?", too low":""),"s")
+        +'<rect class="az" x="'+X0+'" y="'+y+'" width="'+(5*SC)+'" height="28"/>'
+        +'<rect x="'+X0+'" y="'+(y+3)+'" width="'+Math.max(1,b.bid*SC).toFixed(1)+'" height="14" style="fill:'+(isW?"var(--accent)":"var(--ink-faint)")+';fill-opacity:'+(isW?0.85:0.5)+'"/>'
+        +'<path d="M'+(X0+b.v*SC).toFixed(1)+' '+(y+1)+' V'+(y+19)+'" style="fill:none;stroke:var(--ink);stroke-width:2"/>'
+;
+    });
+    if(r.win){var px=X0+r.price*SC;s+='<path d="M'+px.toFixed(1)+' 2 V150" style="fill:none;stroke:var(--ok);stroke-width:2.2"/>'+T(px+4,172,"winner pays "+usd(r.price)+" per click","s")}
+    s+=T(X0,186,"$0","s")+T(X0+5*SC,186,"$5","s","end");
+    el.querySelector(".ltl").innerHTML='<svg viewBox="0 0 640 192" role="img" aria-label="Four bidders with their bids as bars, a mark for what a click is worth to each, the reserve price and the price the winner pays">'+s+'</svg>';
+    el.querySelector(".lk").innerHTML="Bar: the bid. Black mark: what a click is really worth to that bidder. Dashed red: the reserve, so no ad sells below it. Green line: what the winner pays per click.";
+    var chances=r.win?(r.win.p*100).toFixed(1).replace(/\.0$/,"")+"%":"";
+    el.querySelector(".lstat").innerHTML=r.win
+      ?'<li>Winner: <b>Bidder '+r.win.n+'</b>, bid <b>'+usd(r.win.bid)+'</b>, pays <b>'+usd(r.price)+'</b> per click</li>'
+        +'<li>Platform earns about <b>'+usdN(r.rev)+'</b> for every 1,000 views (price &times; '+chances+' click chance &times; 1,000)</li>'
+        +'<li>Winner keeps about <b>'+usdN(r.surplus)+'</b> of profit per 1,000 views</li>'
+      :'<li><b>No sale:</b> every bid is below the reserve of '+usd(st.res)+', so the slot goes to a house ad.</li>';
+    var th='<table class="ltab"><thead><tr><th>Rule</th><th>Winner</th><th>Pays per click</th><th>Platform per 1,000 views</th><th>Winner profit per 1,000</th></tr></thead><tbody>';
+    MODES.forEach(function(m){
+      var q=auction(v,m[0],st.shade,st.res);
+      th+='<tr'+(m[0]===st.m?' class="on"':'')+'><th>'+m[1]+(m[0]==="first"?' (shade '+st.shade+'%)':'')+'</th>'
+        +(q.win?'<td class="v">Bidder '+q.win.n+'</td><td class="v">'+usd(q.price)+'</td><td class="v">'+usdN(q.rev)+'</td><td class="v">'+usdN(q.surplus)+'</td>':'<td class="m" colspan="4">no sale (below reserve)</td>')+'</tr>';
+    });
+    el.querySelector(".lcmp").innerHTML=th+'</tbody></table>';
+    var sm=st.sim,sh="";
+    if(sm){
+      sh='<table class="ltab"><thead><tr><th>'+sm.n.toLocaleString("en-US")+' random auctions</th><th>Sold</th><th>Average price per click</th><th>Platform per 1,000 views</th><th>Winner profit per 1,000</th></tr></thead><tbody>';
+      MODES.forEach(function(m){var a=sm[m[0]];sh+='<tr'+(m[0]===st.m?' class="on"':'')+'><th>'+m[1]+'</th><td class="v">'+Math.round(100*a.sold/sm.n)+'%</td><td class="v">'+usd(a.price)+'</td><td class="v">'+usdN(a.rev)+'</td><td class="v">'+usdN(a.sur)+'</td></tr>'});
+      sh+='</tbody></table><p class="lk">Each auction draws four new values between $0 and $5 with the same four click chances. The first-price row uses the shade slider; the other two bid their real value.</p>';
+    }
+    el.querySelector(".lsimt").innerHTML=sh;
+    el.querySelector(".lsay").innerHTML=SAY[st.m];
+  }
+  lxBind(el,st,function(){st.sim=null;draw()});
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b||!el.contains(b)) return;
+    if(b.hasAttribute("data-m")){st.m=b.getAttribute("data-m");lxPress(el,"[data-m]",b);draw();return}
+    var a=b.getAttribute("data-a");
+    if(a==="sim") st.sim=simulate(2000,7);
+    else if(a==="reset"){
+      var d={vA:4,vB:3,vC:2.5,vD:1,res:0.5,shade:25},k;
+      for(k in d){st[k]=d[k];var inp=el.querySelector('[data-k="'+k+'"]'),o=el.querySelector('[data-o="'+k+'"]');if(inp) inp.value=d[k];if(o) o.textContent=d[k]}
+      st.sim=null;
+    }
+    draw();
+  });
+  draw();
+  el.__api={
+    auction:function(v,m,sh,res){return auction(v,m,sh,res)},
+    simulate:function(n,seed,sh,res){var a=st.shade,b=st.res;st.shade=sh;st.res=res;var o=simulate(n,seed);st.shade=a;st.res=b;return o},
+    set:function(k,v){st[k]=v;st.sim=null;draw()},
+    mode:function(m){st.m=m;draw()},
+    state:function(){return st}
+  };
+};
+
+/* Pacing lab: one budget, one day of traffic, four ways to spend it */
+LABS.pacing=function(el){
+  var N=96,BUD=10000,PX0=44,PW=580,PY0=24,PH=120;
+  var STR=[["asap","Spend as fast as possible"],["even","Even by the clock"],["fcst","Follow the forecast"],["fb","Forecast plus feedback"]];
+  var SAY={
+    asap:"Every auction is entered until the money runs out. With more demand than budget that is early in the morning, so the busy evening, when many buyers are active, is missed.",
+    even:"The campaign may spend at most budget/96 in each 15-minute step. Spend is smooth and the whole budget lasts the day, but the clock is not the traffic: it buys as much in the quiet night as at the evening peak, so the busy evening gets a smaller share than its traffic.",
+    fcst:"Enter the share of auctions that matches the forecast curve (budget divided by expected demand). It is right when the forecast is right. Turn on the surge and it spends too fast while the surge lasts.",
+    fb:"The forecast plan, corrected every step: if spend is ahead of the target curve, enter fewer auctions; if behind, more. It also rescales by the traffic seen in the last step, so a surge is absorbed instead of spent."
+  };
+  var st={D:3,s:"fb",surge:false,t:N,play:false};
+  function g(h,m,sd){return Math.exp(-(h-m)*(h-m)/(2*sd*sd))}
+  var f=[],tot=0,i;
+  for(i=0;i<N;i++){var h=(i+0.5)/4;f.push(0.2+0.6*g(h,8.5,2.2)+g(h,20,2.5));tot+=f[i]}
+  for(i=0;i<N;i++) f[i]/=tot;
+  var Fc=[],cum=0;for(i=0;i<N;i++){Fc.push(cum);cum+=f[i]}
+  function ratio(i,surge){return surge&&i>=56&&i<64?3:1}
+  function sim(strat,D,surge){
+    var rem=BUD,spent=0,rho=1,cs=[0],ex=null,after=0,i,u,th,sp;
+    for(i=0;i<N;i++){
+      u=D*BUD*f[i]*ratio(i,surge);
+      if(strat==="asap") th=1;
+      else if(strat==="even") th=Math.min(1,(BUD/N)/u);
+      else if(strat==="fcst") th=Math.min(1,1/D);
+      else{var tc=BUD*Fc[i];th=(BUD*f[i]+0.5*(tc-spent))/(D*BUD*f[i]*rho);th=Math.max(0,Math.min(1,th))}
+      sp=u*th;
+      if(sp>=rem-1e-9){
+        if(ex===null) ex=(i+(sp>0?rem/sp:0))/4;
+        sp=rem;
+      }
+      rem-=sp;spent+=sp;if(i>=72) after+=sp;
+      rho=ratio(i,surge);
+      cs.push(spent);
+    }
+    if(ex===null&&rem<1) ex=24;
+    return {cum:cs,exhaust:ex,spent:spent,unspent:BUD-spent,after:spent>0?after/spent:0};
+  }
+  function hhmm(h){var m=Math.round(h*60),a=Math.floor(m/60),b=m%60;return (a<10?"0":"")+a+":"+(b<10?"0":"")+b}
+  function usd(x){return "$"+Math.round(x).toLocaleString("en-US")}
+  el.innerHTML='<div class="lbtns" role="group" aria-label="Spending plan">'+STR.map(function(a){return '<button type="button" data-s="'+a[0]+'" aria-pressed="'+(a[0]===st.s)+'">'+a[1]+'</button>'}).join("")+'</div>'
+    +lxRange("D","Demand: how many times the budget the campaign could spend",1,5,0.5,st.D)
+    +'<div class="lbtns"><button type="button" data-a="surge" aria-pressed="false">Traffic surge 14:00 to 16:00 (not in the forecast)</button><button type="button" data-a="play">Play the day</button><button type="button" data-a="full">Show whole day</button></div>'
+    +'<div class="lscroll"><div class="ltl"></div></div><p class="lk"></p><ul class="lstat"></ul><div class="lscroll"><div class="lcmp"></div></div><p class="lsay"></p>';
+  function xOf(i){return PX0+i/N*PW}
+  function yOf(v){return PY0+PH-v/BUD*PH}
+  function draw(){
+    var s="",R={},k,n,mx=0;
+    STR.forEach(function(a){R[a[0]]=sim(a[0],st.D,st.surge)});
+    for(n=0;n<N;n++) mx=Math.max(mx,f[n]*ratio(n,st.surge));
+    for(n=0;n<N;n++){
+      var bh=f[n]*ratio(n,st.surge)/mx*54;
+      s+='<rect x="'+(xOf(n)+0.6).toFixed(1)+'" y="'+(PY0+PH-bh).toFixed(1)+'" width="'+(PW/N-1.2).toFixed(1)+'" height="'+bh.toFixed(1)+'" style="fill:var(--ink-faint);fill-opacity:'+(st.surge&&ratio(n,true)>1?0.55:0.3)+'"/>';
+    }
+    s+='<path d="M'+PX0+' '+yOf(BUD)+' H'+(PX0+PW)+'" style="fill:none;stroke:var(--ink);stroke-width:1.2;stroke-dasharray:5 3"/>'+T(PX0+4,PY0-6,"daily budget "+usd(BUD),"s")
+      +'<path d="M'+PX0+' '+(PY0+PH)+' H'+(PX0+PW)+'" style="fill:none;stroke:var(--line);stroke-width:1"/>';
+    var tN=Math.round(st.t);
+    STR.forEach(function(a){
+      var foc=a[0]===st.s,d="",j,cs=R[a[0]].cum;
+      for(j=0;j<=tN;j++) d+=(j?"L":"M")+xOf(j).toFixed(1)+" "+yOf(cs[j]).toFixed(1)+" ";
+      var col={asap:"var(--bad)",even:"var(--ink-faint)",fcst:"var(--ok)",fb:"var(--accent)"}[a[0]];
+      s+='<path d="'+d+'" style="fill:none;stroke:'+col+';stroke-width:'+(foc?3:1.4)+';stroke-opacity:'+(foc?1:0.55)+'"/>';
+    });
+    if(st.t<N) s+='<path d="M'+xOf(tN).toFixed(1)+' '+PY0+' V'+(PY0+PH)+'" style="fill:none;stroke:var(--accent);stroke-width:1;stroke-dasharray:2 3"/>';
+    for(k=0;k<=24;k+=6) s+=T(xOf(k*4),PY0+PH+14,hhmm(k),"s","middle");
+    s+=T(PX0-6,PY0+4,"$"+(BUD/1000)+"K","s","end")+T(PX0-6,PY0+PH,"$0","s","end");
+    var lx=PX0,ly=PY0+PH+34;
+    STR.forEach(function(a){
+      var col={asap:"var(--bad)",even:"var(--ink-faint)",fcst:"var(--ok)",fb:"var(--accent)"}[a[0]];
+      s+='<rect x="'+lx+'" y="'+(ly-8)+'" width="14" height="4" style="fill:'+col+'"/>'+T(lx+19,ly,{asap:"as fast as possible",even:"even by clock",fcst:"forecast",fb:"forecast + feedback"}[a[0]],"s");
+      lx+={asap:150,even:120,fcst:90,fb:150}[a[0]];
+    });
+    el.querySelector(".ltl").innerHTML='<svg viewBox="0 0 640 196" role="img" aria-label="Cumulative spend over one day for four spending plans, against the daily budget, over faint bars showing traffic">'+s+'</svg>';
+    el.querySelector(".lk").innerHTML="Lines: money spent so far. Grey bars: traffic in each 15 minutes"+(st.surge?" (the darker bars are the surge the forecast did not expect)":"")+". The thick line is the selected plan. A plan that hits the dashed budget line early stops showing ads for the rest of the day.";
+    var r=R[st.s];
+    el.querySelector(".lstat").innerHTML='<li>Budget runs out: <b>'+(r.exhaust===null?'not used up':r.exhaust>=23.99?'at the end of the day':hhmm(r.exhaust))+'</b></li>'
+      +'<li>Spent <b>'+usd(r.spent)+'</b> of '+usd(BUD)+', left over <b>'+usd(r.unspent)+'</b></li>'
+      +'<li>Share of spend after 18:00: <b>'+Math.round(r.after*100)+'%</b> (the forecast puts '+Math.round(100*f.slice(72).reduce(function(a,b){return a+b},0))+'% of traffic there)</li>';
+    var th='<table class="ltab"><thead><tr><th>Plan</th><th>Budget runs out</th><th>Spent</th><th>Left over</th><th>After 18:00</th></tr></thead><tbody>';
+    STR.forEach(function(a){var q=R[a[0]];th+='<tr'+(a[0]===st.s?' class="on"':'')+'><th>'+a[1]+'</th><td class="v">'+(q.exhaust===null?'never':q.exhaust>=23.99?'end of day':hhmm(q.exhaust))+'</td><td class="v">'+usd(q.spent)+'</td><td class="v">'+usd(q.unspent)+'</td><td class="v">'+Math.round(q.after*100)+'%</td></tr>'});
+    el.querySelector(".lcmp").innerHTML=th+'</tbody></table>';
+    el.querySelector(".lsay").innerHTML=SAY[st.s];
+  }
+  lxBind(el,st,function(){draw()});
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b||!el.contains(b)) return;
+    if(b.hasAttribute("data-s")){st.s=b.getAttribute("data-s");lxPress(el,"[data-s]",b);draw();return}
+    var a=b.getAttribute("data-a");
+    if(a==="surge"){st.surge=!st.surge;b.setAttribute("aria-pressed",String(st.surge))}
+    else if(a==="play"){st.t=0;st.play=true}
+    else if(a==="full"){st.t=N;st.play=false}
+    draw();
+  });
+  lxTick(el,function(dt){if(!st.play) return;st.t=Math.min(N,st.t+dt*12);if(st.t>=N) st.play=false;draw()});
+  draw();
+  el.__api={
+    sim:function(s,D,surge){return sim(s,D,surge)},
+    set:function(k,v){st[k]=v;draw()},
+    step:function(d){st.t=Math.min(N,st.t+d);draw()},
+    play:function(){st.t=0;st.play=true;draw()},
+    state:function(){return st},
+    forecast:function(){return f.slice()}
   };
 };
 
