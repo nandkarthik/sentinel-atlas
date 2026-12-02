@@ -207,6 +207,8 @@ td code{font-family:var(--font-mono);font-size:.85em;background:var(--code-bg);p
 .lab .tx.s{font-size:11px}
 .lab svg{display:block;width:100%;height:auto}
 .lbtns{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem}
+.ltabs{margin:.9rem 0 .6rem}
+.lpanel[hidden]{display:none}
 :where(#main) a{color:var(--accent);text-decoration-color:var(--accent-soft);text-underline-offset:2px}:where(#main) a:hover{text-decoration-color:var(--accent)}
 .lsep{width:1px;align-self:stretch;background:var(--line);margin:0 .3rem}
 .lk{font-family:var(--font-mono);font-size:.72rem;letter-spacing:.04em;color:var(--ink-faint);margin:0}
@@ -10932,11 +10934,42 @@ var LAB_AT={"sd-numbers":["estimate"],"sd-v-qps":["estimate"],"sd-structures":["
   "sd-v-codec":["codec","gop","dct"],"sd-video":["stream","abrsim"],"sd-v-cdn":["cdn"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"],"sd-ride":["ride","dispatch"],"sd-notify":["push","pushlab"],"sd-comments":["comments","ranklab","pagelab"],"sd-reviews":["reviews","ratinglab","fakelab"]};
 var DRL={codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1};
 function labBlock(n,pre){return [(DRL[n]?"Explore: ":(pre||""))+LABINFO[n][0],'<p>'+LABINFO[n][1]+'</p>'+lab(n)]}
+/* The same lab used to sit on several pages. Each lab lives on one page; the others point to it. */
+var LAB_ALSO={"sd-v-qps":{estimate:"sd-numbers"},"sd-v-dynamo":{ring:"sd-structures",quorum:"sd-consistency"},"sd-w-kv":{ring:"sd-structures",quorum:"sd-consistency"},
+  "sd-async":{pc:"sd-v-queue"},"sd-reliability":{breaker:"sd-v-fault"},"sd-l-lru":{lru:"sd-v-cache",lfu:"sd-v-cache"},"sd-w-crawler":{bloom:"sd-ds-hash"},
+  "sd-l-concurrency":{race:"sd-conpar",deadlock:"sd-conpar"}};
+function labTabs(items){
+  return '<div class="lbtns ltabs" role="group" aria-label="Choose a view">'+items.map(function(it,i){return '<button type="button" data-lt="'+it.id+'" aria-pressed="'+(i===0)+'">'+it.label+'</button>'}).join("")+'</div>'
+    +items.map(function(it,i){return '<div class="lpanel" data-lp="'+it.id+'"'+(i?' hidden':'')+'>'+it.html+'</div>'}).join("");
+}
 DOCS.forEach(function(d){
   var L=LAB_AT[d[0]];if(!L)return;
-  var bl=typeof d[3]==="string"?d[4]:d[3];
-  var at=1;bl.forEach(function(b,i){if(/^Animation/.test(b[0])) at=i+1});
-  L.slice().reverse().forEach(function(n){bl.splice(at,0,labBlock(n,"Try it: "))});
+  var bl=typeof d[3]==="string"?d[4]:d[3],also=LAB_ALSO[d[0]]||{},here=[],links=[];
+  L.forEach(function(n){if(also[n]) links.push(n); else here.push(n)});
+  var anims=[],rest=[],first=-1;
+  bl.forEach(function(b,i){if(/^Animation/.test(b[0])){if(first<0) first=rest.length;anims.push(b)} else rest.push(b)});
+  var items=[];
+  anims.forEach(function(b,i){items.push({id:"a"+i,label:b[0].replace(/^Animations?:?\s*/,"")||"Animation",html:b[1]})});
+  here.forEach(function(n){var info=LABINFO[n];items.push({id:n,label:DRL[n]?"Look inside":info[0].split(":")[0],html:'<p><b>'+info[0]+'.</b> '+info[1]+'</p>'+lab(n)})});
+  var out=[];
+  if(items.length>1||anims.length){
+    var title=anims.length?(anims.length>1?"Animations and labs":"Animation and labs: "+anims[0][0].replace(/^Animation:?\s*/,"")):"Try it";
+    if(!anims.length&&here.length===1) title="Try it: "+LABINFO[here[0]][0];
+    var html=items.length>1?labTabs(items):items[0].html;
+    if(anims.length===1&&here.length===0) title=anims[0][0];
+    out=[[title,html]];
+  }
+  else if(here.length){out=[labBlock(here[0],"Try it: ")]}
+  if(links.length) out.push(["Try it elsewhere",ul(links.map(function(n){var t=also[n];return "<b>"+LABINFO[n][0].split(":")[0]+".</b> "+LABINFO[n][1]+" It lives on <a href='#"+t+"'>"+t+"</a>."}))]);
+  var at=first>=0?first:Math.min(1,rest.length);
+  var res=rest.slice(0,at).concat(out,rest.slice(at));
+  bl.length=0;res.forEach(function(b){bl.push(b)});
+});
+document.addEventListener("click",function(e){
+  var b=e.target.closest?e.target.closest("button[data-lt]"):null;if(!b) return;
+  var strip=b.parentNode,host=strip.parentNode,id=b.getAttribute("data-lt");
+  strip.querySelectorAll("button[data-lt]").forEach(function(x){x.setAttribute("aria-pressed",x===b?"true":"false")});
+  host.querySelectorAll(".lpanel").forEach(function(pn){if(pn.parentNode===host) pn.hidden=pn.getAttribute("data-lp")!==id});
 });
 var LABTAG={maps:"open tiles, search, routing, traffic and data",routelab:"Dijkstra vs A* vs bidirectional vs CH on a road map",zoomlab:"zoom to tile level, stretch and tiles per screen",ride:"open locations, matching, trips and surge",push:"open API, queues, tokens, APNs, FCM and the phone",comments:"open API, moderation, database, ranker, read path and counters",reviews:"open API, integrity, database, aggregates, ranker and read path",ratinglab:"simple, weighted and Wilson rating scores",fakelab:"fake-review signals, a risk line and its mistakes",ranklab:"newest, net, percent, Wilson and hot ordering",pagelab:"offset paging repeats and skips; cursor paging does not",pushlab:"what a phone that is off gets: iPhone vs Android",dispatch:"straight line vs road time vs batch matching",tilemath:"place and zoom to tile name, quadkey and scale",search:"open ingest, index, shards, query and ranker",invidx:"type a query, see postings, AND/OR and BM25",shardtail:"why more shards means more slow queries",stream:"open the transcoder, CDN and player, level by level",cdn:"edge, regional cache, shield and origin",abrsim:"network, player rule, buffer and stalls",estimate:"QPS, storage and bandwidth with the math shown",ring:"add and remove nodes, count the keys that move",quorum:"N, R, W and stale reads",rate:"token bucket vs fixed window",lru:"LRU vs FIFO vs LFU on the same accesses",lfu:"scans, popularity shifts and loops: who wins",raft:"elections, replication, partitions and quorum loss",codec:"open the encoder and decoder, level by level",gop:"keyframes, B-frames, seek and delay",dct:"DCT, quantization and quality on a block",lb:"round robin vs least connections",heap:"push, pop, sift up and down",sort:"compares and swaps, step by step",bsearch:"halve the range; lower bound",window:"two pointers and sliding windows",dp:"edit distance table",topk:"size-k heap and running median",topo:"Kahn vs DFS, cycle detection",grid:"draw walls, BFS vs DFS",mono:"next greater, largest rectangle",mst:"Kruskal vs Prim",dijkstra:"priority queue, nearest first",queens:"N-Queens backtracking",race:"lost updates, locks and async",deadlock:"lock order, waiting cycles, try-lock",pc:"backpressure vs dropping vs unbounded",breaker:"closed, open, half-open",retry:"backoff, jitter and retry storms",bloom:"bits, hashes and false positives",hashmap:"chaining vs probing, load factor and resize"};
 var LAB_HOME={};
