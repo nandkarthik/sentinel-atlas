@@ -4546,14 +4546,8 @@ var DOCS=[
 ]],
 
 ["sd-reliability","Reliability & resilience","rate limiting, retries, failover, backups",[
-  ["Rate limiting algorithms",
-    table(["Algorithm","How it works","Trade-off"],[
-      ["Token bucket","Bucket refills at a steady rate; each request takes a token; allows bursts up to bucket size","Common and flexible (used by many APIs)"],
-      ["Leaky bucket","Requests queue and leave at a fixed rate","Smooth output; no bursts"],
-      ["Fixed window","Count requests per clock window","Simple; can allow 2&times; the limit across a boundary"],
-      ["Sliding window log","Store each request time, count those in the last window","Exact; uses more memory"],
-      ["Sliding window counter","Blend the current and previous window counts","Cheap and close to exact"]
-    ])+'<p>Keep the counters in a shared store such as Redis (atomic <code>INCR</code> with expiry) so every server enforces the same limit. Key by user, API key or IP.</p>'],
+  ["Rate limiting",
+    '<p>The six algorithms (token bucket, leaky bucket, fixed window, sliding log, two windows and the concurrency cap), where to enforce them, the Redis script, the 429 reply and the hard cases are on one page, with an animation, a drill-down and a lab: <a href="#sd-v-rate">Rate limiting</a>.</p>'],
   ["Retries, timeouts and backoff",
     ul([
       "Always set a <b>timeout</b>. A call with none can hang a thread forever.",
@@ -4667,7 +4661,7 @@ var DOCS=[
   ["Problem, core idea, key pieces",
     table(["Design","Core idea","Key components and techniques"],[
       ["URL shortener","Map a short code to a long URL","Base62 of a unique ID (7 chars &asymp; 3.5 trillion codes), key-value store, cache, 301 (cached) vs 302 (countable) redirect"],
-      ["Rate limiter","Count requests per client and refuse extras","Token bucket in Redis, at the gateway, return 429"],
+      ["Rate limiter","Count requests per client and refuse extras","Token bucket in Redis, at the gateway, return 429 with Retry-After; see <a href='#sd-v-rate'>Rate limiting</a>"],
       ["Pastebin","Store text by ID, expire it","Object storage for content, database for metadata and expiry, cleanup job, CDN"],
       ["News feed / Twitter","Build each user&rsquo;s timeline","Fan-out on write (precompute feeds) vs on read; hybrid for celebrities; cache the feed; cursor pagination"],
       ["Chat (WhatsApp)","Deliver messages in order, in real time","WebSocket gateways, per-conversation ordering, a message store (Cassandra), offline queue and push, presence service"],
@@ -4836,14 +4830,7 @@ DOCS.unshift(
       ["Rendezvous (HRW) hashing","Pick the node with the highest hash(key, node)","Same goal as the ring, simpler, no virtual nodes"]
     ])],
   ["Limiting how many get in",
-    table(["Algorithm","How it works","Pick it when"],[
-      ["Token bucket","Tokens refill at a steady rate; a request takes one","Allow bursts, cap the average (most APIs)"],
-      ["Leaky bucket","Queue drains at a fixed rate","Smooth, constant output"],
-      ["Fixed window counter","Count per clock window","Simple and cheap; boundary can double the burst"],
-      ["Sliding window log","Keep timestamps, count the last window","Exact limits; more memory"],
-      ["Sliding window counter","Weighted blend of two windows","Cheap and almost exact"],
-      ["Concurrency limit","Cap requests in flight","Protect a slow dependency"]
-    ])],
+    '<p>Token bucket, leaky bucket, fixed window, sliding log, two windows and the concurrency cap are compared on <a href="#sd-v-rate">Rate limiting</a>, with a lab that runs all six on the same traffic.</p>'],
   ["Ordering and scheduling work",
     table(["Algorithm","How it works","Pick it when"],[
       ["FIFO","First in, first out","Default fairness"],
@@ -5096,21 +5083,6 @@ VIS.cache=function(){
   b+=gt(T(20,236,"Request 1: key is in the cache.","s"),0,30,9);
   b+=gt(T(20,236,"Request 2: not in the cache, so the app reads the database and fills the cache.","s"),30,100,9);
   return SV(252,"Cache-aside: a hit is answered from memory; a miss reads the database and then fills the cache",b);
-};
-
-VIS.rate=function(){
-  var b=B(20,100,80,40,"Clients")+B(480,100,80,40,"API","allowed","ok");
-  b+='<rect class="nd acc" x="215" y="60" width="130" height="120" rx="6"/>'+T(280,80,"Token bucket","b","middle");
-  [235,259,283,307,331].forEach(function(cx,i){
-    var c='<circle class="tok" cx="'+cx+'" cy="130" r="8"/>';
-    b+=i===0?c:gt(c,i*20,98,6);
-  });
-  b+=T(280,166,"refill 10 / s","s","middle");
-  b+=L("M100 120 L215 120")+L("M345 120 L480 120");
-  b+=pk("M100 120 L480 120",1.6,0,"ok")+pk("M100 120 L480 120",1.6,0.8,"ok");
-  b+=pk("M100 132 L200 132 L200 214",1.6,0.4,"bad")+pk("M100 132 L200 132 L200 214",1.6,1.2,"bad");
-  b+=T(200,236,"429 Too Many Requests","b bad","middle")+T(200,252,"client retries later (Retry-After)","s","middle");
-  return SV(268,"Token bucket rate limiter: a request that finds a token is allowed, requests over the limit are rejected with 429",b);
 };
 
 VIS.qps=function(){
@@ -5906,22 +5878,104 @@ DOCS.push(
       "Watch the hit ratio and evictions; a falling hit ratio means the cache is too small or the keys are wrong."
     ])]
 ]],
-["sd-v-rate","Rate limiting","token bucket, 429, where to enforce","rate",[
-  ["Animation: token bucket",vis("rate")],
-  ["Pick: algorithm",
-    table(["Need","Pick","Why"],[
-      ["Allow bursts, cap the average","Token bucket","Most APIs use it"],
-      ["Smooth, constant outflow","Leaky bucket","Protects a fixed-rate backend"],
-      ["Simple and cheap","Fixed window","Can double the burst at a window edge"],
-      ["Accurate limit","Sliding window log or counter","More memory or a small approximation"]
+["sd-v-rate","Rate limiting","token bucket, leaky bucket, windows, 429, Redis","rate",[
+  ["Animation: how a rate limiter works",vis("rate")],
+  ["The idea",
+    '<p>A rate limiter answers one question for every request: <b>has this caller already used its share?</b> If not, the request goes on; if so, it is refused at once with <code>429 Too Many Requests</code>. It protects the service from a flood, a buggy client or one greedy customer, and it keeps the cost of a refusal far below the cost of the work.</p>'
+    +ul([
+      "<b>Who</b> is counted: a user, an API key, an IP address, a customer, or a mix.",
+      "<b>What</b> is counted: requests, bytes, or a cost weight for each kind of call.",
+      "<b>How long</b> is the period: a second, a minute, a day.",
+      "<b>How</b> it is counted: the algorithm, which decides how bursts are treated and how much memory each key needs."
     ])],
-  ["How to run it",
+  ["Six algorithms",
+    table(["Algorithm","How it works","Bursts","Memory per key","Watch out"],[
+      ["Token bucket","A bucket of tokens refills at the rate; a request spends one","Allowed, up to the bucket size","2 numbers: tokens and last refill time","Passes burst plus one second of refill; pick both numbers on purpose"],
+      ["Leaky bucket","Requests wait in a queue that drains at a fixed rate; a full queue drops","Smoothed, not passed","Queue and 1 time","Requests wait in line; the queue adds delay"],
+      ["Fixed window","One counter per clock window; reset at the edge","Doubles at a window edge","1 counter","Up to twice the limit within a moment at the boundary"],
+      ["Sliding window log","Keep the time of every request; count those in the last window","None above the limit","1 time for each request","Memory grows with the limit; the heaviest to store"],
+      ["Two windows (sliding counter)","Blend the previous and current window: previous &times; share + current","Close to the limit","2 counters","Assumes the old requests were evenly spread: a small error"],
+      ["Concurrency limit","Count requests in progress; refuse when at the cap","Capped by work in flight","1 counter","Needs cleanup if a server dies mid-request; limits work, not rate"]
+    ])+'<p>In the &ldquo;Rate limiter lab&rdquo; tab above, all six run on the same traffic: press <b>Edge burst</b> and see that the fixed window passes twice the limit, the sliding log and two windows do not, and the token bucket spends its burst.</p>'],
+  ["Pick one",
+    table(["Need","Pick","Why"],[
+      ["Allow bursts, cap the average","Token bucket","Most public APIs use it; a client can save up a burst"],
+      ["Smooth, constant outflow","Leaky bucket","Protects a back-end that runs at a fixed speed (NGINX <code>limit_req</code> works this way)"],
+      ["Simple and cheap","Fixed window","One counter; accept the edge burst"],
+      ["Exact limit, small numbers","Sliding window log","Perfect, but one entry per request"],
+      ["Accurate and cheap at scale","Two windows","Nearly exact for the cost of 2 counters"],
+      ["Protect a slow dependency","Concurrency limit","Slows down automatically when the back-end slows"]
+    ])+'<p>Public examples: AWS API Gateway documents a token bucket; Stripe describes a token bucket per user together with a concurrency limiter and load shedders.</p>'],
+  ["Where to enforce it",
+    table(["Layer","What it knows","Good for","Limit"],[
+      ["CDN, WAF, edge","Only the IP and the path","Floods and bots before they reach you; see <a href='#sd-v-cdn'>CDN</a>","Cannot see the user or the plan"],
+      ["API gateway","User, key, plan, route","The main, fair, per-customer limit","One more hop; must be fast and available"],
+      ["Service","The work being done","Expensive calls, concurrency caps, per-tenant database limits","Work has already arrived"],
+      ["Client library","What the server told it","Waiting for Retry-After, backoff with jitter; see <a href='#sd-retry'>retries</a>","Cannot be trusted; helps good clients only"]
+    ])+'<p>Use more than one layer: a coarse limit at the edge, the real one at the gateway and a concurrency cap in front of the costly work.</p>'],
+  ["Counters in a cluster (Redis)",
     ul([
-      "Enforce at the <b>API gateway</b> or load balancer, keyed by user, API key or IP.",
-      "Keep counters in <b>Redis</b> (atomic <code>INCR</code> with expiry, or a Lua script) so every server shares the count.",
-      "Reply <code>429 Too Many Requests</code> with a <code>Retry-After</code> header.",
-      "Use several tiers: per second for bursts, per day for quotas, and stricter limits on expensive endpoints."
-    ])]
+      "With N gateways, counting in each one's memory allows N times the limit. Put the counters in a <b>shared store</b>, usually Redis, so there is one count per key.",
+      "A <b>fixed window</b> is one <code>INCR</code> on a key such as <code>user42:search:1700000012</code> plus an expiry, so old windows vanish.",
+      "A <b>token bucket</b> needs a read, a refill and a write. Do them in one <b>Lua script</b>: Redis runs a script without interleaving other commands, so two gateways cannot both take the last token.",
+      "Take the time from Redis (<code>TIME</code>) inside the script on modern Redis, so every gateway uses the same clock.",
+      "Spread keys over many nodes by hash; a key lives on one node, so its count stays exact. See <a href='#sd-structures'>consistent hashing</a>."
+    ])+codeBlk([
+      "-- KEYS[1] bucket key   ARGV: now(seconds) rate capacity cost",
+      "local d = redis.call('HMGET', KEYS[1], 'tokens', 'ts')",
+      "local now, rate, cap, cost = tonumber(ARGV[1]), tonumber(ARGV[2]), tonumber(ARGV[3]), tonumber(ARGV[4])",
+      "local tokens = tonumber(d[1]) or cap",
+      "local ts = tonumber(d[2]) or now",
+      "tokens = math.min(cap, tokens + (now - ts) * rate)",
+      "local ok = 0",
+      "if tokens >= cost then tokens = tokens - cost; ok = 1 end",
+      "redis.call('HSET', KEYS[1], 'tokens', tokens, 'ts', now)",
+      "redis.call('EXPIRE', KEYS[1], math.ceil(cap / rate) * 2)",
+      "return {ok, tokens}"
+    ])+'<p>The key expires after twice the time a bucket needs to refill, so idle users cost nothing. Refilling is worked out on arrival: there is no timer for each bucket.</p>'],
+  ["The 429 reply",
+    table(["Part","What to send","Why"],[
+      ["Status","<code>429 Too Many Requests</code>","Tells every client and tool that this is temporary and caused by the rate"],
+      ["<code>Retry-After</code>","Seconds to wait, or a date","The most useful header: the client knows exactly when to come back"],
+      ["Limit headers","<code>RateLimit-Limit</code>, <code>-Remaining</code>, <code>-Reset</code> (an IETF draft), or the older <code>X-RateLimit-*</code>","Sent on every response so a client can slow down before it is refused"],
+      ["Body","A small JSON with a code such as <code>rate_limited</code>, a message and which limit was hit","A developer can read it at midnight"],
+      ["Client","Wait, add jitter, cap attempts","Without jitter a refused crowd returns together"]
+    ])+'<p>A refused request never ran, so repeating it is safe. A request that timed out may have run, which needs an idempotency key before it is retried.</p>'],
+  ["Hard cases",
+    table(["Case","What goes wrong","Answer"],[
+      ["Clocks that differ","Window edges and refills move between servers","Use the store&rsquo;s own clock inside the script"],
+      ["Read then write","Two gateways both see room for the last request","One atomic step: <code>INCR</code> or a Lua script"],
+      ["Hot key","One customer or one shared IP puts all traffic on one node","Split into sub-counters, or keep a local allowance and top it up in chunks"],
+      ["Counter store down","Every request waits, or every request is blocked","Short timeout and a local fallback limit; fail open for reads, closed for payments and logins"],
+      ["Retry storm","A mass of 429s returns at the same instant","Retry-After plus client jitter; shed the lowest-value traffic first"],
+      ["Shared IP address","An office or a phone network looks like one heavy user","Count by user or key when known; make the IP limit generous"],
+      ["Unequal cost","One export costs as much as 20 reads","Cost weights: spend more tokens for heavy calls"],
+      ["Limits and quotas","A per-second limit and a monthly quota are different promises","Separate rules and separate counters"],
+      ["Spoofed key","A client sends a made-up header to look like someone else","Identify from a verified token; trust forwarded addresses only from your own proxy"],
+      ["New rule hurts customers","A tighter limit refuses real users","Dry run first: log what would be refused, then roll out in steps"]
+    ])],
+  ["Numbers",
+    table(["Item","Math","Result"],[
+      ["Check time","One Redis call inside a data center","about a millisecond, so it can sit in front of every request"],
+      ["Counter","1 key, about 100 bytes","1 million active users is about 100 MB"],
+      ["Token bucket","2 fields in one hash","the same order as a counter"],
+      ["Sliding log","1,000 requests a minute for each user","about 1,000 entries a user: a million users is about a billion entries"],
+      ["Two windows","2 counters for each user","about 2 million counters for a million users"],
+      ["Store capacity","A Redis node handles on the order of 100,000 simple operations a second","Spread keys over nodes; cache locally for very busy keys"]
+    ])+'<p>These are example figures to show the proportions, not measurements of a real system.</p>'],
+  ["Metrics to watch",
+    table(["Metric","Tells you","Healthy","Alert when"],[
+      ["Denied share","Requests answered 429","Small, steady","A jump: attack, broken client or a limit set too low"],
+      ["Limiter latency p99","Time the check adds","About a millisecond","Climbing: a slow or overloaded store"],
+      ["Denied by rule","Which rule says no","A few known rules","One rule suddenly high"],
+      ["Top limited keys","Biggest callers hitting limits","Known heavy users","A new name: abuse, a bug or a customer to talk to"],
+      ["Store errors and timeouts","Failed calls to the counter store","Near zero","Any: the fail-open or fail-closed choice is in use"],
+      ["Fail-open count","Requests allowed because the store was down","Zero","Any: running unprotected"],
+      ["Retry-After obeyed","Clients that wait before retrying","High","Low: clients retry at once"],
+      ["Peak per second","Most requests passed in any second","At or below rate plus burst","Above it: an edge burst or a race"]
+    ])],
+  ["Say it",
+    '<p class="lsay">A rate limiter answers one question for each request: has this caller used its share? The gateway identifies the caller, finds the rule for that key and route, and asks the limiter, which runs one algorithm against a shared counter in a single atomic step, usually a Lua script in Redis. A token bucket lets a burst through and caps the average; a leaky bucket smooths the output through a queue; a fixed window is a cheap counter but can pass twice the limit at the edge; a sliding log is exact but stores every request; two windows is nearly exact with two counters; a concurrency limit caps work in progress. Denied requests get a 429 with Retry-After and limit headers, and good clients back off with jitter. Decide in advance what happens if the counter store is down, keep a local fallback limit, roll new rules out in dry-run mode first, and watch the denied share, the check latency and the top limited keys. Add a coarse limit at the CDN, the real per-customer limit at the gateway and a concurrency cap in front of costly work.</p>']
 ]],
 ["sd-retry","Retries & status codes","client backoff, jitter, which codes to retry, retry storms","retry",[
   ["Animation: backoff with jitter",vis("retry")],
@@ -9497,7 +9551,7 @@ var XGROUPS=[
   ["Reviews & trust",["lab-reviews","lab-ratinglab","lab-fakelab"]],
   ["Search & discovery",["lab-search","lab-invidx","lab-shardtail"]],
   ["Video & media",["lab-stream","lab-cdn","lab-abrsim","lab-codec","lab-gop","lab-dct"]],
-  ["Reliability & traffic",["lab-rate","lab-breaker","lab-retry","lab-pc"]],
+  ["Reliability & traffic",["lab-rate","lab-ratelab","lab-breaker","lab-retry","lab-pc"]],
   ["Data structures",["lab-hashmap","lab-bloom","lab-heap","lab-topk"]],
   ["Algorithms",["lab-sort","lab-bsearch","lab-window","lab-mono","lab-dp","lab-queens","lab-grid","lab-topo","lab-dijkstra","lab-mst"]],
   ["Concurrency",["lab-race","lab-deadlock"]]
@@ -9536,7 +9590,7 @@ var GIST={
 "sd-v-cdn":["Edge copies content near users","Version file names, set Cache-Control","Never cache private data under a shared key"],
 "sd-v-cache":["Hit: answer from memory. Miss: read database, then fill","Always set a TTL, plus jitter","Average = hit% \u00d7 cache + miss% \u00d7 database"],
 "sd-algos":["Token bucket, leaky bucket, windows","Round robin, least connections, consistent hashing","Backoff with jitter, circuit breaker"],
-"sd-v-rate":["Token bucket allows bursts","Counters in Redis, enforce at the gateway","Reply 429 with Retry-After"],
+"sd-v-rate":["Token bucket allows a burst; a fixed window can double it at the edge","Counters in Redis, changed in one atomic step, enforced at the gateway","Reply 429 with Retry-After; decide fail open or closed in advance"],
 "sd-data":["SQL for relations, NoSQL for scale and key access","Replicas for reads, shards for writes","Index what you query; B-tree vs LSM"],
 "sd-v-dynamo":["Partition key picks the partition","Design from access patterns; single table","Avoid hot keys; Scan is a smell"],
 "sd-cap":["During a partition choose consistency or availability","CP refuses. AP answers, maybe stale","No partition: latency vs consistency (PACELC)"],
@@ -10872,12 +10926,127 @@ VIS.reviews=function(){
   return FR(F,3,224,"Reviews: the product page, writing and reading, the summary row, weighted averages, helpfulness, fake signals, review bursts and the integrity funnel");
 };
 
+/* ---- Rate limiter animation: where it sits, token bucket, leaky bucket, fixed window, sliding log, two windows, concurrency, shared counters, the 429 reply ---- */
+VIS.rate=function(){
+  var cap=[
+    "A limiter sits in front of the service and says yes, or 429, before any real work.",
+    "Token bucket: tokens refill steadily, each request spends one, bursts allowed.",
+    "Leaky bucket: requests wait in a queue and leave at a fixed rate; a full queue drops.",
+    "Fixed window: one counter per window, so a burst at the edge doubles the limit.",
+    "Sliding window log: keep a timestamp per request and count the last second exactly.",
+    "Two windows: blend the last two counts, close to exact and cheap.",
+    "Concurrency limit: cap the requests in flight, not the requests per second.",
+    "Many servers must share one counter, kept in Redis and changed in one atomic step.",
+    "A rejection says 429, when to retry and how much is left; use several limits at once."
+  ];
+  var OKF="fill:var(--ok)",BADF="fill:var(--bad)",ACCF="fill:var(--accent)";
+  function dot(x,y,r,f){return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" style="'+f+'"/>'}
+  var F=[],i,s;
+
+  /* 1: where it sits */
+  F.push([
+    B(10,40,100,50,"Client","app, key")
+    +B(190,30,150,70,"Rate limiter","at the gateway","acc")
+    +B(430,40,100,50,"Service","does the work")
+    +AR(112,65,188,65)+AR(342,65,428,65,"ok")+T(385,57,"allowed","s ok","middle")
+    +L("M265 102 V140 H60","bad")+AR(60,140,60,92,"bad")
+    +T(80,134,"429 Too Many Requests","s bad")
+    +T(10,172,"A limit is a rule: who, how many, in what time.","s")
+    +T(10,190,"The limiter decides before any real work is done, so it must be cheap.","s"),cap[0]]);
+
+  /* 2: token bucket */
+  s='<rect class="nd acc" x="200" y="20" width="150" height="110" rx="6"/>'+T(275,40,"Token bucket","b","middle");
+  for(i=0;i<5;i++) s+='<circle class="tok" cx="'+(225+i*25)+'" cy="75" r="9"/>';
+  s+=T(275,112,"holds up to 5 tokens","s","middle");
+  F.push([
+    s+B(10,50,90,40,"Requests")+AR(102,70,198,70)+T(150,62,"take 1","s","middle")
+    +AR(352,70,430,70,"ok")+B(432,50,90,40,"Service")
+    +T(275,148,"refill: 2 tokens a second","s","middle")
+    +T(10,172,"A burst up to the bucket size passes at once; then the rate is the refill rate.","s")
+    +T(10,190,"No token left: 429. State is just a token count and a time.","s"),cap[1]]);
+
+  /* 3: leaky bucket */
+  s='<rect class="nd acc" x="170" y="34" width="170" height="62" rx="6"/>'+T(255,28,"Queue (waits here)","s","middle");
+  for(i=0;i<5;i++) s+=CL(178+i*32,52,28,28,"",i<4?"":"ok");
+  F.push([
+    s+B(10,40,90,50,"Burst","10 at once")+AR(102,65,168,65)
+    +AR(342,65,428,65,"ok")+T(385,57,"2 a second","s","middle")+B(430,40,100,50,"Service","steady")
+    +AR(255,98,255,126,"bad")+T(255,142,"queue full: 429","s bad","middle")
+    +T(10,172,"The output is smooth and constant, whatever the input does.","s")
+    +T(10,190,"Protects a back-end with a fixed speed. Cost: requests wait in line.","s"),cap[2]]);
+
+  /* 4: fixed window */
+  s='<rect class="az" x="40" y="50" width="186" height="60"/><rect class="az" x="226" y="50" width="186" height="60"/>'
+    +L("M226 46 V114","d")
+    +T(133,66,"window 1: 5 of 5","s","middle")+T(319,66,"window 2: 5 of 5","s","middle");
+  for(i=0;i<5;i++) s+=dot(190+i*8,95,3.5,OKF)+dot(232+i*8,95,3.5,OKF);
+  s+=T(40,126,"0 s","s","middle")+T(226,126,"1 s","s","middle")+T(412,126,"2 s","s","middle")
+    +L("M188 134 H268","bad")
+    +T(227,152,"10 requests in 0.2 s: double the limit","b bad","middle");
+  F.push([
+    s+T(10,172,"The limit is 5 a second, yet 10 got through, because the counter resets at the edge.","s")
+    +T(10,190,"Cheap (one counter) but spiky at the edges.","s"),cap[3]]);
+
+  /* 5: sliding window log */
+  s='<rect class="az" x="110" y="54" width="350" height="50"/>'
+    +T(285,48,"the last 1 s before this request","s","middle")
+    +L("M40 104 H600");
+  [[127.5,OKF],[215,OKF],[320,OKF],[355,OKF],[425,OKF]].forEach(function(p){s+=dot(p[0],79,5,p[1])});
+  s+=dot(460,79,6,BADF)+dot(495,79,6,OKF)
+    +T(460,122,"429","s bad","middle")+T(495,122,"ok","s ok","middle");
+  F.push([
+    s+T(20,142,"1.2 s: five stamps in the last second, so the sixth request gets 429.","s")
+    +T(20,160,"1.3 s: the oldest stamp (0.25 s) has aged out, so there is room again.","s")
+    +T(20,182,"Exact, with no edge burst, but it stores one timestamp per request.","s"),cap[4]]);
+
+  /* 6: two windows */
+  F.push([
+    '<rect class="az" x="40" y="52" width="280" height="40"/><rect class="az" x="320" y="52" width="280" height="40"/>'
+    +T(180,34,"previous window: 8","b","middle")+T(460,34,"current window: 3","b","middle")
+    +'<rect x="124" y="46" width="280" height="52" rx="4" style="fill:none;stroke:var(--accent);stroke-width:2"/>'
+    +T(264,118,"the last 1 s: 70% of the previous window, 30% of this one","s","middle")
+    +T(20,146,"estimate = 8 &times; 0.7 + 3 = 8.6, under the limit of 10: allowed","b")
+    +T(20,168,"It assumes the old requests were spread evenly: a small error.","s")
+    +T(20,186,"Two counters per user, close to exact: a good default for a big service.","s"),cap[5]]);
+
+  /* 7: concurrency limit */
+  s='<rect class="nd acc" x="170" y="30" width="200" height="100" rx="6"/>'+T(270,48,"Limit: 3 in flight","b","middle");
+  for(i=0;i<3;i++) s+=CL(182+i*62,62,54,40,"busy","ok");
+  F.push([
+    s+B(10,50,90,40,"Requests")+AR(102,70,168,70)
+    +AR(372,70,448,70,"ok")+B(450,50,100,40,"Service")
+    +AR(270,132,270,140,"bad")+T(270,156,"4th request: 429 or wait","s bad","middle")
+    +T(10,176,"A slot frees when a request finishes, so slow requests lower the throughput.","s")
+    +T(10,194,"Protects a back-end from overload at any rate: good for heavy endpoints.","s"),cap[6]]);
+
+  /* 8: shared counters */
+  F.push([
+    B(10,20,110,40,"Gateway 1")+B(10,76,110,40,"Gateway 2")+B(10,132,110,40,"Gateway 3")
+    +AR(122,40,318,84)+AR(122,96,318,96)+AR(122,152,318,108)
+    +B(320,60,130,70,"Redis","shared counters","acc")
+    +T(470,76,"one atomic step:","b")+T(470,96,"INCR + expiry,","s")+T(470,112,"or a Lua script","s")+T(470,134,"store down: open","s")+T(470,150,"or closed?","s")
+    +T(10,190,"Local counters on each server would allow N times the limit: share one store.","s"),cap[7]]);
+
+  /* 9: the 429 reply */
+  s='<rect class="nd" x="10" y="22" width="300" height="130" rx="6"/>';
+  ["HTTP/1.1 429 Too Many Requests","Retry-After: 12","RateLimit-Limit: 100","RateLimit-Remaining: 0","RateLimit-Reset: 12",'{"error":"rate_limited"}'].forEach(function(t,k){s+=T(20,42+k*18,t,"s")});
+  F.push([
+    s+T(340,30,"Several limits at once","b")
+    +T(340,52,"per second: stops bursts","s")+T(340,70,"per minute: stops abuse","s")+T(340,88,"per day: the quota","s")
+    +T(340,106,"per endpoint: guards costly calls","s")+T(340,124,"per key, user, or IP","s")
+    +T(10,176,"Tell the client when to retry; clients back off with jitter.","s")
+    +T(10,194,"Rejecting early is cheap; the work it protects is not.","s"),cap[8]]);
+
+  return FR(F,3,224,"Rate limiting: where the limiter sits, token bucket, leaky bucket, fixed window, sliding window log, two windows, concurrency limit, a shared counter store and the 429 reply");
+};
+
 function lab(n){return '<div class="lab" data-lab="'+n+'"></div>'}
 var LABINFO={
   estimate:["Back-of-envelope estimator","Pick a preset or type your own numbers. Every result shows its math, so you can say it out loud."],
   ring:["Consistent hashing ring","Add or remove a node and see how few keys move compared with hash mod N. Raise the virtual nodes to even out the load."],
   quorum:["Quorum reads and writes (N, R, W)","Click a replica to take it down. Write, then read: when R + W &le; N, a read can miss the newest value."],
-  rate:["Rate limiter","Send single requests or bursts; a request that finds no token gets 429. Switch to fixed window and burst on both sides of a window edge to get twice the limit through."],
+  rate:["Inside a rate limiter","Start with the whole path, then open the gateway, the rules, the algorithms, the counter store or the 429 reply. Each level steps through what happens and lists the metrics to watch."],
+  ratelab:["Rate limiter lab: six algorithms","Send single requests, a burst of 10 or a burst that straddles a window edge, and watch six algorithms decide on the same traffic. Compare what each accepts, refuses and lets through in any second."],
   lru:["LRU cache","Click keys to access them and watch what gets evicted. The table runs the same sequence through FIFO and LFU."],
   lb:["Load balancer","One server is slow. Round robin keeps feeding it and its queue grows; least connections routes around it. Take a server down to see a health check pull it."],
   heap:["Heap playground","Push your own numbers and pop the minimum. The steps list every sift-up and sift-down swap."],
@@ -10926,13 +11095,13 @@ var LABINFO={
   queens:["N-Queens backtracking","Place queens row by row; when a row has no safe column, undo the last choice. Raise N to see how fast the work grows."]
 };
 var LAB_AT={"sd-numbers":["estimate"],"sd-v-qps":["estimate"],"sd-structures":["ring"],"sd-v-dynamo":["ring","quorum"],"sd-w-kv":["ring","quorum"],
-  "sd-consistency":["quorum","raft"],"sd-v-rate":["rate"],"sd-v-cache":["lru","lfu"],"sd-l-lru":["lru","lfu"],"sd-v-lb":["lb"],"sd-ds-heap":["heap"],
+  "sd-consistency":["quorum","raft"],"sd-v-rate":["rate","ratelab"],"sd-v-cache":["lru","lfu"],"sd-l-lru":["lru","lfu"],"sd-v-lb":["lb"],"sd-ds-heap":["heap"],
   "sd-al-sort":["sort"],"sd-al-bsearch":["bsearch"],"sd-al-twoptr":["window"],"sd-al-dp":["dp"],"sd-al-dijkstra":["dijkstra"],"sd-al-backtrack":["queens"],
   "sd-al-heap":["topk"],"sd-al-topo":["topo"],"sd-al-grid":["grid"],"sd-al-mono":["mono"],"sd-al-mst":["mst"],"sd-conpar":["race","deadlock"],"sd-l-concurrency":["race","deadlock"],
   "sd-v-queue":["pc"],"sd-async":["pc"],"sd-reliability":["breaker"],"sd-v-fault":["breaker"],"sd-retry":["retry"],
   "sd-ds-hash":["hashmap","bloom"],"sd-w-crawler":["bloom"],
   "sd-v-codec":["codec","gop","dct"],"sd-video":["stream","abrsim"],"sd-v-cdn":["cdn"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"],"sd-ride":["ride","dispatch"],"sd-notify":["push","pushlab"],"sd-comments":["comments","ranklab","pagelab"],"sd-reviews":["reviews","ratinglab","fakelab"]};
-var DRL={codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1};
+var DRL={codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1};
 function labBlock(n,pre){return [(DRL[n]?"Explore: ":(pre||""))+LABINFO[n][0],'<p>'+LABINFO[n][1]+'</p>'+lab(n)]}
 /* The same lab used to sit on several pages. Each lab lives on one page; the others point to it. */
 var LAB_ALSO={"sd-v-qps":{estimate:"sd-numbers"},"sd-v-dynamo":{ring:"sd-structures",quorum:"sd-consistency"},"sd-w-kv":{ring:"sd-structures",quorum:"sd-consistency"},
@@ -10971,7 +11140,7 @@ document.addEventListener("click",function(e){
   strip.querySelectorAll("button[data-lt]").forEach(function(x){x.setAttribute("aria-pressed",x===b?"true":"false")});
   host.querySelectorAll(".lpanel").forEach(function(pn){if(pn.parentNode===host) pn.hidden=pn.getAttribute("data-lp")!==id});
 });
-var LABTAG={maps:"open tiles, search, routing, traffic and data",routelab:"Dijkstra vs A* vs bidirectional vs CH on a road map",zoomlab:"zoom to tile level, stretch and tiles per screen",ride:"open locations, matching, trips and surge",push:"open API, queues, tokens, APNs, FCM and the phone",comments:"open API, moderation, database, ranker, read path and counters",reviews:"open API, integrity, database, aggregates, ranker and read path",ratinglab:"simple, weighted and Wilson rating scores",fakelab:"fake-review signals, a risk line and its mistakes",ranklab:"newest, net, percent, Wilson and hot ordering",pagelab:"offset paging repeats and skips; cursor paging does not",pushlab:"what a phone that is off gets: iPhone vs Android",dispatch:"straight line vs road time vs batch matching",tilemath:"place and zoom to tile name, quadkey and scale",search:"open ingest, index, shards, query and ranker",invidx:"type a query, see postings, AND/OR and BM25",shardtail:"why more shards means more slow queries",stream:"open the transcoder, CDN and player, level by level",cdn:"edge, regional cache, shield and origin",abrsim:"network, player rule, buffer and stalls",estimate:"QPS, storage and bandwidth with the math shown",ring:"add and remove nodes, count the keys that move",quorum:"N, R, W and stale reads",rate:"token bucket vs fixed window",lru:"LRU vs FIFO vs LFU on the same accesses",lfu:"scans, popularity shifts and loops: who wins",raft:"elections, replication, partitions and quorum loss",codec:"open the encoder and decoder, level by level",gop:"keyframes, B-frames, seek and delay",dct:"DCT, quantization and quality on a block",lb:"round robin vs least connections",heap:"push, pop, sift up and down",sort:"compares and swaps, step by step",bsearch:"halve the range; lower bound",window:"two pointers and sliding windows",dp:"edit distance table",topk:"size-k heap and running median",topo:"Kahn vs DFS, cycle detection",grid:"draw walls, BFS vs DFS",mono:"next greater, largest rectangle",mst:"Kruskal vs Prim",dijkstra:"priority queue, nearest first",queens:"N-Queens backtracking",race:"lost updates, locks and async",deadlock:"lock order, waiting cycles, try-lock",pc:"backpressure vs dropping vs unbounded",breaker:"closed, open, half-open",retry:"backoff, jitter and retry storms",bloom:"bits, hashes and false positives",hashmap:"chaining vs probing, load factor and resize"};
+var LABTAG={maps:"open tiles, search, routing, traffic and data",routelab:"Dijkstra vs A* vs bidirectional vs CH on a road map",zoomlab:"zoom to tile level, stretch and tiles per screen",ride:"open locations, matching, trips and surge",push:"open API, queues, tokens, APNs, FCM and the phone",comments:"open API, moderation, database, ranker, read path and counters",reviews:"open API, integrity, database, aggregates, ranker and read path",ratinglab:"simple, weighted and Wilson rating scores",fakelab:"fake-review signals, a risk line and its mistakes",ranklab:"newest, net, percent, Wilson and hot ordering",pagelab:"offset paging repeats and skips; cursor paging does not",pushlab:"what a phone that is off gets: iPhone vs Android",dispatch:"straight line vs road time vs batch matching",tilemath:"place and zoom to tile name, quadkey and scale",search:"open ingest, index, shards, query and ranker",invidx:"type a query, see postings, AND/OR and BM25",shardtail:"why more shards means more slow queries",stream:"open the transcoder, CDN and player, level by level",cdn:"edge, regional cache, shield and origin",abrsim:"network, player rule, buffer and stalls",estimate:"QPS, storage and bandwidth with the math shown",ring:"add and remove nodes, count the keys that move",quorum:"N, R, W and stale reads",rate:"open the gateway, rules, algorithms, counter store and 429 reply",ratelab:"six algorithms on the same traffic: bursts, window edges, 429",lru:"LRU vs FIFO vs LFU on the same accesses",lfu:"scans, popularity shifts and loops: who wins",raft:"elections, replication, partitions and quorum loss",codec:"open the encoder and decoder, level by level",gop:"keyframes, B-frames, seek and delay",dct:"DCT, quantization and quality on a block",lb:"round robin vs least connections",heap:"push, pop, sift up and down",sort:"compares and swaps, step by step",bsearch:"halve the range; lower bound",window:"two pointers and sliding windows",dp:"edit distance table",topk:"size-k heap and running median",topo:"Kahn vs DFS, cycle detection",grid:"draw walls, BFS vs DFS",mono:"next greater, largest rectangle",mst:"Kruskal vs Prim",dijkstra:"priority queue, nearest first",queens:"N-Queens backtracking",race:"lost updates, locks and async",deadlock:"lock order, waiting cycles, try-lock",pc:"backpressure vs dropping vs unbounded",breaker:"closed, open, half-open",retry:"backoff, jitter and retry storms",bloom:"bits, hashes and false positives",hashmap:"chaining vs probing, load factor and resize"};
 var LAB_HOME={};
 Object.keys(LAB_AT).forEach(function(t){LAB_AT[t].forEach(function(n){(LAB_HOME[n]=LAB_HOME[n]||[]).push(t)})});
 (function(){
@@ -11472,75 +11641,6 @@ LABS.quorum=function(el){
 };
 
 // Rate limiter: token bucket and fixed window
-LABS.rate=function(el){
-  var st={algo:"bucket",cap:5,rate:2,rps:0,tok:5,ws:0,wc:0,t:0,next:0,ok:0,no:0,log:[]};
-  var NOTE={bucket:"Each request spends a token; tokens refill at a steady rate up to the bucket size. A burst up to the bucket size passes, then traffic is held to the refill rate.",
-    window:"Counts requests in each 1-second window and resets at the edge. Burst just before the bar fills and again just after: twice the limit gets through in a moment."};
-  el.innerHTML='<div class="lbtns" role="group" aria-label="Algorithm"><button type="button" data-al="bucket" aria-pressed="true">Token bucket</button><button type="button" data-al="window" aria-pressed="false">Fixed window</button></div>'
-    +lxRange("cap","Bucket size (burst)",1,20,1,5)
-    +'<div class="lrate">'+lxRange("rate","Refill (tokens / s)",0.5,10,0.5,2)+'</div>'
-    +lxRange("rps","Steady traffic (req / s)",0,10,0.5,0)
-    +'<div class="lbtns"><button type="button" data-a="one">Send 1</button><button type="button" data-a="burst">Burst 10</button><button type="button" data-a="reset">Reset</button></div>'
-    +'<div class="lmeter"></div><div class="ltl"></div><p class="lmsg"></p><p class="lk lnote"></p>';
-  function roll(){var w=Math.floor(st.t);if(w!==st.ws){st.ws=w;st.wc=0}}
-  function send(){
-    var ok;
-    if(st.algo==="bucket"){ok=st.tok>=1;if(ok) st.tok-=1}
-    else{roll();ok=st.wc<st.cap;if(ok) st.wc++}
-    if(ok) st.ok++; else st.no++;
-    st.log.push([st.t,ok]);
-  }
-  function step(dt){
-    st.t+=dt;
-    if(st.algo==="bucket") st.tok=Math.min(st.cap,st.tok+st.rate*dt); else roll();
-    if(st.rps>0){if(!st.next) st.next=st.t;while(st.next<=st.t){send();st.next+=1/st.rps}} else st.next=0;
-    while(st.log.length&&st.log[0][0]<st.t-10) st.log.shift();
-    draw();
-  }
-  function draw(){
-    var m="",i;
-    if(st.algo==="bucket"){
-      for(i=0;i<st.cap;i++){var f=Math.round(Math.max(0,Math.min(1,st.tok-i))*100);m+='<i class="tokn" style="background:linear-gradient(to top,var(--accent) '+f+'%,transparent '+f+'%)"></i>'}
-      m='<p class="lk">Tokens <b>'+st.tok.toFixed(1)+'</b> of '+st.cap+'</p><div class="toks" aria-hidden="true">'+m+'</div>';
-    } else {
-      for(i=0;i<st.cap;i++) m+='<i class="tokn'+(i<st.wc?" used":"")+'"></i>';
-      var left=1-(st.t-Math.floor(st.t));
-      m='<p class="lk">This window: <b>'+st.wc+'</b> of '+st.cap+' used, resets in '+left.toFixed(1)+' s</p><div class="toks" aria-hidden="true">'+m+'</div><div class="lbar"><i style="width:'+((1-left)*100).toFixed(0)+'%"></i></div>';
-    }
-    el.querySelector(".lmeter").innerHTML=m;
-    var W=600,H=86,base=H-20,bins={},s="",b,q;
-    st.log.forEach(function(r){var k=Math.floor((st.t-r[0])/0.25);var c=bins[k]||(bins[k]=[0,0]);c[r[1]?0:1]++});
-    if(st.algo==="window") for(q=Math.ceil(st.t-10);q<=st.t;q++){var xx=(W-(st.t-q)/10*W).toFixed(1);s+='<line class="ln d" x1="'+xx+'" y1="6" x2="'+xx+'" y2="'+base+'"/>'}
-    for(b in bins){
-      var x=W-(+b+1)*15,c=bins[b],hOk=Math.min(c[0]*6,60),hNo=Math.min(c[1]*6,60-hOk);
-      if(hOk) s+='<rect class="bw" x="'+(x+2)+'" y="'+(base-hOk)+'" width="11" height="'+hOk+'"/>';
-      if(hNo) s+='<rect class="bw bad" x="'+(x+2)+'" y="'+(base-hOk-hNo)+'" width="11" height="'+hNo+'"/>';
-    }
-    s+='<line class="ln" x1="0" y1="'+base+'" x2="'+W+'" y2="'+base+'"/>'+T(0,H-5,"10 s ago","s")+T(W/2,H-5,"green: allowed · red: 429","s","middle")+T(W,H-5,"now","s","end");
-    el.querySelector(".ltl").innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Requests over the last 10 seconds">'+s+'</svg>';
-    el.querySelector(".lmsg").innerHTML='Allowed <b>'+st.ok+'</b> · Rejected with 429 <b>'+st.no+'</b>';
-  }
-  function setAlgo(a){
-    st.algo=a;st.tok=st.cap;st.wc=0;roll();
-    el.querySelector(".lrate").hidden=a!=="bucket";
-    el.querySelector('[data-k="cap"]').previousElementSibling.textContent=a==="bucket"?"Bucket size (burst)":"Limit per 1 s window";
-    el.querySelector(".lnote").textContent=NOTE[a];
-  }
-  lxBind(el,st,function(k){if(k==="cap") st.tok=Math.min(st.tok,st.cap);if(k==="rps") st.next=0;draw()});
-  el.addEventListener("click",function(e){
-    var b=e.target.closest("button");if(!b) return;
-    var al=b.getAttribute("data-al"),a=b.getAttribute("data-a");
-    if(al){lxPress(el,"[data-al]",b);setAlgo(al)}
-    else if(a==="one") send();
-    else if(a==="burst") for(var i=0;i<10;i++) send();
-    else if(a==="reset"){st.ok=st.no=0;st.log=[];st.tok=st.cap;st.wc=0}
-    else return;
-    draw();
-  });
-  setAlgo("bucket");draw();
-  lxTick(el,step);
-};
-
 // LRU cache, with FIFO and LFU on the same sequence
 LABS.lru=function(el){
   var KEYS="ABCDEF".split(""),st={cap:3,seq:"ABCABDAEB".split("")};
@@ -16735,6 +16835,370 @@ LABS.fakelab=function(el){
   });
   el.__api={score:score,stats:stats,st:st,draw:draw,RV:RV};
   draw();
+};
+
+/* ---- Rate limiter drill-down ---- */
+DRILL.rate={
+  crumb:"Rate limiter",h:252,label:"A rate limiter: client, edge, gateway, rules, algorithm, counter store, service, rejection reply, rule config and the client library",
+  summary:"A request passes the edge, then the gateway asks the limiter. The limiter finds the rule for this key and route, runs one algorithm against a shared counter, and answers allow or deny. Allowed requests go on to the service; denied ones get a 429 with a Retry-After. Click any box with an arrow to open it.",
+  nodes:[
+    {id:"client",x:8,y:22,w:112,h:46,t:"Client",sub:"app, API key",note:"Sends requests as fast as its code runs, with a key, a token or just an IP address. A well-behaved client reads the limit headers, slows down before it is told to, and backs off when it gets a 429."},
+    {id:"edge",x:134,y:22,w:112,h:46,t:"Edge, CDN",sub:"WAF, per IP",cls:"acc",note:"The first, coarse limit. A CDN or web application firewall (WAF) near the user can cap one IP address and block obvious floods before they cost the gateway anything. It does not know the user or the plan, so it cannot do the fair, per-customer limit. See <a href='#sd-v-cdn'>how a CDN works</a>."},
+    {id:"gw",x:260,y:22,w:112,h:46,t:"Gateway",sub:"asks limiter",cls:"acc",go:"gw",note:"The front door of the API. It knows who the caller is, asks the limiter whether to proceed, and either forwards the request or answers 429. Open it to see the steps and the failure choices."},
+    {id:"rules",x:386,y:22,w:112,h:46,t:"Rules",sub:"who, how many",cls:"acc",go:"rules",note:"Which limit applies to this request: the key (user, API key, IP, customer), the route, the plan and the numbers. Open it to see how rules are chosen and rolled out."},
+    {id:"algo",x:512,y:22,w:112,h:46,t:"Algorithm",sub:"count or spend",cls:"acc",go:"algo",note:"The counting method: fixed window, sliding log, two windows, token bucket, leaky bucket or a concurrency cap. Open it to compare them."},
+    {id:"resp",x:134,y:98,w:112,h:50,t:"Reject reply",sub:"429, headers",cls:"acc",go:"resp",note:"What a denied client receives: status 429, how long to wait and how much of the limit is left. Open it to see the reply and what a good client does with it."},
+    {id:"svc",x:260,y:98,w:112,h:50,t:"Service",sub:"protected work",note:"The real work: database reads, a payment, a search. It only sees the traffic the limiter lets through, so its load is bounded even when callers misbehave."},
+    {id:"cfg",x:386,y:98,w:112,h:50,t:"Rule config",sub:"limits, tiers",note:"Limits live in a config store, not in code, and are pushed to every gateway. Changing a limit during an incident should take seconds, not a deploy."},
+    {id:"store",x:512,y:98,w:112,h:50,t:"Count store",sub:"Redis",cls:"acc",go:"store",note:"The shared memory of the limiter: counts, tokens or timestamps for every key. All gateways read and change the same counters, so the limit holds across the fleet. Open it to see how a key is laid out and what happens if it is down."},
+    {id:"sdk",x:8,y:174,w:112,h:46,t:"Client SDK",sub:"backoff, jitter",note:"A client library that waits for Retry-After, adds random jitter and caps its retries, so a rejected client does not come back all at once. See <a href='#sd-retry'>retries and backoff</a>."}
+  ],
+  edges:[["client","edge"],["edge","gw"],["gw","rules"],["rules","algo"],["algo","store"],["gw","svc"],["gw","resp"],["rules","cfg"],["resp","sdk"]],
+  notes:[[8,244,"Decide early and cheaply: the limiter must cost far less than the work it protects.","b"]],
+  steps:[
+    {on:["client","edge"],msg:"A request leaves the client. The edge drops obvious floods by IP before they reach you."},
+    {on:["edge","gw"],msg:"What is left reaches the gateway, which knows the user or the API key."},
+    {on:["gw","rules"],msg:"The gateway asks the limiter. It looks up the rule for this key and route."},
+    {on:["rules","cfg"],msg:"The rule comes from the config store: the numbers, the plan and any override."},
+    {on:["rules","algo"],msg:"The rule names an algorithm, for example a token bucket of 100 and a refill of 10 a second."},
+    {on:["algo","store"],msg:"The algorithm reads and updates the shared counter in one atomic step."},
+    {on:["gw","svc"],msg:"Allowed: the gateway forwards the request, and the service does the work."},
+    {on:["gw","resp"],msg:"Denied: the gateway answers at once with 429, a Retry-After and the limit headers."},
+    {on:["resp","sdk"],msg:"The client library waits, adds jitter and retries later, or gives up."}
+  ],
+  metrics:[
+    ["Denied share","Share of requests answered 429","Small and steady","A jump: an attack, a broken client or a limit set too low"],
+    ["Limiter latency p99","Time the check adds to a request","About a millisecond","Climbing: a slow or overloaded counter store"],
+    ["Limited keys","How many distinct keys hit a limit","A short, known list","Many keys at once: the limit is too low for normal use"],
+    ["Top limited keys","The biggest callers hitting the limit","A few known heavy users","A new name: abuse, a bug, or a customer to talk to"],
+    ["Store errors","Failed calls to the counter store","Near zero","Any rise: decide open or closed, and page someone"],
+    ["Retry-After obeyed","Clients that wait before they retry","High","Low: clients retry at once and make a storm worse"],
+    ["Allowed over limit","Requests that got through above the rule","Zero, or the burst you chose","Above the burst: clock skew, a race or a hot key split"]
+  ],
+  fail:"A limiter must never become the outage. Give it a tight timeout and decide in advance what happens when the counter store is slow or gone: fail open (let traffic through, protect later) for ordinary reads, fail closed for costly or dangerous calls. Keep a local fallback limit on each gateway so one failed store does not remove every limit.",
+  parts:{
+    gw:{
+      name:"Gateway",h:206,label:"Inside the gateway: parse, identify, match a rule, ask the limiter, decide, forward, headers, log, fail open and dry run",
+      summary:"Work out who is calling, ask one question and obey the answer, in about a millisecond.",
+      nodes:[
+        {id:"tls",x:8,y:34,w:112,h:48,t:"Terminate",sub:"TLS, parse",note:"The connection is decrypted and the request is read. Anything the limiter needs (path, method, headers) is available after this. Bad requests are refused here before they use a counter."},
+        {id:"ident",x:134,y:34,w:112,h:48,t:"Identify",sub:"user, key, IP",cls:"acc",note:"Picks the key to count against. A signed-in user or API key is best; an IP address is the fallback for anonymous traffic, but it is shared by a whole office or phone network, so it must be generous. Never trust a client-supplied header for the key without checking it."},
+        {id:"match",x:260,y:34,w:112,h:48,t:"Match rule",sub:"route, tier",cls:"acc",go:"rules",note:"Finds the most specific rule: this route for this plan, else this plan, else the default. Open the rules to see how they are written."},
+        {id:"ask",x:386,y:34,w:112,h:48,t:"Ask limiter",sub:"one call",cls:"acc",go:"algo",note:"One call to the algorithm with the key, the rule and the cost of this request. Doing it as one atomic step, not read-then-write, is what stops two gateways both seeing room for the last request."},
+        {id:"decide",x:512,y:34,w:112,h:48,t:"Decide",sub:"allow or deny",cls:"acc",go:"resp",note:"The answer carries allow or deny, the remaining count and the time until the limit frees up. A deny becomes a 429 reply. Open the reply to see what it contains."},
+        {id:"pass",x:512,y:130,w:112,h:48,t:"Forward",sub:"to the service",note:"The request is passed on with the user already identified, so the service does not repeat the work. The request carries a trace id so a slow call can be followed."},
+        {id:"hdrs",x:386,y:130,w:112,h:48,t:"Headers",sub:"limit, left",cls:"acc",note:"Even allowed responses can carry the limit, what is left and when it resets, so a client can slow down before it is refused. A client that never sees the numbers can only guess."},
+        {id:"log",x:260,y:130,w:112,h:48,t:"Count, log",sub:"allowed, denied",note:"Every decision is counted, and denials are logged with the key and the rule. This is how you see which customer is hitting limits, and whether a limit is too tight."},
+        {id:"fail",x:134,y:130,w:112,h:48,t:"Fail open",sub:"if store down",cls:"acc",note:"If the counter store times out the gateway must choose. Fail open: allow, and rely on the service and a local limit. Fail closed: deny. Reads are usually fail open; payments and login attempts usually fail closed."},
+        {id:"dry",x:8,y:130,w:112,h:48,t:"Dry run",sub:"log, not block",note:"A new or tightened rule first runs in shadow mode: it records what it would have denied, but allows everything. A day of that data shows whether real customers would have been hurt before anyone is."}
+      ],
+      edges:[["tls","ident"],["ident","match"],["match","ask"],["ask","decide"],["decide","pass"],["pass","hdrs"],["hdrs","log"],["log","fail"],["fail","dry"]],
+      facts:[
+        "The whole check should take about a millisecond, so it can sit in front of every request.",
+        "Count by the real caller, not by the connection: behind a proxy the gateway must read the forwarded address only from a proxy it trusts."
+      ],
+      steps:[
+        {on:["tls","ident"],msg:"The request is parsed, and the caller is identified."},
+        {on:["ident","match"],msg:"The key and the route pick the most specific rule."},
+        {on:["match","ask"],msg:"One call asks the limiter, with the rule and the cost of this request."},
+        {on:["ask","decide"],msg:"The answer says allow or deny and how much is left."},
+        {on:["decide","pass"],msg:"Allowed: the request is forwarded to the service."},
+        {on:["pass","hdrs"],msg:"The response carries the limit and what remains."},
+        {on:["hdrs","log"],msg:"The decision is counted, and denials are logged."},
+        {on:["log","fail"],msg:"If the store had been down, the gateway would fail open or closed."},
+        {on:["fail","dry"],msg:"A new rule would first run in dry-run mode before it blocks anyone."}
+      ],
+      metrics:[
+        ["Check latency p99","Time the limiter adds","About a millisecond","Climbing: store latency or too many round trips"],
+        ["Decisions per second","Checks made, allowed and denied","Tracks traffic","A gap: some traffic skips the limiter"],
+        ["Fail-open count","Requests allowed because the store was down","Zero","Any: you are running unprotected"],
+        ["Dry-run denials","What a new rule would have denied","Known and expected","More than predicted: the rule is too strict"],
+        ["Unidentified share","Requests counted by IP only","Low","Rising: clients are not sending their key"]
+      ],
+      fail:"If the gateway cannot decide, it must still answer. Time out the limiter check quickly, apply the fail-open or fail-closed choice for that route, and keep a small local limit so one failure does not remove every limit."
+    },
+    rules:{
+      name:"Rules",h:206,label:"Inside the rules: key, route, tier, limits, cost weights, overrides, config store, rollout and ownership",
+      summary:"A rule says who is counted, on what, how much and how: the numbers are data, not code.",
+      nodes:[
+        {id:"key",x:8,y:34,w:112,h:48,t:"Key by",sub:"user, key, IP",cls:"acc",note:"What is counted together. Per user is fair; per API key suits a customer with many users; per IP is a fallback; per tenant or per route stops one noisy feature from using up everyone's share. Often there are several keys at once."},
+        {id:"route",x:134,y:34,w:112,h:48,t:"Per route",sub:"endpoint",note:"Cheap reads and costly writes should not share one number. Search, export and login get their own, stricter limits; a health check gets none."},
+        {id:"tier",x:260,y:34,w:112,h:48,t:"Tiers",sub:"free, paid",cls:"acc",note:"The plan sets the numbers: free users get a small allowance, paid users more, internal services the most. The plan is looked up from the key, so upgrading changes the limit with no deploy."},
+        {id:"limit",x:386,y:34,w:112,h:48,t:"Limits",sub:"rate and burst",cls:"acc",note:"Two numbers per rule: the average rate (for example 10 a second) and the burst the user may spend at once (for example 100). Many rules stack: per second to stop bursts, per minute to stop abuse, per day for the quota."},
+        {id:"cost",x:512,y:34,w:112,h:48,t:"Weights",sub:"cost per call",note:"Not every call costs the same. A heavy export can cost 20 tokens and a small read 1, so the limit follows the real load. Query-cost limits use the same idea."},
+        {id:"over",x:512,y:130,w:112,h:48,t:"Overrides",sub:"allow, block",note:"Exceptions: an allow list for a trusted partner, a higher limit for a launch, a block list for abusers. Each override has an owner and an expiry date, so it does not linger for years."},
+        {id:"conf",x:386,y:130,w:112,h:48,t:"Config store",sub:"hot reload",cls:"acc",note:"Rules live in a central store and are pushed to every gateway. A gateway keeps a local copy, so a store outage does not stop the limiter, and a change takes effect in seconds."},
+        {id:"roll",x:260,y:130,w:112,h:48,t:"Rollout",sub:"gradual, undo",note:"Roll a new limit to a small share of traffic, watch the denied rate, then widen. Keep the previous version so a bad limit can be undone in one step."},
+        {id:"own",x:134,y:130,w:112,h:48,t:"Owners",sub:"team, alerts",note:"Every rule has a team that owns it and gets the alert when it fires a lot. A limit nobody owns is either too tight or never looked at."}
+      ],
+      edges:[["key","route"],["route","tier"],["tier","limit"],["limit","cost"],["cost","over"],["over","conf"],["conf","roll"],["roll","own"]],
+      facts:[
+        "Typical public-API shape: a burst allowance of a few seconds' worth, an average rate per minute and a daily quota.",
+        "Limits protect the service; quotas are a business promise. They are often separate numbers with separate counters."
+      ],
+      steps:[
+        {on:["key","route"],msg:"Rules are chosen by key and by route, so a search and a read do not share a number."},
+        {on:["route","tier"],msg:"The plan of the key sets the numbers."},
+        {on:["tier","limit"],msg:"Each rule has an average rate and a burst."},
+        {on:["limit","cost"],msg:"A heavy call can cost several units instead of one."},
+        {on:["cost","over"],msg:"Overrides add allow lists, block lists and launch exceptions."},
+        {on:["over","conf"],msg:"Rules live in a config store and are pushed to every gateway."},
+        {on:["conf","roll"],msg:"A change is rolled out gradually and can be undone."},
+        {on:["roll","own"],msg:"Each rule has an owner who is told when it fires."}
+      ],
+      metrics:[
+        ["Denials per rule","Which rule says no, and how often","A few rules, steady","One rule suddenly high: a bad limit or an attack"],
+        ["Rule count","Number of active rules","Small enough to understand","Growing fast: exceptions are piling up"],
+        ["Config push delay","Time for a change to reach every gateway","Seconds","Minutes: some gateways run old limits"],
+        ["Expired overrides","Overrides past their expiry","Zero","Any: clean up before they surprise someone"],
+        ["Share near the limit","Keys using over 80% of their allowance","Low","Rising: customers will soon be limited"]
+      ],
+      fail:"A wrong rule is as harmful as no rule. Test a change in dry-run mode, roll it out in steps and watch the denied rate. Keep the last good version of every rule so a bad push can be undone at once."
+    },
+    algo:{
+      name:"Algorithm",h:206,label:"Inside the algorithms: fixed window, sliding log, two windows, token bucket, leaky bucket, concurrency cap, combining and how to pick",
+      summary:"The same question, answered six ways: each trades memory, accuracy and burst handling differently.",
+      nodes:[
+        {id:"fw",x:8,y:34,w:112,h:48,t:"Fixed window",sub:"1 counter",cls:"acc",note:"One counter for each key and each clock window (for example each second). Add 1 per request and deny when it passes the limit; the counter expires with the window. Tiny and fast. The flaw: a burst at the end of one window and the start of the next lets through up to twice the limit within a moment."},
+        {id:"swl",x:134,y:34,w:112,h:48,t:"Sliding log",sub:"all times",cls:"acc",note:"Keep the timestamp of every allowed request, drop the ones older than the window, and count what is left. Exact, with no edge burst. The cost is memory: one entry per request, so a limit of 1,000 a minute can mean 1,000 entries for every active user."},
+        {id:"swc",x:260,y:34,w:112,h:48,t:"Two windows",sub:"sliding counter",cls:"acc",note:"Keep the counts of the current and the previous window and blend them by how far into the current window you are: previous &times; (share of the window still overlapping) + current. For example 8 &times; 0.7 + 3 = 8.6. It is nearly as exact as the log and costs two counters. It assumes the old requests were spread evenly, which is a small error."},
+        {id:"tb",x:386,y:34,w:112,h:48,t:"Token bucket",sub:"tokens refill",cls:"acc",note:"A bucket holds up to a burst of tokens and refills at the rate. A request spends a token; no token means 429. State is two numbers: tokens and the time of the last refill, and refilling is worked out when the request arrives, so there is no timer. It allows a burst and still caps the average. This is the most common choice for public APIs."},
+        {id:"lb",x:512,y:34,w:112,h:48,t:"Leaky bucket",sub:"queue, steady",cls:"acc",note:"Requests join a queue of fixed size that drains at a fixed rate, so the output is smooth whatever the input does. A full queue drops the request. It protects a back-end with a fixed speed, but requests wait in line, so a burst is slow rather than fast. NGINX limit_req works this way."},
+        {id:"cc",x:512,y:130,w:112,h:48,t:"Concurrency",sub:"in-flight cap",cls:"acc",note:"Count how many requests are in progress, not how many arrived. Add 1 when a request starts and subtract 1 when it ends; deny or wait when the count is at the cap. A slow back-end automatically lowers the throughput, which is exactly what protects it. Needs a way to clean up the count if a server dies mid-request."},
+        {id:"mix",x:386,y:130,w:112,h:48,t:"Combine",sub:"layer them",note:"Real systems stack limiters: a token bucket per user for bursts, a per-minute window for abuse, a concurrency cap on heavy endpoints and a load shedder that drops low-value work when the whole fleet is hot."},
+        {id:"cost",x:260,y:130,w:112,h:48,t:"Cost model",sub:"memory, calls",note:"Memory per key: counter 1, two windows 2, token bucket 2, log up to the limit. Calls per check: all of these can be one atomic Redis call. The log is the only one whose cost grows with the limit."},
+        {id:"pick",x:134,y:130,w:112,h:48,t:"How to pick",sub:"by the need",cls:"acc",note:"Allow bursts and cap the average: token bucket. Smooth output for a fixed-rate back-end: leaky bucket. Simple and cheap: fixed window. Accurate and cheap: two windows. Exact and small limit: sliding log. Protect from slow work: concurrency cap."},
+        {id:"test",x:8,y:130,w:112,h:48,t:"Test it",sub:"edge burst",note:"Test with a burst on both sides of a window edge, a steady stream just under the limit, and a long idle gap. Open the rate-limiter lab on this page to try all six with the same traffic."}
+      ],
+      edges:[["fw","swl"],["swl","swc"],["swc","tb"],["tb","lb"],["lb","cc"],["cc","mix"],["mix","cost"],["cost","pick"],["pick","test"]],
+      facts:[
+        "A fixed window can let through 2 &times; the limit in a moment; a token bucket lets through the burst plus one second of refill.",
+        "A sliding log of 1,000 a minute for a million users is up to a billion entries; two counters per user is two million."
+      ],
+      steps:[
+        {on:["fw","swl"],msg:"The fixed window's edge burst is fixed by remembering every request time."},
+        {on:["swl","swc"],msg:"Remembering every time is heavy, so two counters blended give nearly the same answer."},
+        {on:["swc","tb"],msg:"A different family: instead of counting a window, spend tokens that refill."},
+        {on:["tb","lb"],msg:"The leaky bucket queues instead of dropping, to give a smooth, constant output."},
+        {on:["lb","cc"],msg:"A concurrency cap limits work in progress instead of arrivals."},
+        {on:["cc","mix"],msg:"Real systems combine several limiters."},
+        {on:["mix","cost"],msg:"Compare the cost: memory per key and calls per check."},
+        {on:["cost","pick"],msg:"Pick by the need: burst, smoothness, accuracy or protection."},
+        {on:["pick","test"],msg:"Test each with an edge burst, a steady stream and an idle gap."}
+      ],
+      metrics:[
+        ["Peak per second","Most requests passed in any 1 s","At or under rate plus burst","Above it: a window edge burst or a race"],
+        ["Memory per key","Bytes kept for each active key","Constant for counters and buckets","Growing: a log, or keys that never expire"],
+        ["Atomicity errors","Allowed requests above the rule","Zero","Any: read-then-write instead of one atomic step"],
+        ["Queue wait","Time a leaky-bucket request waits","Under the budget","Rising: the queue is too long"],
+        ["In-flight count","Requests in progress per key","Under the cap","Stuck high: a lost decrement, clean up with a timeout"]
+      ],
+      fail:"Most limiter bugs are timing bugs: a read followed by a write lets two requests both pass, clocks that differ between servers shift windows, and a counter without an expiry grows forever. Do each check as one atomic operation, take time from the store, and always set an expiry."
+    },
+    store:{
+      name:"Counter store",h:206,label:"Inside the counter store: shared state, key design, atomic script, expiry, sharding, local cache, batched sync, store failure, hot keys and clocks",
+      summary:"One shared place for the counts, changed in one atomic step, with an answer ready for when it is down.",
+      nodes:[
+        {id:"shared",x:8,y:34,w:112,h:48,t:"Shared state",sub:"Redis",cls:"acc",note:"Counts in each gateway's own memory would allow N times the limit across N gateways. A shared in-memory store such as Redis gives one count per key. It answers in well under a millisecond inside a data center."},
+        {id:"key",x:134,y:34,w:112,h:48,t:"Key design",sub:"user:route:win",cls:"acc",note:"A key names who, what and when: for example user42:search:1700000012 for a one-second window, or user42:search for a bucket. Use a short prefix and version, so a change of rule never clashes with old keys."},
+        {id:"atomic",x:260,y:34,w:112,h:48,t:"Atomic step",sub:"Lua script",cls:"acc",note:"Read-then-write lets two gateways both read 4 of 5 and both allow. The fix is one atomic operation: INCR for a fixed window, or a short Lua script for a token bucket or two windows. Redis runs a script without interleaving any other command."},
+        {id:"ttl",x:386,y:34,w:112,h:48,t:"Expire",sub:"auto cleanup",note:"Every key gets an expiry a little longer than its window or refill time. Idle users cost nothing, and a mistake does not leave counters behind forever."},
+        {id:"shard",x:512,y:34,w:112,h:48,t:"Shard",sub:"by key",cls:"acc",note:"Spread keys over many Redis nodes by a hash of the key, so one node never carries all the traffic. See <a href='#sd-structures'>consistent hashing</a>. A key lives on one node, so its count is exact."},
+        {id:"local",x:512,y:130,w:112,h:48,t:"Local cache",sub:"fewer calls",note:"A gateway can keep a small local allowance and top it up from the store in chunks, or refuse a key it knows is already over for the rest of the window. This saves most round trips."},
+        {id:"sync",x:386,y:130,w:112,h:48,t:"Batched sync",sub:"approximate",note:"Gateways count locally and send totals to the store every few hundred milliseconds. Far fewer calls, but the limit becomes approximate: the fleet may overshoot a little between syncs. Good for very high traffic where an exact count is not worth a call each time."},
+        {id:"down",x:260,y:130,w:112,h:48,t:"If it fails",sub:"open or closed",cls:"acc",note:"A timeout, a failover or a full node. Decide per route: fail open (allow, with a local fallback limit) or fail closed (deny). Always keep a coarse local limit so a store outage does not mean no limits at all."},
+        {id:"hot",x:134,y:130,w:112,h:48,t:"Hot keys",sub:"split a key",note:"One huge customer or one shared IP can put all its traffic on one key and one node. Split it into several sub-counters that each hold a share of the limit, or keep the first hundreds of requests in a local allowance."},
+        {id:"time",x:8,y:130,w:112,h:48,t:"Clock",sub:"store's time",note:"Windows and refills need the time. Servers' clocks differ by milliseconds or more, which shifts window edges and refills. Ask the store for its time inside the script (Redis TIME), so every gateway uses the same clock."}
+      ],
+      edges:[["shared","key"],["key","atomic"],["atomic","ttl"],["ttl","shard"],["shard","local"],["local","sync"],["sync","down"],["down","hot"],["hot","time"]],
+      facts:[
+        "A token bucket in Redis is one small hash: tokens and the time of the last refill, plus an expiry.",
+        "A million active keys of a hundred bytes each is about 100 MB: a counter store is small compared with what it protects."
+      ],
+      steps:[
+        {on:["shared","key"],msg:"All gateways use one shared store, and each caller gets a key."},
+        {on:["key","atomic"],msg:"The check is one atomic call, not a read followed by a write."},
+        {on:["atomic","ttl"],msg:"Every key expires, so idle users cost nothing."},
+        {on:["ttl","shard"],msg:"Keys are spread over many nodes by hash."},
+        {on:["shard","local"],msg:"A local allowance saves most round trips."},
+        {on:["local","sync"],msg:"Or gateways batch their counts, trading exactness for fewer calls."},
+        {on:["sync","down"],msg:"If the store fails, each route fails open or closed."},
+        {on:["down","hot"],msg:"A hot key is split into several sub-counters."},
+        {on:["hot","time"],msg:"The store's own clock is used, so servers agree on the time."}
+      ],
+      metrics:[
+        ["Store latency p99","Time of a limiter call to the store","Well under a millisecond","Climbing: a hot node or a network issue"],
+        ["Calls per second","Limiter calls to the store","Matches traffic, less with local caching","Higher than traffic: a retry loop or no local cache"],
+        ["Memory used","Keys and counters held","Flat","Growing: keys without an expiry"],
+        ["Hot-key share","Traffic on the busiest key or node","Low","One node far above the rest: split the key"],
+        ["Timeouts","Calls that did not answer in time","Near zero","Any: the fail-open or fail-closed choice is being used"]
+      ],
+      fail:"A slow store is worse than a dead one, because every request waits for it. Give the call a very short timeout, fall back to a local limit, and spread keys over many nodes so one failure removes only a slice."
+    },
+    resp:{
+      name:"Reject reply",h:206,label:"Inside the rejection: status 429, Retry-After, limit headers, error body, client backoff, idempotency, soft limits, degrading, shedding and alerts",
+      summary:"A denial is a message: say no, say when to come back and say how much is left.",
+      nodes:[
+        {id:"status",x:8,y:34,w:112,h:48,t:"429",sub:"Too Many Req.",cls:"acc",note:"The standard status for too many requests. It tells clients and tools this is temporary and caused by their rate, not a server fault (that would be 5xx) or a bad request (4xx). Some APIs use 503 for load shedding of the whole service."},
+        {id:"retry",x:134,y:34,w:112,h:48,t:"Retry-After",sub:"seconds to wait",cls:"acc",note:"The most useful header: how many seconds (or at what time) the client should wait. It is the time until the key's limit frees up. A client that obeys it needs far fewer attempts than one that guesses."},
+        {id:"hdr",x:260,y:34,w:112,h:48,t:"Headers",sub:"limit, left",cls:"acc",note:"RateLimit headers (an IETF draft) or the older X-RateLimit-Limit, -Remaining and -Reset say what the limit is, how much is left and when it resets. Send them on every response, not only on a 429, so clients can slow down first."},
+        {id:"body",x:386,y:34,w:112,h:48,t:"Error body",sub:"clear message",note:"A small, stable JSON body with a code (for example rate_limited), a human message and, if useful, which limit was hit (per second or per day). A link to the docs helps a developer who sees it at midnight."},
+        {id:"backoff",x:512,y:34,w:112,h:48,t:"Backoff",sub:"jitter, retry",cls:"acc",note:"A good client waits for Retry-After, then adds random jitter, so thousands of clients do not return in the same instant, and caps its attempts. See <a href='#sd-retry'>retries and backoff</a>."},
+        {id:"idem",x:512,y:130,w:112,h:48,t:"Idempotency",sub:"safe retries",note:"A denied request never ran, so retrying it is safe. A request that timed out might have run, so a retry needs an idempotency key. The limiter reply makes it clear which case you are in."},
+        {id:"soft",x:386,y:130,w:112,h:48,t:"Soft limit",sub:"warn first",note:"Warn before refusing: a header at 80% used, an email to the customer, a dashboard bar. The hard limit then comes as no surprise, and good customers fix it before it hurts."},
+        {id:"degrade",x:260,y:130,w:112,h:48,t:"Degrade",sub:"cheaper reply",note:"Sometimes a worse answer beats a 429: a cached result, fewer fields, a smaller page. Use it for reads under heavy load; keep the hard 429 for writes and costly calls."},
+        {id:"shed",x:134,y:130,w:112,h:48,t:"Load shed",sub:"drop low value",cls:"acc",note:"When the whole fleet is hot, drop the lowest-value traffic first: background sync, then bulk calls, then ordinary reads, while logins and payments keep passing. This is separate from per-user limits: it protects the service from everyone together."},
+        {id:"alert",x:8,y:130,w:112,h:48,t:"Alerts",sub:"who is denied",note:"Alert on a jump in the denied share, and on a single customer who is denied a lot: it can be an attack, a bug in their code or a sign that they need a bigger plan."}
+      ],
+      edges:[["status","retry"],["retry","hdr"],["hdr","body"],["body","backoff"],["backoff","idem"],["idem","soft"],["soft","degrade"],["degrade","shed"],["shed","alert"]],
+      facts:[
+        "A denial costs one counter check and a few bytes; the work it prevents may cost a database query.",
+        "Without Retry-After and jitter, a rejected crowd retries together and the limiter faces the same spike again."
+      ],
+      steps:[
+        {on:["status","retry"],msg:"The reply is 429, with the time to wait."},
+        {on:["retry","hdr"],msg:"Headers say the limit, what is left and when it resets."},
+        {on:["hdr","body"],msg:"A short body names the limit that was hit."},
+        {on:["body","backoff"],msg:"The client waits for the Retry-After, adds jitter and retries."},
+        {on:["backoff","idem"],msg:"A denied request never ran, so it is safe to repeat."},
+        {on:["idem","soft"],msg:"Soft limits warn the customer before the hard limit hits."},
+        {on:["soft","degrade"],msg:"Reads can degrade to a cheaper answer instead of failing."},
+        {on:["degrade","shed"],msg:"Under fleet-wide load, the lowest-value traffic is dropped first."},
+        {on:["shed","alert"],msg:"Alerts show a jump in denials, or one customer hitting limits."}
+      ],
+      metrics:[
+        ["429 rate","Share of requests denied","Small and steady","A jump: attack, bad client or bad rule"],
+        ["Retry-After obeyed","Clients that wait before a retry","High","Low: add jitter on the client and tell customers"],
+        ["Retry storm size","Requests in the minute after a mass 429","About normal","Several times normal: clients retry in sync"],
+        ["Time to recover","How long a denied client takes to succeed","About the Retry-After","Much longer: retries pile up"],
+        ["Shed share","Traffic dropped by load shedding","Zero on a normal day","Above zero: the service is near its capacity"]
+      ],
+      fail:"The risk after a mass rejection is the crowd coming back together. Send a Retry-After, ask clients for jitter, cap their attempts, and shed the lowest-value traffic first so the important calls keep passing."
+    }
+  }
+};
+
+/* ---- Rate limiter lab: the same traffic through six algorithms, live ---- */
+LABS.rate=function(el){lxDrill(el,DRILL.rate)};
+LABS.ratelab=function(el){
+  var AL=[["tb","Token bucket"],["lb","Leaky bucket"],["fw","Fixed window"],["sl","Sliding log"],["sc","Two windows"],["cc","Concurrency cap"]];
+  var KEPT={tb:"2 numbers",lb:"queue + 1 time",fw:"1 counter",sl:"1 time per request",sc:"2 counters",cc:"1 counter"};
+  var SAY={
+    tb:"Tokens refill at the limit rate up to the burst size, and each request spends one. A burst up to the burst size passes at once, then traffic follows the refill rate. In one second it can pass the burst plus one second of refill.",
+    lb:"Requests join a queue of the burst size and leave at the limit rate. The service sees an even stream whatever arrives, but accepted requests wait in line (the orange mark comes later than the green one) and a full queue gets 429.",
+    fw:"One counter for each clock second. Cheap, but the counter resets at the edge: press Edge burst and watch up to twice the limit pass within a fraction of a second.",
+    sl:"Remembers the time of every accepted request and counts those in the last second. Exact: never more than the limit in any second, at the cost of one stored time per request.",
+    sc:"Blends the previous and the current second: previous &times; the share of it still inside the last second, plus current. Press Edge burst: the first request after the edge is refused, and it still stores only two counters.",
+    cc:"Counts requests in progress, not requests per second. With a slow service fewer pass; with a fast one, more than the limit can pass in a second because each finishes before the next starts. Change the request duration to see it."
+  };
+  var st={lim:5,burst:5,rps:2,dur:0.5,focus:"tb"};
+  var R,i;
+  function fresh(){
+    R={t:0,nextArr:null,sched:[],tb:{tok:st.burst,last:0},lb:{lastDep:-1e9,deps:[]},fw:{win:0,cnt:0},sl:{ts:[]},sc:{win:0,pc:0,cc:0},cc:{fin:[]},m:{}};
+    AL.forEach(function(a){R.m[a[0]]={ok:0,no:0,log:[],api:[],pk:0}});
+  }
+  var D={
+    tb:function(now){var s=R.tb;s.tok=Math.min(st.burst,s.tok+(now-s.last)*st.lim);s.last=now;if(s.tok>=1-1e-9){s.tok-=1;return now}return null},
+    lb:function(now){var s=R.lb;s.deps=s.deps.filter(function(d){return d>now});if(s.deps.length>=st.burst) return null;var dep=Math.max(now,s.lastDep+1/st.lim);s.lastDep=dep;s.deps.push(dep);return dep},
+    fw:function(now){var s=R.fw,w=Math.floor(now);if(w!==s.win){s.win=w;s.cnt=0}if(s.cnt<st.lim){s.cnt++;return now}return null},
+    sl:function(now){var s=R.sl;s.ts=s.ts.filter(function(x){return x>now-1});if(s.ts.length<st.lim){s.ts.push(now);return now}return null},
+    sc:function(now){var s=R.sc;roll(s,now);var est=s.pc*(1-(now-s.win))+s.cc;if(est+1<=st.lim+1e-9){s.cc++;return now}return null},
+    cc:function(now){var s=R.cc;s.fin=s.fin.filter(function(x){return x>now});if(s.fin.length<st.lim){s.fin.push(now+st.dur);return now}return null}
+  };
+  function roll(s,now){var w=Math.floor(now);if(w===s.win) return;s.pc=(w===s.win+1)?s.cc:0;s.cc=0;s.win=w}
+  function handle(now){
+    AL.forEach(function(a){
+      var m=R.m[a[0]],r=D[a[0]](now);
+      if(r===null){m.no++;m.log.push([now,0]);return}
+      m.ok++;m.log.push([now,1]);
+      var c=1,j;for(j=m.api.length-1;j>=0&&m.api[j]>r-1;j--) c++;
+      if(c>m.pk) m.pk=c;
+      m.api.push(r);
+    });
+  }
+  function run(target){
+    var t0=R.t,te;
+    if(st.rps<=0) R.nextArr=null; else if(R.nextArr===null) R.nextArr=R.t+1/st.rps;
+    for(;;){
+      var ts=R.sched.length?R.sched[0].t:Infinity,ta=R.nextArr===null?Infinity:R.nextArr;
+      te=Math.min(ts,ta);
+      if(te>target+1e-9) break;
+      if(ts<=ta) R.sched.shift(); else R.nextArr+=1/st.rps;
+      handle(Math.max(te,t0));
+    }
+    R.t=target;
+    AL.forEach(function(a){var m=R.m[a[0]];
+      while(m.log.length&&m.log[0][0]<R.t-11) m.log.shift();
+      while(m.api.length>40&&m.api[0]<R.t-11) m.api.shift();
+    });
+  }
+  function sortS(){R.sched.sort(function(a,b){return a.t-b.t})}
+  function send(){R.sched.push({t:R.t});sortS();run(R.t)}
+  function burst10(){for(var j=0;j<10;j++) R.sched.push({t:R.t+0.01*j});sortS();run(R.t)}
+  function edge(){
+    var E=Math.ceil(R.t),N=st.lim,j;
+    if(E-0.1<R.t+1e-9) E++;
+    for(j=0;j<N;j++){R.sched.push({t:E-0.1+j*0.08/N});R.sched.push({t:E+0.02+j*0.08/N})}
+    sortS();
+  }
+  function nowTxt(a){
+    var t=R.t,s;
+    if(a==="tb"){s=R.tb;return Math.min(st.burst,s.tok+(t-s.last)*st.lim).toFixed(1)+" of "+st.burst+" tokens"}
+    if(a==="lb"){return R.lb.deps.filter(function(d){return d>t}).length+" of "+st.burst+" waiting"}
+    if(a==="fw"){s=R.fw;return (s.win===Math.floor(t)?s.cnt:0)+" of "+st.lim+" this second"}
+    if(a==="sl"){return R.sl.ts.filter(function(x){return x>t-1}).length+" of "+st.lim+" in last 1 s"}
+    if(a==="sc"){s={win:R.sc.win,pc:R.sc.pc,cc:R.sc.cc};roll(s,t);return "estimate "+(s.pc*(1-(t-s.win))+s.cc).toFixed(1)+" of "+st.lim}
+    return R.cc.fin.filter(function(x){return x>t}).length+" of "+st.lim+" in flight";
+  }
+  el.innerHTML='<div class="lbtns" role="group" aria-label="Focus algorithm">'+AL.map(function(a){return '<button type="button" data-al="'+a[0]+'" aria-pressed="'+(a[0]===st.focus)+'">'+a[1]+'</button>'}).join("")+'</div>'
+    +lxRange("lim","Limit (requests / s)",1,10,1,st.lim)
+    +lxRange("burst","Burst or queue size",1,20,1,st.burst)
+    +lxRange("rps","Steady traffic (requests / s)",0,20,0.5,st.rps)
+    +lxRange("dur","Request duration (s)",0.1,2,0.1,st.dur)
+    +'<div class="lbtns"><button type="button" data-a="one">Send 1</button><button type="button" data-a="burst">Burst 10</button><button type="button" data-a="edge">Edge burst</button><button type="button" data-a="reset">Reset</button></div>'
+    +'<div class="lscroll"><div class="ltl"></div></div><p class="lk"></p><div class="lscroll"><div class="lcmp"></div></div><ul class="lstat"></ul><p class="lsay"></p>';
+  function xOf(t){return 632-(R.t-t)*51.4}
+  function mark(x,y,h,cls){return '<rect class="bw'+(cls?" "+cls:"")+'" x="'+(x-1.5).toFixed(1)+'" y="'+y+'" width="3" height="'+h+'"/>'}
+  function draw(){
+    var s="",k,j;
+    s+='<rect class="bw" x="118" y="4" width="3" height="10"/>'+T(126,13,"accepted","s")
+      +'<rect class="bw bad" x="196" y="4" width="3" height="10"/>'+T(204,13,"429","s")
+      +'<rect class="bw acc" x="244" y="4" width="3" height="10"/>'+T(252,13,"reached the service","s");
+    for(k=Math.ceil(R.t-10);k<=Math.floor(R.t);k++){var xx=xOf(k);if(xx<118) continue;s+='<path d="M'+xx.toFixed(1)+' 20 V204" style="fill:none;stroke:var(--line);stroke-width:1;stroke-dasharray:3 3"/>'}
+    AL.forEach(function(a,n){
+      var y0=24+n*30,m=R.m[a[0]],foc=a[0]===st.focus;
+      s+='<rect class="az" x="118" y="'+y0+'" width="514" height="26"'+(foc?' style="stroke:var(--accent);stroke-width:1.6"':'')+'/>'+T(8,y0+17,a[1],"s");
+      m.log.forEach(function(e){var x=xOf(e[0]);if(x>=119) s+=mark(x,y0+3,11,e[1]?"":"bad")});
+      m.api.forEach(function(t){if(t>R.t) return;var x=xOf(t);if(x>=119) s+=mark(x,y0+16,7,"acc")});
+    });
+    s+=T(118,218,"10 s ago","s")+T(375,218,"dashed lines: whole seconds","s","middle")+T(632,218,"now","s","end");
+    el.querySelector(".ltl").innerHTML='<svg viewBox="0 0 640 224" role="img" aria-label="Six lanes, one per algorithm, showing for the last 10 seconds which requests were accepted, which got 429 and when each reached the service">'+s+'</svg>';
+    el.querySelector(".lk").innerHTML="Top mark in a lane: a request arrives and is accepted (green) or refused (red). Bottom mark: it reaches the service. Burst size applies to the two buckets, duration to the concurrency cap. Time runs in real time.";
+    var th='<table class="ltab"><thead><tr><th>Algorithm</th><th>Accepted</th><th>429</th><th>Peak / 1 s</th><th>Now</th><th>Kept per key</th></tr></thead><tbody>';
+    AL.forEach(function(a){var m=R.m[a[0]];th+='<tr'+(a[0]===st.focus?' class="on"':'')+'><th>'+a[1]+'</th><td class="v">'+m.ok+'</td><td class="v">'+m.no+'</td><td class="v">'+m.pk+'</td><td class="v">'+nowTxt(a[0])+'</td><td class="m">'+KEPT[a[0]]+'</td></tr>'});
+    el.querySelector(".lcmp").innerHTML=th+'</tbody></table>';
+    var f=st.focus,fm=R.m[f],tot=fm.ok+fm.no;
+    el.querySelector(".lstat").innerHTML='<li>Accepted <b>'+fm.ok+'</b>, refused <b>'+fm.no+'</b>'+(tot?' ('+Math.round(100*fm.no/tot)+'% refused)':'')+'</li>'
+      +'<li>Most that reached the service in any 1 s: <b>'+fm.pk+'</b> (limit '+st.lim+' a second)</li>'
+      +'<li>Right now: <b>'+nowTxt(f)+'</b></li><li>Memory per key: <b>'+KEPT[f]+'</b></li>';
+    el.querySelector(".lsay").innerHTML=SAY[f];
+  }
+  lxBind(el,st,function(){draw()});
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b||!el.contains(b)) return;
+    if(b.hasAttribute("data-al")){st.focus=b.getAttribute("data-al");lxPress(el,"[data-al]",b);draw();return}
+    var a=b.getAttribute("data-a");
+    if(a==="one") send(); else if(a==="burst") burst10(); else if(a==="edge") edge(); else if(a==="reset"){fresh();run(0)}
+    draw();
+  });
+  lxTick(el,function(dt){run(R.t+dt);draw()});
+  fresh();run(3.2);edge();run(4.6);draw();
+  el.__api={
+    step:function(d){run(R.t+d);draw()},send:send,burst:burst10,edge:edge,
+    reset:function(){fresh();run(0);draw()},
+    set:function(k,v){st[k]=v;if(k==="burst"&&R.tb.tok>v) R.tb.tok=v},
+    stats:function(){var o={};AL.forEach(function(a){var m=R.m[a[0]];o[a[0]]={ok:m.ok,no:m.no,pk:m.pk}});o.t=R.t;return o}
+  };
 };
 
 LABS.maps=function(el){lxDrill(el,DRILL.maps)};
