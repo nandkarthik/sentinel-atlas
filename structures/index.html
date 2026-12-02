@@ -4659,7 +4659,7 @@ var DOCS=[
     ul([
       "<a href='#sd-w-url'>URL shortener</a> &middot; <a href='#sd-w-feed'>News feed</a> &middot; <a href='#sd-w-chat'>Chat</a> &middot; <a href='#sd-w-notify'>Notification system</a> &middot; <a href='#sd-w-crawler'>Web crawler</a>",
       "<a href='#sd-w-drive'>File sync (Dropbox)</a> &middot; <a href='#sd-w-ride'>Ride hailing</a> &middot; <a href='#sd-w-pay'>Payment system</a> &middot; <a href='#sd-w-ticket'>Ticket booking</a> &middot; <a href='#sd-w-kv'>Key-value store</a>",
-      "Also covered elsewhere: <a href='#sd-v-rate'>Rate limiter</a>, <a href='#sd-search'>Typeahead</a>, <a href='#sd-video'>Video streaming</a>, <a href='#sd-geo'>Maps and nearby search</a>, <a href='#sd-ride'>Ride hailing</a>, <a href='#sd-upload'>Large uploads</a>.",
+      "Also covered elsewhere: <a href='#sd-v-rate'>Rate limiter</a>, <a href='#sd-search'>Typeahead</a>, <a href='#sd-video'>Video streaming</a>, <a href='#sd-geo'>Maps and nearby search</a>, <a href='#sd-ride'>Ride hailing</a>, <a href='#sd-notify'>Push notifications</a>, <a href='#sd-upload'>Large uploads</a>.",
       "Every walkthrough uses the same steps: requirements, estimates, API, data, design, deep dives, say-it summary."
     ])],
   ["Problem, core idea, key pieces",
@@ -6288,6 +6288,115 @@ DOCS.push(
     ])+'<p>A ride service fails by being slightly wrong more often than by being down: stale drivers, a bad ETA, a trip stuck in one state. Alert on freshness and stuck trips, not only on errors.</p>'],
   ["Say it",
     '<p class="lsay">A ride-hailing system is two systems side by side. Driver locations are a huge, disposable stream: about 250,000 writes a second at a million drivers, kept only as the latest position in an in-memory index keyed by a hexagon cell, with an expiry of about 12 seconds so a silent driver vanishes by itself. A request reads the rider&rsquo;s cell and its ring of neighbors, asks routing for the road time of each candidate, because the straight line misleads across a river, and offers the trip to one driver at a time behind a lock with an expiry. Trips are small and exact: a state machine in a strongly consistent store sharded by city, where every change is a conditional update so repeated events are harmless, and payment runs afterwards with an idempotency key. Surge pricing compares requests with free drivers per cell, smooths the result, and caps it. The failures to watch are stale locations and stuck trips.</p>']
+]],
+["sd-notify","Push notifications (iPhone and Android)","APNs, FCM, tokens, delivery, priorities, scale","push",[
+  ["Animation: how a push gets to the phone",vis("push")+'<p>Your server never talks to the phone. Apple (APNs) and Google (FCM) each keep a connection open to every phone, and your server hands them the message. Open <a href="#lab-push">the drill-down</a> to look inside each piece, and <a href="#lab-pushlab">the delivery lab</a> to see what happens when the phone is off.</p>'],
+  ["How it works",
+    ol([
+      "<b>Ask permission.</b> The user must allow notifications (iPhone always; Android 13 and later). Without it nothing is shown.",
+      "<b>Register.</b> The app asks the operating system to register. The OS contacts Apple or Google, which creates a <b>token</b>: the address of this app on this phone.",
+      "<b>Save the token.</b> The app sends the token to your server, with the user and the device. Do this at every launch, because the token can change.",
+      "<b>Accept a request.</b> A service asks the notify API to tell a user something. The API checks preferences and duplicates, then queues it by priority and replies at once.",
+      "<b>Send.</b> A worker looks up the user's tokens. For an iPhone it sends an HTTP/2 request to APNs. For Android it calls the FCM HTTP v1 API.",
+      "<b>Hold and deliver.</b> The provider delivers over the line the phone already holds open. If the phone is off, it keeps the message until it expires, or replaces it with a newer one.",
+      "<b>Show.</b> The operating system shows the banner, sound and badge, or wakes the app with a data message. The user taps and the app opens on the right page.",
+      "<b>Clean up.</b> A dead-token answer (410 Unregistered, or UNREGISTERED) means delete the token. The app fetches the real data from your server when it opens."
+    ])+'<p>This page is about the phone side and the provider hop. The queue and priority side is in <a href="#sd-w-notify">the notification walkthrough</a>; chat uses the same push as its fallback in <a href="#sd-w-chat">the chat walkthrough</a>.</p>'],
+  ["iPhone (APNs) and Android (FCM)",
+    table(["","iPhone (APNs)","Android (FCM)"],[
+      ["Endpoint","HTTP/2 to api.push.apple.com on port 443 (a sandbox host for development builds)","HTTP v1: POST to fcm.googleapis.com/v1/projects/ID/messages:send"],
+      ["Authentication","A JWT signed with a key you download from Apple, valid up to an hour; or a certificate","An OAuth 2 token from a service account, short-lived; the old legacy API is shut down"],
+      ["Address","Device token","Registration token"],
+      ["Payload","JSON, up to about 4 KB: an aps part for the alert, plus your own keys","JSON, up to about 4 KB: a notification part, a data part, or both"],
+      ["Priority","apns-priority: 10 now, 5 saves power","Priority HIGH wakes the phone, NORMAL can wait for Doze"],
+      ["Expiry","apns-expiration: a time, or 0 to try once and not store","ttl, up to 4 weeks (the default)"],
+      ["Replace an old one","apns-collapse-id","collapse_key"],
+      ["Offline phone","Held until expiry; in practice only the newest is kept","Held until ttl; up to 100 messages, more than that are all discarded"],
+      ["Silent push","content-available with priority 5; throttled, not guaranteed","A data message; ok on Android unless the app is force-stopped"],
+      ["Rich message","mutable-content plus a service extension, about 30 seconds","An image or action in the notification part, or handled in app code"],
+      ["Dead token","410 Unregistered","UNREGISTERED (404)"],
+      ["Permission","Always asked","Asked on Android 13 and later; notification channels from Android 8"]
+    ])+'<p>FCM can also deliver to iPhones (through APNs) and to web browsers, so one API can serve all three, but the behavior on the phone is still decided by Apple&rsquo;s or Google&rsquo;s rules.</p>'],
+  ["Numbers",
+    table(["Item","Math","Result"],[
+      ["Steady load","10 M a day &divide; 86,400 s","about 115 a second"],
+      ["Blast","10 M messages in 10 minutes &divide; 600 s","about 16,700 sends a second"],
+      ["Payload","Provider limit","about 4 KB; keep real messages far smaller"],
+      ["Token store","100 M devices &times; about 250 bytes","about 25 GB: fits a sharded key-value store"],
+      ["Connections","One HTTP/2 connection carries many requests","Thousands of sends a second from a few connections"],
+      ["Login code","Expiry matched to the code","Minutes, not 4 weeks"]
+    ])+'<p>These are example figures, not provider limits. Design for the blast, not the average, and keep login codes in their own lane.</p>'],
+  ["The token life cycle",
+    ul([
+      "<b>Created</b> when the app registers with the OS. It is opaque: you cannot read a user or an app out of it.",
+      "<b>Changes</b> after a reinstall, a restore to a new phone or a data reset, so ask for it at every launch and update the store when it differs.",
+      "<b>Many per user</b>: a phone, a tablet, a second phone. Send to every active one.",
+      "<b>Removed on logout</b>, so the next person on a shared phone never sees the previous user's messages.",
+      "<b>Dies</b> when the app is uninstalled. The provider tells you with a dead-token answer the next time you send; delete the row at once.",
+      "<b>Stale</b> after a long time unused. Providers can treat old tokens as dead, so drop devices not seen for a long time."
+    ])+'<p>Keep a row per device: user, device ID, platform, token, app version, last seen. Look it up by user for each send.</p>'],
+  ["What a push can and cannot do",
+    table(["Can","Cannot"],[
+      ["Wake the user's attention with a short message","Guarantee delivery: it is best effort"],
+      ["Carry a small payload and a deep link","Carry the real data: the app fetches that"],
+      ["Reach an app that is not running","Reach an Android app that is force-stopped, or run a silent push for a force-quit iPhone app"],
+      ["Be replaced by a newer message (collapse)","Deliver every message of a chat to an offline iPhone"],
+      ["Expire after a time","Be recalled once it is shown"],
+      ["Show a picture, via an extension and a <a href='#sd-v-cdn'>CDN</a>","Be private: it passes through Apple or Google and can show on a locked screen"]
+    ])+'<p>Never put secrets in the payload. Send a short prompt such as You have a new message and let the app fetch the content after the user unlocks the phone.</p>'],
+  ["What the user sees",
+    table(["","App open","App in background","Swiped away or quit"],[
+      ["Alert push","Your code decides: in-app banner or nothing","System banner, sound, badge","System banner (not if an Android app is force-stopped)"],
+      ["Silent push","Your code runs now, no banner","A short wake-up; not guaranteed","iPhone: no. Android: yes, unless force-stopped"]
+    ])+'<p>A silent or data push wakes the app so it can fetch fresh data. iOS throttles it and may skip it; do not build a feature that needs it to arrive.</p>'],
+  ["Hard cases",
+    table(["Case","What goes wrong","Answer"],[
+      ["Phone off for days","Messages pile up or expire","TTL per message; collapse for status updates; sync on open"],
+      ["Many messages while offline","iPhone keeps the newest; Android may discard all after 100","Treat the push as a prompt; the app fetches the full list"],
+      ["Uninstalled app","Sends keep going to a dead token","Delete the token on 410 or UNREGISTERED"],
+      ["Duplicate send","A retry sends the same message twice","Idempotency key at the API; collapse ID or key at the provider"],
+      ["Blast starves a login code","The code waits behind a marketing backlog","Separate high and low queues with their own workers"],
+      ["Provider says slow down","429 or 503 answers","Back off with jitter and obey Retry-After; rate limit per provider"],
+      ["Expired key","Every send fails with 403 or an auth error","Alert on auth errors; refresh the JWT or OAuth token before it expires"],
+      ["Shared phone","The next user receives the previous user's alerts","Remove the token on logout"],
+      ["No Google services","Android phones in some markets have no Google Play services","Use the maker's push service as well"],
+      ["User turns it off","Provider accepts it; nothing is shown","Respect the choice; track the permission rate and do not nag"]
+    ])],
+  ["Scale and reliability",
+    ul([
+      "<b>Queue first.</b> The API writes to a durable queue and replies. Providers can be slow or down, and nothing is lost.",
+      "<b>Lanes by priority.</b> Login codes, chats and alerts go to a high lane with its own workers. Marketing goes to a low lane and is throttled.",
+      "<b>Reuse connections.</b> One HTTP/2 connection carries many requests. Opening a connection per message cannot reach thousands a second.",
+      "<b>Rate limit per provider</b> and back off with jitter on 429 and 503.",
+      "<b>Retry only what can succeed.</b> A dead token or a bad payload goes to dead letters, not to a retry loop.",
+      "<b>Fallback for what matters.</b> A security alert can fall back to SMS or email when push fails.",
+      "<b>The server is the record.</b> The app syncs on open, so a lost push costs a delay, not data."
+    ])+'<p>Notifications are at-least-once from your side, best effort from the provider&rsquo;s side. Make messages harmless to repeat.</p>'],
+  ["Pieces of a push system",
+    table(["Piece","Job","How it is built"],[
+      ["Notify API","Validate, dedupe, check preferences, queue, reply 202","Stateless; idempotency key in a fast store"],
+      ["Preferences","What the user wants and when","Per channel and category; quiet hours by time zone"],
+      ["Queues","Hold messages by priority","Kafka or SQS; high and low lanes"],
+      ["Workers","Look up tokens, build payloads, send, handle answers","Stateless; reuse connections; per-provider rate limit"],
+      ["Token store","User to devices","Sharded key-value store; about 25 GB for 100 M devices"],
+      ["APNs and FCM","Hold and deliver to the phone","Run by Apple and Google"],
+      ["Results log","Sent, failed, dead token","Feeds metrics; dead tokens deleted"],
+      ["App","Register, show, deep link, sync","Refresh the token at launch; fetch the truth on open"]
+    ])+'<p>Rich notifications fetch their pictures from a <a href="#sd-v-cdn">CDN</a>, like any image. The ride-hailing app uses push when a rider&rsquo;s phone is asleep: see <a href="#sd-ride">Ride hailing</a>.</p>'],
+  ["Metrics to watch",
+    table(["Metric","Tells you","Healthy","Alert when"],[
+      ["Accept-to-send latency p95","Time inside your system","Seconds for high priority","Climbing"],
+      ["Delivery rate","Accepted by the provider over sent","High, steady by platform","A drop on one platform"],
+      ["Provider error rate","429, 503, 403 and others","Low","A burst, or any auth errors"],
+      ["Invalid token rate","Dead tokens per send","Small","A jump"],
+      ["Queue lag by priority","Oldest waiting message per lane","Near zero on high","High lane growing"],
+      ["Time to display p50 / p95","Send until the screen","Seconds at the median","A long tail"],
+      ["Open rate","Taps over shown","Stable by type","Falling"],
+      ["Opt-out and permission rate","Users who turn it off","Low and flat","Rising after a campaign"],
+      ["Dead-letter queue size","Messages that failed for good","Near zero","Growing"]
+    ])+'<p>The provider only says accepted, not shown. If you need real delivery numbers, have the app or the notification extension report back.</p>'],
+  ["Say it",
+    '<p class="lsay">A push never goes from your server to the phone. The phone keeps one shared connection open to Apple or Google, and your server hands the message to APNs or FCM, which delivers it. The app registers once, gets a token, which is its address, and sends it to the server, refreshing it at every launch. A notify API checks preferences and duplicates, queues the message in a high or low priority lane and replies at once; workers look up the user&rsquo;s tokens and send one HTTP/2 request per iPhone to APNs and one HTTP v1 call per Android phone to FCM, with an expiry and, for updates, a collapse key. Providers hold messages for an offline phone, but APNs in practice keeps only the newest and FCM keeps up to 100, so a push is a nudge and the app fetches the truth when it opens. A dead-token answer means delete the token, and a blast of 10 million in 10 minutes, about 16,700 sends a second, goes through its own queue so login codes never wait.</p>']
 ]],
 ["sd-net","Protocols & multiplexing","HTTP/1.1 vs 2 vs 3, gRPC, WebSocket, SSE, polling","mux",[
   ["Animation: multiplexing",vis("mux")],
@@ -8171,7 +8280,7 @@ DOCS.push(
       ["Observability","Queue lag, send rate, delivery rate, bounce rate, time to deliver"]
     ])],
   ["Say it",
-    ul(["&ldquo;An API that accepts and queues; channel and priority specific Kafka topics; stateless workers per provider.&rdquo;","&ldquo;Idempotency key against duplicates, retries with backoff, a dead-letter queue, and a fallback provider.&rdquo;","&ldquo;Preferences are checked before queueing, so opt-outs are never sent.&rdquo;"])]
+    ul(["&ldquo;An API that accepts and queues; channel and priority specific Kafka topics; stateless workers per provider.&rdquo;","&ldquo;Idempotency key against duplicates, retries with backoff, a dead-letter queue, and a fallback provider.&rdquo;","&ldquo;Preferences are checked before queueing, so opt-outs are never sent.&rdquo;"])+'<p>For animations, a drill-down with metrics and a delivery lab, see <a href="#sd-notify">Push notifications (iPhone and Android)</a>.</p>']
 ]],
 ["sd-w-crawler","Walkthrough: web crawler","URL frontier, politeness, dedup, Bloom filter, freshness","",[
   ["1 Requirements",
@@ -9128,7 +9237,7 @@ var DGROUPS=[
   ["Reliability & operations",["sd-reliability","sd-retry","sd-v-fault","sd-v-region","sd-v-bg","sd-v-eks","sd-arch","sd-v-qps"]],
   ["Service boundaries",["sd-modular","sd-split","sd-micro"]],
   ["Walkthroughs",["sd-w-url","sd-w-feed","sd-w-chat","sd-w-notify","sd-w-crawler","sd-w-drive","sd-w-ride","sd-w-pay","sd-w-ticket","sd-w-kv"]],
-  ["Product deep-dives",["sd-geo","sd-ride","sd-video","sd-v-codec","sd-upload"]]
+  ["Product deep-dives",["sd-geo","sd-ride","sd-notify","sd-video","sd-v-codec","sd-upload"]]
 ];
 var LGROUPS=[
   ["Start here",["sd-l-approach","sd-l-solid"]],
@@ -9139,6 +9248,7 @@ var LGROUPS=[
 var XGROUPS=[
   ["Scale & data",["lab-estimate","lab-ring","lab-quorum","lab-raft","lab-lru","lab-lfu","lab-lb"]],
   ["Maps & location",["lab-maps","lab-routelab","lab-tilemath","lab-zoomlab","lab-ride","lab-dispatch"]],
+  ["Messaging & notifications",["lab-push","lab-pushlab"]],
   ["Search & discovery",["lab-search","lab-invidx","lab-shardtail"]],
   ["Video & media",["lab-stream","lab-cdn","lab-abrsim","lab-codec","lab-gop","lab-dct"]],
   ["Reliability & traffic",["lab-rate","lab-breaker","lab-retry","lab-pc"]],
@@ -9244,6 +9354,7 @@ var GIST={
 "sd-v-eks":["Pod, Deployment, Service, Ingress, HPA","HPA adds pods, Karpenter adds nodes","Lambda, Fargate or EKS: pick by ops effort"],
 "sd-arch":["Services, release strategy, monitoring, security","Observability: logs, metrics, traces","Pick the simplest architecture that fits"],
 "sd-v-qps":["Average QPS = requests a day \u00f7 86,400","Watch latency, traffic, errors, saturation","SLO and error budget drive alerts"],
+"sd-notify":["Your server hands the message to APNs or FCM, which deliver over the phone's shared line","A token is the address of one app on one phone: refresh it at each launch, delete it on a dead-token answer","Push is best effort and may be replaced or lost: the app fetches the truth when it opens"],
 "sd-ride":["Driver pings go to an in-memory geo index with an expiry; a request reads the rider's cell and its ring","Rank candidates by road time, not the straight line, and offer to one driver at a time behind a lock","Trips are a state machine with conditional updates; watch location freshness and stuck trips"],
 "sd-geo":["Tiles by z/x/y from a CDN; zoom stretches the level below by 2^fraction; place search is a search engine with a distance signal","Routing searches a graph with travel-time edges; CH precomputes shortcuts so queries touch hundreds of nodes","Live traffic comes from phone pings; watch ETA error and data age, since maps fail by being wrong"],
 "sd-video":["Chunk, transcode into a ladder, package as HLS or DASH","Player adapts quality to speed and buffer","CDN carries the bytes; the API only decides who may watch"],
@@ -10130,6 +10241,144 @@ VIS.ride=function(){
   return FR(F,3,224,"Ride hailing: the big picture, driver pings into a geo index, candidate rings, road ETA ranking, offers with a lock, the trip state machine, live tracking and surge pricing");
 };
 
+/* ---- Push notification animation: path to the phone, registration, APNs, FCM, shared line, offline, app states, dead tokens, blast ---- */
+VIS.push=function(){
+  var cap=[
+    "Your server never talks to the phone: Apple or Google holds the line to it.",
+    "The phone registers once and hands a token to your server: the app's address.",
+    "iPhone: your server sends an HTTP/2 request to APNs, which delivers it to the phone.",
+    "Android: your server calls FCM with a short-lived key, and FCM delivers it.",
+    "Every app shares one connection kept by the OS, which saves the battery.",
+    "Phone off? The provider holds the message until it expires, or replaces it.",
+    "What the user sees depends on the message type and on whether the app is running.",
+    "A token that no longer works comes back as an error: delete it, never retry it.",
+    "A big send uses its own queue, so login codes never wait behind it."
+  ];
+  function PH(x,y,w,h){return '<rect class="nd" x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="10"/><rect x="'+(x+w/2-10)+'" y="'+(y+5)+'" width="20" height="4" rx="2" style="fill:var(--line)"/>'}
+  function dot(x,y,r,cls){return '<circle cx="'+x+'" cy="'+y+'" r="'+r+'" style="'+cls+'"/>'}
+  var OK="fill:var(--ok)",BAD="fill:var(--bad)",ACC="fill:var(--accent)",FAINT="fill:var(--ink-faint)";
+  var F=[];
+
+  /* 1: the path */
+  F.push([
+    B(10,52,110,50,"Your server","sends alert")
+    +B(190,52,130,50,"APNs / FCM","Apple, Google","acc")
+    +B(390,52,100,50,"Phone OS","shared line")
+    +B(530,52,90,50,"Your app","shows it")
+    +AR(122,77,188,77)+AR(322,77,388,77)+AR(492,77,528,77)
+    +T(10,144,"Your server cannot reach a sleeping app.","b")
+    +T(10,166,"The phone keeps one open line to Apple or Google, and the provider uses it.","s")
+    +T(10,186,"A token is the address of one app on one phone.","s"),cap[0]]);
+
+  /* 2: registration */
+  var X=[70,230,400,560];
+  F.push([
+    B(20,12,100,28,"App")+B(180,12,100,28,"Phone OS")+B(340,12,120,28,"APNs / FCM","","acc")+B(510,12,100,28,"Our server")
+    +X.map(function(x){return L("M"+x+" 42 V176","d")}).join("")
+    +AR(72,72,228,72)+T(150,66,"1 allow notifications?","s","middle")
+    +AR(232,100,398,100)+T(315,94,"2 register this app","s","middle")
+    +AR(398,128,72,128,"ok")+T(235,122,"3 token: 9f3a&hellip;c1 (the address)","s","middle")
+    +AR(72,156,558,156)+T(315,150,"4 send the token to our server","s","middle")
+    +T(320,190,"Our server stores: user, device, platform, token, last seen","s","middle"),cap[1]]);
+
+  /* 3: iPhone send */
+  var iosCard='<rect class="nd" x="10" y="22" width="262" height="140" rx="6"/>'
+    +["POST /3/device/9f3a&hellip;c1","authorization: bearer JWT","apns-topic: com.shop.app","apns-priority: 10","apns-expiration: 3600","apns-collapse-id: order-981",'{"aps":{"alert":"Shipped"}}'].map(function(t,i){return T(20,42+i*18,t,"s")}).join("");
+  F.push([
+    iosCard
+    +AR(274,77,328,77)
+    +B(330,52,110,50,"APNs","Apple","acc")
+    +AR(442,77,528,77)+T(485,70,"open line","s","middle")
+    +PH(530,40,80,120)+T(570,104,"iPhone","b","middle")
+    +T(336,130,"checks the key,","s")+T(336,146,"holds it if the","s")+T(336,162,"phone is off","s")
+    +T(10,190,"One HTTP/2 connection carries many requests; the JWT is signed with a key you hold.","s"),cap[2]]);
+
+  /* 4: Android send */
+  var andCard='<rect class="nd" x="10" y="22" width="300" height="124" rx="6"/>'
+    +["POST /v1/projects/shop/messages:send","authorization: Bearer OAuth-token",'"token": "dVx3&hellip;q9",','"android": {"priority": "HIGH",','"ttl": "3600s", "collapse_key": "o981"}','"data": {"orderId": "981"}'].map(function(t,i){return T(20,42+i*18,t,"s")}).join("");
+  F.push([
+    andCard
+    +AR(312,77,343,77)
+    +B(345,52,96,50,"FCM","Google","acc")
+    +AR(443,77,538,77)
+    +PH(540,40,80,120)+T(580,104,"Android","b","middle")
+    +T(345,122,"notification: the system","s")+T(345,138,"shows it by itself","s")
+    +T(345,156,"data: your app code","s")+T(345,172,"decides what to do","s")
+    +T(10,190,"The old legacy FCM API is shut down: use HTTP v1 with a short-lived OAuth token.","s"),cap[3]]);
+
+  /* 5: one shared line */
+  var apps="",lines1="",apps2="",lines2="",i;
+  for(i=0;i<4;i++){
+    apps+=CL(20,44+i*34,44,24,"app");lines1+=L("M66 "+(56+i*34)+" H190");
+    apps2+=CL(340,44+i*34,44,24,"app");lines2+=L("M386 "+(56+i*34)+" H428");
+  }
+  F.push([
+    T(10,22,"Without a shared line","b")+apps+lines1+B(192,50,100,100,"APNs","or FCM","acc")
+    +T(10,184,"4 connections, 4 radio wake-ups","s")
+    +T(330,22,"One line for every app","b")+apps2+lines2+B(430,56,70,92,"OS")+L("M502 102 H548")+B(550,50,80,104,"APNs","or FCM","acc")
+    +T(330,184,"1 connection, shared wake-ups","s"),cap[4]]);
+
+  /* 6: phone off */
+  F.push([
+    '<rect class="az" x="30" y="62" width="370" height="68"/>'
+    +T(40,122,"phone is off or has no signal","s")
+    +L("M30 96 H610","d")
+    +dot(60,96,6,ACC)+dot(110,96,6,ACC)+dot(160,96,6,ACC)
+    +T(60,84,"1-0","s","middle")+T(110,84,"2-0","s","middle")+T(160,84,"3-0","s","middle")
+    +L("M410 52 V136","ok")+T(418,66,"back online","s")+dot(410,96,6,OK)
+    +T(30,158,"iPhone: APNs kept the newest only, so it shows 3-0","b")
+    +T(30,178,"Android: FCM kept all three, or only 3-0 with a collapse key","b")
+    +T(30,196,"A message older than its time to live (TTL) is dropped.","s"),cap[5]]);
+
+  /* 7: app states */
+  var cx=[187,363,539],hd=["App open","App in background","Swiped away or quit"],ci;
+  var cell=[
+    [["your code decides","banner or in-app"],["system banner","sound, badge"],["system banner","not if force-stopped"]],
+    [["code runs now","no banner"],["short wake-up","not guaranteed"],["iOS no, Android ok","unless force-stopped"]]
+  ];
+  var s7="";
+  for(ci=0;ci<3;ci++) s7+=T(cx[ci],24,hd[ci],"b","middle");
+  [["Alert push",44],["Silent push",102]].forEach(function(r,ri){
+    s7+=T(10,r[1]+27,r[0],"b");
+    for(ci=0;ci<3;ci++) s7+=B(cx[ci]-85,r[1],170,46,cell[ri][ci][0],cell[ri][ci][1],ri===0?"":"acc");
+  });
+  F.push([
+    s7
+    +T(10,176,"Alert = shows something to the user. Silent = wakes the app to fetch data.","s")
+    +T(10,194,"Android: a force-stopped app gets nothing until the user opens it again.","s"),cap[6]]);
+
+  /* 8: dead tokens */
+  F.push([
+    T(10,16,"User 42's devices","b")
+    +'<rect class="nd ok" x="10" y="26" width="262" height="26" rx="4"/>'+T(20,43,"iPhone 15    9f3a&hellip;c1    ok","s")
+    +'<rect class="nd ok" x="10" y="58" width="262" height="26" rx="4"/>'+T(20,75,"Pixel 8      dVx3&hellip;q9    ok","s")
+    +'<rect class="nd bad" x="10" y="90" width="262" height="26" rx="4"/>'+T(20,107,"old iPad    41c0&hellip;7e    dead","s")
+    +B(322,36,84,86,"Worker")
+    +B(512,36,100,86,"APNs","or FCM","acc")
+    +AR(408,60,510,60)+T(459,54,"send","s","middle")
+    +AR(510,92,408,92,"bad")
+    +T(459,142,"410 Unregistered","s","middle")+T(459,158,"or UNREGISTERED","s","middle")
+    +AR(320,103,274,103,"bad")+T(297,128,"delete","s","middle")
+    +T(10,190,"A dead token is deleted at once; retrying it only wastes sends.","s"),cap[7]]);
+
+  /* 9: blast */
+  F.push([
+    T(10,22,"login codes (high)","b")
+    +'<rect class="az" x="10" y="30" width="200" height="16"/><rect x="10" y="30" width="16" height="16" style="fill:var(--ok);fill-opacity:.8"/>'
+    +T(220,42,"2 s","s")+AR(262,38,398,52)
+    +T(10,76,"marketing blast (low)","b")
+    +'<rect class="az" x="10" y="84" width="200" height="16"/><rect x="10" y="84" width="170" height="16" style="fill:var(--accent);fill-opacity:.7"/>'
+    +T(220,96,"drains over 10 min","s")+AR(350,92,398,78)
+    +B(400,30,100,70,"Workers","by lane")
+    +B(550,30,70,70,"APNs","FCM","acc")+AR(502,65,548,65)
+    +T(10,130,"Login codes jump the line: their own queue and their own workers.","s")
+    +T(10,148,"The blast is spread over minutes, so the provider is never flooded.","s")
+    +T(10,166,"10 M messages in 10 minutes is about 16,700 sends a second.","s")
+    +T(10,186,"Design for the blast, not the daily average.","b"),cap[8]]);
+
+  return FR(F,3,224,"Push notifications: the path to the phone, registering a token, sending through APNs and FCM, the shared connection, an offline phone, app states, dead tokens and a large send");
+};
+
 function lab(n){return '<div class="lab" data-lab="'+n+'"></div>'}
 var LABINFO={
   estimate:["Back-of-envelope estimator","Pick a preset or type your own numbers. Every result shows its math, so you can say it out loud."],
@@ -10162,6 +10411,8 @@ var LABINFO={
   routelab:["Routing lab: Dijkstra, A*, CH","Route across a small road network with four algorithms and see how many nodes each one explores. Add a traffic jam to the highways and see why contraction hierarchies have to be rebuilt."],
   ride:["Inside a ride-hailing service","Start with the whole service, then open the location path, matching, the trip state machine or surge pricing. Each level steps through what happens and lists the metrics to watch."],
   dispatch:["Dispatch lab: straight line, road time, batch","Match riders to drivers in a small city with a river and two bridges. Compare picking the nearest by straight line, the nearest by road time, and a batch that minimizes the total wait."],
+  push:["Inside a push notification system","Start with the whole system, then open the notify API, the queues and workers, device tokens, APNs, FCM or the phone itself. Each level steps through what happens and lists the metrics to watch."],
+  pushlab:["Delivery lab: a phone that is off","Send one message a minute while the phone is off, and choose when it comes back. See what iPhone (APNs) and Android (FCM) keep, replace or lose, and how time to live and a collapse key change it."],
   zoomlab:["Map zoom lab","Slide the zoom and see which tile level is used, how much the tile is stretched, how many tiles cover the screen, and what a stretched parent looks like while a new level loads."],
   tilemath:["Map tile math","Pick a place and a zoom level and see its tile name, its quadkey, how big a pixel is, and how many tiles cover the world."],
   search:["Inside a search engine","Start with the whole engine, then open ingest, the indexer, the index shards, the query service or the ranker. Go one level deeper into text analysis, a postings list or a single shard. Every level steps through what happens and lists the metrics to watch."],
@@ -10181,8 +10432,8 @@ var LAB_AT={"sd-numbers":["estimate"],"sd-v-qps":["estimate"],"sd-structures":["
   "sd-al-heap":["topk"],"sd-al-topo":["topo"],"sd-al-grid":["grid"],"sd-al-mono":["mono"],"sd-al-mst":["mst"],"sd-conpar":["race","deadlock"],"sd-l-concurrency":["race","deadlock"],
   "sd-v-queue":["pc"],"sd-async":["pc"],"sd-reliability":["breaker"],"sd-v-fault":["breaker"],"sd-retry":["retry"],
   "sd-ds-hash":["hashmap","bloom"],"sd-w-crawler":["bloom"],
-  "sd-v-codec":["codec","gop","dct"],"sd-video":["stream","abrsim"],"sd-v-cdn":["cdn"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"],"sd-ride":["ride","dispatch"]};
-var DRL={codec:1,stream:1,cdn:1,search:1,maps:1,ride:1};
+  "sd-v-codec":["codec","gop","dct"],"sd-video":["stream","abrsim"],"sd-v-cdn":["cdn"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"],"sd-ride":["ride","dispatch"],"sd-notify":["push","pushlab"]};
+var DRL={codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1};
 function labBlock(n,pre){return [(DRL[n]?"Explore: ":(pre||""))+LABINFO[n][0],'<p>'+LABINFO[n][1]+'</p>'+lab(n)]}
 DOCS.forEach(function(d){
   var L=LAB_AT[d[0]];if(!L)return;
@@ -10190,7 +10441,7 @@ DOCS.forEach(function(d){
   var at=1;bl.forEach(function(b,i){if(/^Animation/.test(b[0])) at=i+1});
   L.slice().reverse().forEach(function(n){bl.splice(at,0,labBlock(n,"Try it: "))});
 });
-var LABTAG={maps:"open tiles, search, routing, traffic and data",routelab:"Dijkstra vs A* vs bidirectional vs CH on a road map",zoomlab:"zoom to tile level, stretch and tiles per screen",ride:"open locations, matching, trips and surge",dispatch:"straight line vs road time vs batch matching",tilemath:"place and zoom to tile name, quadkey and scale",search:"open ingest, index, shards, query and ranker",invidx:"type a query, see postings, AND/OR and BM25",shardtail:"why more shards means more slow queries",stream:"open the transcoder, CDN and player, level by level",cdn:"edge, regional cache, shield and origin",abrsim:"network, player rule, buffer and stalls",estimate:"QPS, storage and bandwidth with the math shown",ring:"add and remove nodes, count the keys that move",quorum:"N, R, W and stale reads",rate:"token bucket vs fixed window",lru:"LRU vs FIFO vs LFU on the same accesses",lfu:"scans, popularity shifts and loops: who wins",raft:"elections, replication, partitions and quorum loss",codec:"open the encoder and decoder, level by level",gop:"keyframes, B-frames, seek and delay",dct:"DCT, quantization and quality on a block",lb:"round robin vs least connections",heap:"push, pop, sift up and down",sort:"compares and swaps, step by step",bsearch:"halve the range; lower bound",window:"two pointers and sliding windows",dp:"edit distance table",topk:"size-k heap and running median",topo:"Kahn vs DFS, cycle detection",grid:"draw walls, BFS vs DFS",mono:"next greater, largest rectangle",mst:"Kruskal vs Prim",dijkstra:"priority queue, nearest first",queens:"N-Queens backtracking",race:"lost updates, locks and async",deadlock:"lock order, waiting cycles, try-lock",pc:"backpressure vs dropping vs unbounded",breaker:"closed, open, half-open",retry:"backoff, jitter and retry storms",bloom:"bits, hashes and false positives",hashmap:"chaining vs probing, load factor and resize"};
+var LABTAG={maps:"open tiles, search, routing, traffic and data",routelab:"Dijkstra vs A* vs bidirectional vs CH on a road map",zoomlab:"zoom to tile level, stretch and tiles per screen",ride:"open locations, matching, trips and surge",push:"open API, queues, tokens, APNs, FCM and the phone",pushlab:"what a phone that is off gets: iPhone vs Android",dispatch:"straight line vs road time vs batch matching",tilemath:"place and zoom to tile name, quadkey and scale",search:"open ingest, index, shards, query and ranker",invidx:"type a query, see postings, AND/OR and BM25",shardtail:"why more shards means more slow queries",stream:"open the transcoder, CDN and player, level by level",cdn:"edge, regional cache, shield and origin",abrsim:"network, player rule, buffer and stalls",estimate:"QPS, storage and bandwidth with the math shown",ring:"add and remove nodes, count the keys that move",quorum:"N, R, W and stale reads",rate:"token bucket vs fixed window",lru:"LRU vs FIFO vs LFU on the same accesses",lfu:"scans, popularity shifts and loops: who wins",raft:"elections, replication, partitions and quorum loss",codec:"open the encoder and decoder, level by level",gop:"keyframes, B-frames, seek and delay",dct:"DCT, quantization and quality on a block",lb:"round robin vs least connections",heap:"push, pop, sift up and down",sort:"compares and swaps, step by step",bsearch:"halve the range; lower bound",window:"two pointers and sliding windows",dp:"edit distance table",topk:"size-k heap and running median",topo:"Kahn vs DFS, cycle detection",grid:"draw walls, BFS vs DFS",mono:"next greater, largest rectangle",mst:"Kruskal vs Prim",dijkstra:"priority queue, nearest first",queens:"N-Queens backtracking",race:"lost updates, locks and async",deadlock:"lock order, waiting cycles, try-lock",pc:"backpressure vs dropping vs unbounded",breaker:"closed, open, half-open",retry:"backoff, jitter and retry storms",bloom:"bits, hashes and false positives",hashmap:"chaining vs probing, load factor and resize"};
 var LAB_HOME={};
 Object.keys(LAB_AT).forEach(function(t){LAB_AT[t].forEach(function(n){(LAB_HOME[n]=LAB_HOME[n]||[]).push(t)})});
 (function(){
@@ -14643,6 +14894,392 @@ LABS.dispatch=function(el){
     if(b.hasAttribute("data-new")){st.seed=st.seed+7;sc=build(st.seed);draw()}
   });
   el.__api={build:build,run:run,bfs:bfs,state:st,setSeed:function(v){st.seed=v;sc=build(v);draw()},scenario:function(){return sc},W:W,H:H,RV:RV};
+  draw();
+};
+
+/* ---- Push notifications drill-down ---- */
+DRILL.push={
+  crumb:"Push notifications",h:252,label:"A push notification system: services, notify API, preferences, queues, workers, token store, APNs, FCM, the phone and the results log",
+  summary:"Your services ask for a message; the notify API checks and queues it; workers look up the device tokens and hand the message to Apple or Google, who deliver it. Click any box with an arrow to open it.",
+  nodes:[
+    {id:"svc",x:8,y:22,w:112,h:46,t:"Services",sub:"orders, chat",note:"Any service that wants to tell a user something: an order shipped, a message arrived, a login code. They call one notify API and never talk to Apple or Google themselves."},
+    {id:"api",x:134,y:22,w:112,h:46,t:"Notify API",sub:"check, dedupe",cls:"acc",go:"api",note:"One front door. It checks the user's preferences, drops repeats, fills in the template, applies a cap and puts the message on a queue, then answers at once. Open it to see the steps."},
+    {id:"queue",x:260,y:22,w:112,h:46,t:"Queues",sub:"by priority",cls:"acc",go:"send",note:"At least two lanes: high for login codes and chats, low for marketing. A big low-priority blast then never delays a login code. Open it to see the workers."},
+    {id:"work",x:386,y:22,w:112,h:46,t:"Workers",sub:"limit, retry",cls:"acc",go:"send",note:"Take a message, look up the user's devices, build the right payload for each and send it. They respect provider limits and retry with a delay when a provider says try later."},
+    {id:"pref",x:134,y:98,w:112,h:50,t:"Preferences",sub:"opt-in, quiet",go:"api",note:"Which kinds of message the user wants, on which channel, and the quiet hours. Checked before queueing, because a blocked message must never reach the phone. See the notify API."},
+    {id:"tok",x:260,y:98,w:112,h:50,t:"Token store",sub:"user to devices",cls:"acc",go:"token",note:"Maps a user to the tokens of their phones. 100 million devices at about 250 bytes each is about 25 GB, so it fits a sharded key-value store. Open it to see the token life cycle."},
+    {id:"apns",x:386,y:98,w:112,h:50,t:"APNs",sub:"Apple, iPhone",cls:"acc",go:"apns",note:"Apple's push service. The worker sends one HTTP/2 request per device; APNs checks it, holds it if the phone is off, and delivers it over the phone's shared connection. Open it to see how."},
+    {id:"fcm",x:512,y:98,w:112,h:50,t:"FCM",sub:"Google, Android",cls:"acc",go:"fcm",note:"Google's push service. The worker calls the HTTP v1 API with a short-lived OAuth token. FCM holds the message for an offline phone and delivers it through Google Play services. It can also reach iPhones, through APNs."},
+    {id:"res",x:260,y:174,w:112,h:46,t:"Results",sub:"status, errors",note:"Every send is logged: accepted, rejected, token dead. Dead tokens are deleted from the store. The log feeds the delivery metrics and lets support answer why did I not get it."},
+    {id:"phone",x:449,y:174,w:112,h:46,t:"Phone",sub:"OS, app",cls:"acc",go:"phone",note:"The operating system receives the push on its shared connection, decides what to do from the app state, and shows it or wakes the app. Open it to see the cases."}
+  ],
+  edges:[["svc","api"],["api","queue"],["queue","work"],["api","pref"],["work","tok"],["work","apns"],["work","fcm"],["apns","phone"],["fcm","phone"],["apns","res"],["phone","res"]],
+  notes:[[8,244,"Push is a nudge, not the record: the app fetches the truth itself.","b"]],
+  steps:[
+    {on:["svc","api"],msg:"A service asks to notify a user, with a type, a template and an idempotency key."},
+    {on:["api","pref"],msg:"The API checks the user's preferences and quiet hours. A blocked message stops here."},
+    {on:["api","queue"],msg:"If it passes, the message goes on a high or low priority queue and the service gets a quick 202 reply."},
+    {on:["queue","work"],msg:"A worker takes the next message from its queue, respecting a rate limit."},
+    {on:["work","tok"],msg:"It looks up the user's devices. A person with a phone and a tablet has two tokens."},
+    {on:["work","apns"],msg:"For an iPhone it sends an HTTP/2 request to APNs with the device token and a short payload."},
+    {on:["work","fcm"],msg:"For an Android phone it calls FCM over HTTP v1 with the registration token."},
+    {on:["apns","phone"],msg:"The provider delivers over the line the phone already holds open. If the phone is off, it keeps the message until it expires."},
+    {on:["fcm","phone"],msg:"FCM does the same through Google Play services; it can also deliver to an iPhone via APNs."},
+    {on:["apns","res"],msg:"The provider's answer is logged. A 410 or UNREGISTERED means the token is dead: delete it."}
+  ],
+  metrics:[
+    ["Accept-to-send latency p95","Time from the service request until the provider has the message","Seconds for high priority","Climbing: queue lag, slow workers or a provider slowdown"],
+    ["Delivery rate","Accepted by the provider over sent","High, and steady by platform","A drop on one platform: auth or certificate problem, or an outage"],
+    ["Provider error rate","Non-success answers by code","Low, mostly dead tokens","A burst of 429 or 503: slow down and honour Retry-After"],
+    ["Invalid token rate","Sends that return a dead-token error","Small and stable","A jump: a release broke registration, or a big uninstall wave"],
+    ["Queue lag by priority","Age of the oldest waiting message per lane","Near zero for high","High lane growing: a blast is using its workers, or workers are down"],
+    ["Time to display p50 / p95","From the send until the user's device shows it","Seconds at the median","Long tail: phones asleep, throttled or offline; not fully in your control"],
+    ["Open rate","Taps over notifications shown","Depends on type; watch the trend","Falling: too many messages, wrong timing or poor wording"],
+    ["Opt-out and permission rate","Users who disable notifications or never allow them","Low and flat","Rising after a campaign: you are sending too much"],
+    ["Dead-letter queue size","Messages that failed for good","Near zero","Growing: a bad payload or a failing step to investigate"]
+  ],
+  fail:"Push fails quietly. A message can be accepted by Apple or Google and never shown: the phone is off, the message expired, the token is stale, or the user turned notifications off. So treat delivery as best effort, put the real state on your server, and let the app fetch the truth when it opens. Watch delivery and invalid-token rates, and queue lag per priority.",
+  parts:{
+    api:{
+      name:"Notify API",h:206,label:"Inside the notify API: request, dedupe, preferences, template, rate cap, priority, queue, 202 reply, status log and scheduler",
+      summary:"Decide fast whether to send, then hand off. The caller gets an answer in milliseconds; the sending happens later.",
+      nodes:[
+        {id:"req",x:8,y:34,w:112,h:48,t:"Send request",sub:"user, template",note:"What the calling service sends: the user, the kind of message, the data to fill in and an idempotency key. It does not say which device or provider; that is decided later."},
+        {id:"idem",x:134,y:34,w:112,h:48,t:"Dedupe",sub:"idempotency key",cls:"acc",note:"If the same key was seen recently, the request is a retry and is dropped. Without this, a service that retries after a timeout sends the same order alert twice."},
+        {id:"pref",x:260,y:34,w:112,h:48,t:"Preferences",sub:"opt-in, quiet",cls:"acc",note:"Is this kind of message allowed for this user? Is it quiet hours in their time zone? Marketing needs explicit consent; a login code does not. A blocked message is logged, not queued."},
+        {id:"tmpl",x:386,y:34,w:112,h:48,t:"Template",sub:"text, language",note:"Fills a stored template with the data and picks the user's language. Keep the text short and free of secrets: it passes through Apple or Google and can show on a locked screen."},
+        {id:"cap",x:512,y:34,w:112,h:48,t:"Rate cap",sub:"per user, hour",note:"Limits how many messages one user gets in a period, so a bug or a busy chat cannot bury them. Past the cap, messages are dropped or merged into a digest."},
+        {id:"sched",x:8,y:130,w:112,h:48,t:"Scheduler",sub:"send at a time",note:"For messages meant for later, such as a reminder at 9 a.m. local time. A timer service holds them and feeds them back into the same request path when due."},
+        {id:"status",x:134,y:130,w:112,h:48,t:"Status log",sub:"sent, failed",note:"One row per message with its state as it moves along: queued, sent, delivered to the provider, failed. Support and metrics read it."},
+        {id:"ack",x:260,y:130,w:112,h:48,t:"202 reply",sub:"accepted",note:"The caller is told the message was accepted, not delivered. That is enough, and it keeps the caller fast even when providers are slow."},
+        {id:"queue",x:386,y:130,w:112,h:48,t:"Queue",sub:"by priority",cls:"acc",note:"A durable queue such as Kafka or SQS. Once the message is written here it will not be lost, even if every worker restarts."},
+        {id:"prio",x:512,y:130,w:112,h:48,t:"Priority",sub:"high or low",cls:"acc",note:"Login codes, chat messages and security alerts go to the high lane; promotions and digests to the low lane. The lane also sets the provider priority later."}
+      ],
+      edges:[["req","idem"],["idem","pref"],["pref","tmpl"],["tmpl","cap"],["cap","prio"],["prio","queue"],["queue","ack"],["ack","status"],["sched","req"]],
+      facts:[
+        "The caller never waits for Apple or Google. The API only validates and enqueues, so it stays at milliseconds even when a provider is slow.",
+        "Dedupe, preferences and caps run before the queue, because a message that should not go out is cheapest to stop here."
+      ],
+      steps:[
+        {on:["req","idem"],msg:"A request arrives with an idempotency key. A repeat is dropped."},
+        {on:["idem","pref"],msg:"Preferences and quiet hours are checked."},
+        {on:["pref","tmpl"],msg:"The template is filled in the user's language."},
+        {on:["tmpl","cap"],msg:"The per-user cap decides whether this message still fits."},
+        {on:["cap","prio"],msg:"The type of message picks a high or low priority lane."},
+        {on:["prio","queue"],msg:"The message is written to a durable queue."},
+        {on:["queue","ack"],msg:"The caller gets a 202 reply right away."},
+        {on:["ack","status"],msg:"The status log records that the message was queued."}
+      ],
+      metrics:[
+        ["API latency p99","Time to answer the caller","Milliseconds","Climbing: the dedupe store or the queue is slow"],
+        ["Dropped by preference","Requests stopped by opt-out or quiet hours","Steady share","A sudden rise: a preference bug"],
+        ["Duplicate rate","Requests dropped as repeats","Low","Rising: a caller is retrying too hard"],
+        ["Capped messages","Messages dropped by the per-user cap","Low","Rising: a runaway sender or too many alerts"],
+        ["Queue write errors","Failures to enqueue","Zero","Any: callers must retry and may lose messages"]
+      ],
+      fail:"If the dedupe store is down, the API must choose: reject (nothing lost, callers retry) or skip the check (risk of doubles). For login codes prefer skipping; for marketing prefer rejecting."
+    },
+    send:{
+      name:"Queues and workers",h:206,label:"Inside the send path: topic, consumers, rate limit, token lookup, payload, send, response, retry, dead letters and fallback",
+      summary:"Workers turn one message into one send per device, at the pace the providers allow, and deal with what comes back.",
+      nodes:[
+        {id:"topic",x:8,y:34,w:112,h:48,t:"Topic",sub:"per priority",note:"One topic or queue per priority and, if needed, per platform. Separate lanes mean a marketing backlog never sits in front of a login code."},
+        {id:"cons",x:134,y:34,w:112,h:48,t:"Consumers",sub:"worker group",cls:"acc",note:"A group of workers that share the topic. Add workers to drain faster; each message goes to only one of them. The high lane gets its own group so it is never starved."},
+        {id:"lim",x:260,y:34,w:112,h:48,t:"Rate limit",sub:"per provider",cls:"acc",note:"Providers can answer 429 or 503 when pushed too hard. A token bucket per provider and per app keeps a blast steady, for example about 16,700 sends a second for 10 million messages in 10 minutes."},
+        {id:"tokq",x:386,y:34,w:112,h:48,t:"Token lookup",sub:"user to devices",note:"Reads the user's devices from the token store. One message can become several sends, one per phone or tablet."},
+        {id:"build",x:512,y:34,w:112,h:48,t:"Payload",sub:"per platform",note:"Builds the APNs JSON or the FCM message, and sets priority, expiry and collapse key from the message type. Stays under about 4 KB."},
+        {id:"fall",x:8,y:130,w:112,h:48,t:"Fallback",sub:"email, SMS",note:"If push fails for good and the message matters, such as a security alert, send an email or SMS instead. Never use it for casual messages."},
+        {id:"dlq",x:134,y:130,w:112,h:48,t:"Dead letters",sub:"failed for good",note:"Messages that failed after every retry, or were rejected as invalid, go to a separate queue. Someone looks at them; they do not clog the main lane."},
+        {id:"retry",x:260,y:130,w:112,h:48,t:"Retry",sub:"backoff, jitter",cls:"acc",note:"For 429, 500 and 503 answers, wait and try again with a growing delay and a little randomness, and obey Retry-After. Without jitter all the workers retry at the same moment."},
+        {id:"resp",x:386,y:130,w:112,h:48,t:"Response",sub:"ok or error",cls:"acc",note:"Success: log it. Dead token: delete it and do not retry. Temporary error: retry. Bad request: send to dead letters, because retrying cannot fix it."},
+        {id:"send",x:512,y:130,w:112,h:48,t:"Send",sub:"HTTP/2 or v1",cls:"acc",note:"One request per device on a connection that stays open. Reusing connections is the main way to reach tens of thousands of sends a second."}
+      ],
+      edges:[["topic","cons"],["cons","lim"],["lim","tokq"],["tokq","build"],["build","send"],["send","resp"],["resp","retry"],["retry","dlq"],["dlq","fall"]],
+      facts:[
+        "At 10 million messages in 10 minutes the system must sustain about 16,700 sends a second. That needs reused connections, many workers and a limiter, not one fast loop.",
+        "Priority is set twice: the lane here decides who is served first, and the provider priority decides how aggressively the phone is woken."
+      ],
+      steps:[
+        {on:["topic","cons"],msg:"A worker takes the next message from its priority lane."},
+        {on:["cons","lim"],msg:"The limiter lets it through at the pace the provider allows."},
+        {on:["lim","tokq"],msg:"The user's devices are looked up."},
+        {on:["tokq","build"],msg:"A payload is built for each device and platform."},
+        {on:["build","send"],msg:"The request goes out on a connection that is already open."},
+        {on:["send","resp"],msg:"The provider's answer is read."},
+        {on:["resp","retry"],msg:"A temporary error is retried with a delay and some randomness."},
+        {on:["retry","dlq"],msg:"After the last try the message goes to the dead letter queue."},
+        {on:["dlq","fall"],msg:"For messages that matter, a fallback channel takes over."}
+      ],
+      metrics:[
+        ["Sends per second","Requests to each provider","Matches the plan for the blast","Below plan: workers or connections are the limit"],
+        ["Queue lag per lane","Age of the oldest waiting message","Near zero on high","Growing: not enough workers or a provider slowdown"],
+        ["Retry rate","Sends that needed another try","Low","Rising: provider trouble or limits too high"],
+        ["429 / 503 count","Provider is asking you to slow down","Rare","Frequent: lower the rate and respect Retry-After"],
+        ["Dead letters","Messages that failed for good","Near zero","Growing: a bad payload or a failing step"],
+        ["Connection reuse","Requests per connection","Thousands","Low: a new connection per request wastes time"]
+      ],
+      fail:"Retries can make a bad moment worse. If a provider is slow, every worker retrying at once adds load. Back off with jitter, cap the attempts and send the leftovers to dead letters."
+    },
+    token:{
+      name:"Device tokens",h:206,label:"Inside the token life cycle: permission, OS registration, token, app, token store, refresh, many devices, logout, stale tokens and cleanup",
+      summary:"A token is the address of one app on one phone. It is handed out once, can change, and must be kept clean.",
+      nodes:[
+        {id:"perm",x:8,y:34,w:112,h:48,t:"Permission",sub:"ask, allow",note:"On iPhone the user must allow notifications. Android 13 and later asks too (the POST_NOTIFICATIONS permission). Ask at a moment when the user sees the value, not on first launch. Without permission there may be a token but nothing is shown."},
+        {id:"os",x:134,y:34,w:112,h:48,t:"OS register",sub:"asks APNs, FCM",cls:"acc",note:"The app asks the operating system to register. The OS contacts Apple or Google, which creates a token for this app on this device."},
+        {id:"tok",x:260,y:34,w:112,h:48,t:"Token",sub:"opaque string",cls:"acc",note:"A long string you cannot read. It identifies the app on the phone to the provider. It is not a user ID, and it can change, for example after a restore or reinstall."},
+        {id:"app",x:386,y:34,w:112,h:48,t:"App",sub:"sends to server",note:"The app gets the token in a callback and sends it to your server along with the user, device model, platform and app version. It does this at every launch, because the token may be new."},
+        {id:"store",x:512,y:34,w:112,h:48,t:"Token store",sub:"user, device",cls:"acc",note:"A row per device: user, device ID, platform, token, app version, last seen. Looked up by user for a send, and updated on every launch."},
+        {id:"clean",x:8,y:130,w:112,h:48,t:"Cleanup",sub:"delete the row",note:"Remove the row on a dead-token answer. A periodic job can also drop devices not seen for a long time, since their tokens are likely stale."},
+        {id:"stale",x:134,y:130,w:112,h:48,t:"Stale",sub:"provider error",cls:"acc",note:"The provider says no: APNs 410 Unregistered, or FCM UNREGISTERED, usually after an uninstall. Apple and Google also treat tokens unused for a long time as stale."},
+        {id:"logout",x:260,y:130,w:112,h:48,t:"Logout",sub:"remove token",note:"When the user logs out, remove the token from that user. Otherwise the next person on a shared phone receives the previous user's messages."},
+        {id:"multi",x:386,y:130,w:112,h:48,t:"Many devices",sub:"fan out to all",note:"One user can have a phone, a tablet and a second phone. A message goes to every active token, and may be hidden on a device where the user is already looking at the app."},
+        {id:"refresh",x:512,y:130,w:112,h:48,t:"Refresh",sub:"each launch",cls:"acc",note:"Ask for the token at each launch and update the store only when it changed or when last seen is old. The app, not the server, knows when the token changes."}
+      ],
+      edges:[["perm","os"],["os","tok"],["tok","app"],["app","store"],["store","refresh"],["refresh","multi"],["multi","logout"],["logout","stale"],["stale","clean"]],
+      facts:[
+        "The token store is small and simple: 100 million devices at about 250 bytes is about 25 GB, and the main access is by user ID.",
+        "Dead tokens are the main data-quality problem. Sending to them wastes capacity and can lower how providers treat your app."
+      ],
+      steps:[
+        {on:["perm","os"],msg:"The user allows notifications, and the app asks the OS to register."},
+        {on:["os","tok"],msg:"Apple or Google creates a token for this app on this phone."},
+        {on:["tok","app"],msg:"The token is handed back to the app."},
+        {on:["app","store"],msg:"The app sends the token and the user to the server, which saves a device row."},
+        {on:["store","refresh"],msg:"At each launch the app asks again and updates the row if the token changed."},
+        {on:["refresh","multi"],msg:"A user with several devices has several rows, and a message goes to each."},
+        {on:["multi","logout"],msg:"On logout the token is removed from that user."},
+        {on:["logout","stale"],msg:"A provider error such as 410 or UNREGISTERED marks a token as dead."},
+        {on:["stale","clean"],msg:"The row is deleted at once."}
+      ],
+      metrics:[
+        ["Registered devices","Active tokens, by platform","Tracks active users","A sudden fall: a release broke registration"],
+        ["Permission rate","Users who allow notifications","Stable","Falling: the prompt is badly timed"],
+        ["Invalid token rate","Dead-token answers per send","Small","A jump: a wave of uninstalls or a bug"],
+        ["Token age","Time since the token was last confirmed","Mostly recent","Many old tokens: devices that no longer open the app"],
+        ["Tokens per user","Devices per account","About one to three","Very high: tokens not removed on logout"]
+      ],
+      fail:"Stale or shared tokens cause two failures: wasted sends, and messages reaching the wrong person after a logout. Remove tokens on logout and on every dead-token answer."
+    },
+    apns:{
+      name:"APNs (iPhone)",h:206,label:"Inside Apple Push: connection, authentication, request, APNs, response, dead token, store, device, extension and display",
+      summary:"Your server speaks HTTP/2 to Apple. Apple holds the message and delivers it over the phone's own line.",
+      nodes:[
+        {id:"conn",x:8,y:34,w:112,h:48,t:"Connection",sub:"HTTP/2, TLS",note:"HTTP/2 to api.push.apple.com on port 443. Keep the connection open and send many requests on it. A sandbox host, api.sandbox.push.apple.com, serves development builds."},
+        {id:"auth",x:134,y:34,w:112,h:48,t:"Auth",sub:"JWT or cert",cls:"acc",note:"Normally a JWT signed with ES256 using a key file you download from Apple. A token is valid for up to an hour and should be refreshed no more often than every 20 minutes. A certificate is the older alternative."},
+        {id:"req",x:260,y:34,w:112,h:48,t:"Request",sub:"headers, body",cls:"acc",note:"POST /3/device/TOKEN with headers: apns-topic (the app's bundle ID), apns-push-type, apns-priority (10 now, 5 saves power), apns-expiration and apns-collapse-id. The JSON body is up to about 4 KB."},
+        {id:"push",x:386,y:34,w:112,h:48,t:"APNs",sub:"route, store",cls:"acc",note:"Checks the key and token, then delivers the message over the connection the phone keeps open. If the phone is not reachable, it stores the message."},
+        {id:"resp",x:512,y:34,w:112,h:48,t:"Response",sub:"200, 410, 429",note:"200 means accepted, not shown. 400 BadDeviceToken, 403 bad key, 410 Unregistered, 413 payload too large, 429 too many requests, 503 try later. The answer comes back on the same request."},
+        {id:"dead",x:512,y:130,w:112,h:48,t:"Dead token",sub:"410, delete",note:"410 Unregistered means the app was removed from that device. Delete the token and stop sending. A 400 BadDeviceToken is often a sandbox-versus-production mix-up."},
+        {id:"store",x:386,y:130,w:112,h:48,t:"Store",sub:"newest only",cls:"acc",note:"While the phone is offline, APNs keeps a message until its expiration time. In practice it keeps only the newest one for an app; with a collapse ID, a newer message with the same ID replaces the older one. An expiration of 0 means try once and do not store."},
+        {id:"dev",x:260,y:130,w:112,h:48,t:"Device",sub:"wakes, receives",note:"The phone keeps one shared connection to APNs for all its apps, so a push does not need the app to be running. When the phone reconnects, held messages are delivered."},
+        {id:"ext",x:134,y:130,w:112,h:48,t:"Extension",sub:"rich, 30 s",note:"If the payload sets mutable-content, a small notification service extension runs for up to about 30 seconds before the banner shows. It can download a picture from a <a href='#sd-v-cdn'>CDN</a> or decrypt text."},
+        {id:"show",x:8,y:130,w:112,h:48,t:"Shown",sub:"banner, badge",note:"The system shows the banner, plays the sound and sets the badge. The app does not need to run. A silent push sets content-available and wakes the app in the background, but iOS may delay or skip it."}
+      ],
+      edges:[["conn","auth"],["auth","req"],["req","push"],["push","resp"],["resp","dead"],["push","store"],["store","dev"],["dev","ext"],["ext","show"]],
+      facts:[
+        "Priority 10 delivers at once and is for things the user is waiting for. Priority 5 lets the phone batch the delivery to save power, and is required for silent pushes.",
+        "A 200 reply from APNs only means Apple accepted the message. It does not mean the phone showed it. Track that with your own app-side receipts if you need it."
+      ],
+      steps:[
+        {on:["conn","auth"],msg:"The server opens one HTTP/2 connection and signs a JWT with its key."},
+        {on:["auth","req"],msg:"Each message is one POST with the device token in the path and the topic in a header."},
+        {on:["req","push"],msg:"APNs checks the key and the token."},
+        {on:["push","resp"],msg:"It answers on the same request: 200 for accepted, or an error code."},
+        {on:["resp","dead"],msg:"A 410 means the token is dead and the row is deleted."},
+        {on:["push","store"],msg:"If the phone is off, APNs keeps the newest message until it expires."},
+        {on:["store","dev"],msg:"When the phone reconnects, the stored message is sent to it."},
+        {on:["dev","ext"],msg:"If the message is rich, the extension runs, for example to fetch an image."},
+        {on:["ext","show"],msg:"The system shows the banner, sound and badge."}
+      ],
+      metrics:[
+        ["Accepted rate","200 answers over requests","High","A fall: key, certificate or topic problem"],
+        ["Error codes by type","Count of 400, 403, 410, 413, 429, 503","Mostly 410","403 spike: expired or wrong key. 429 or 503: slow down"],
+        ["Send latency p95","Request until the 200 reply","Tens of milliseconds","Climbing: a connection or network problem"],
+        ["Open connections","Live HTTP/2 connections","A small, steady number","Many short ones: reuse is broken"],
+        ["Payload size","Bytes per message","Well under 4 KB","Near the limit: messages will be rejected with 413"],
+        ["Silent push wake rate","Silent pushes that actually ran the app","Not guaranteed, so low is normal","Do not build a feature that depends on it"]
+      ],
+      fail:"The most common failure is not a bug but a mismatch: a sandbox token sent to production, an expired key, or the wrong bundle ID. These show as 400 and 403 answers. A quiet failure is silent push, which iOS throttles and may not deliver to an app the user force-quit."
+    },
+    fcm:{
+      name:"FCM (Android)",h:206,label:"Inside Firebase Cloud Messaging: HTTP v1 call, message, options, FCM, response, dead token, hold, Google Play services, Doze and app",
+      summary:"Your server calls Google with a short-lived key. Google holds the message and delivers it through Google Play services.",
+      nodes:[
+        {id:"call",x:8,y:34,w:112,h:48,t:"HTTP v1 call",sub:"OAuth token",cls:"acc",note:"POST https://fcm.googleapis.com/v1/projects/PROJECT/messages:send with an OAuth 2 bearer token made from a service account. The older legacy API has been shut down, so use v1."},
+        {id:"msg",x:134,y:34,w:112,h:48,t:"Message",sub:"notif or data",cls:"acc",note:"A notification message is shown by the system itself. A data message is handed to your app code, which decides what to show. A message can carry both. The payload is up to about 4 KB."},
+        {id:"opts",x:260,y:34,w:112,h:48,t:"Options",sub:"TTL, priority",note:"TTL is how long FCM holds the message: the default and maximum are 4 weeks. Priority is normal or high. A collapse key lets a newer message replace an older one."},
+        {id:"fcm",x:386,y:34,w:112,h:48,t:"FCM",sub:"route, store",cls:"acc",note:"Checks the call and the token, then delivers to the device over the connection Google Play services keeps. If the device is offline, it stores the message."},
+        {id:"err",x:512,y:34,w:112,h:48,t:"Response",sub:"200, 404, 429",note:"A 200 gives a message ID. Errors: UNREGISTERED (404) for a dead token, INVALID_ARGUMENT for a bad message, QUOTA_EXCEEDED (429) and UNAVAILABLE (503), for which you back off and honour Retry-After."},
+        {id:"dead",x:512,y:130,w:112,h:48,t:"Dead token",sub:"UNREGISTERED",note:"The app was uninstalled or its data cleared, or the token expired. Delete the token. Google also treats tokens that have not been used for about a month as stale."},
+        {id:"hold",x:386,y:130,w:112,h:48,t:"Hold",sub:"up to 100",cls:"acc",note:"For an offline phone FCM keeps up to 100 pending messages that cannot be collapsed. Past 100 they are all discarded and the app is told on reconnect (onDeletedMessages), so the app must sync. Messages with a collapse key are limited to a few keys."},
+        {id:"play",x:260,y:130,w:112,h:48,t:"Google Play",sub:"one shared line",note:"Google Play services keeps one connection to Google for every app on the phone. Phones without it, for example many in China, use the maker's own push service instead."},
+        {id:"doze",x:134,y:130,w:112,h:48,t:"Doze",sub:"defers normal",note:"When the phone is idle, Android defers normal priority messages to save battery. High priority messages wake the phone, so use them only for things the user is waiting for. Android may lower the priority of apps that abuse it."},
+        {id:"app",x:8,y:130,w:112,h:48,t:"App",sub:"service or UI",note:"A notification message shows with no app code. A data message starts the app's messaging service for a short time. On Android 8 and later the notification belongs to a channel the user can mute."}
+      ],
+      edges:[["call","msg"],["msg","opts"],["opts","fcm"],["fcm","err"],["err","dead"],["fcm","hold"],["hold","play"],["play","doze"],["doze","app"]],
+      facts:[
+        "FCM can deliver to Android, to iPhones through APNs, and to web browsers, so a single API can serve all three.",
+        "A force-stopped Android app receives nothing until the user opens it again. This is the main reason a push is not a guarantee."
+      ],
+      steps:[
+        {on:["call","msg"],msg:"The server calls HTTP v1 with an OAuth token and a message for one registration token."},
+        {on:["msg","opts"],msg:"The message sets TTL, priority and, if wanted, a collapse key."},
+        {on:["opts","fcm"],msg:"FCM validates the call and finds the device."},
+        {on:["fcm","err"],msg:"FCM answers with a message ID or an error code."},
+        {on:["err","dead"],msg:"UNREGISTERED means the token is dead and the row is deleted."},
+        {on:["fcm","hold"],msg:"If the phone is offline, FCM holds the message until TTL runs out."},
+        {on:["hold","play"],msg:"On reconnect, Google Play services receives the held messages."},
+        {on:["play","doze"],msg:"Android may defer a normal priority message while idle; high priority wakes the phone."},
+        {on:["doze","app"],msg:"The system shows the notification, or the app's service handles the data message."}
+      ],
+      metrics:[
+        ["Accepted rate","Calls answered with a message ID","High","A fall: expired credentials or a wrong project"],
+        ["Error codes by type","UNREGISTERED, INVALID_ARGUMENT, QUOTA_EXCEEDED, UNAVAILABLE","Mostly UNREGISTERED","QUOTA_EXCEEDED: slow down. INVALID_ARGUMENT: a payload bug"],
+        ["Send latency p95","Call until the answer","Tens to hundreds of milliseconds","Climbing: network or token refresh problems"],
+        ["Token refresh failures","OAuth token requests that fail","Zero","Any: every call will then be rejected"],
+        ["Delivery by priority","Time to display, high versus normal","High is quick; normal can be delayed","Normal much later: Doze at work, which is expected"],
+        ["Deleted-messages events","Apps told that held messages were discarded","Rare","Frequent: devices offline too long or too many messages per device"]
+      ],
+      fail:"Two quiet failures: normal priority messages delayed by Doze, and a long offline spell that discards held messages. Use high priority only for what the user is waiting for, use collapse keys for updates, and have the app sync when it opens."
+    },
+    phone:{
+      name:"On the phone",h:206,label:"Inside the phone: permission, shared line, operating system, app state, extension, display, tap, deep link, sync and receipt",
+      summary:"The operating system, not your app, receives the push. What happens next depends on the message and on the state of the app.",
+      nodes:[
+        {id:"perm",x:8,y:34,w:112,h:48,t:"Permission",sub:"ask, allow",note:"The user can turn off notifications at any time in system settings. A token still exists, and the provider still accepts the message, but nothing is shown."},
+        {id:"line",x:134,y:34,w:112,h:48,t:"Shared line",sub:"one per phone",cls:"acc",note:"The phone keeps one connection to Apple, and Android to Google, for every app. Waking the radio once for many apps saves battery and is why apps do not hold their own connections."},
+        {id:"os",x:260,y:34,w:112,h:48,t:"OS",sub:"wakes, routes",cls:"acc",note:"Receives the message, finds the app by its bundle ID or package name, checks permission and the user's focus or do-not-disturb mode, and then decides what to show."},
+        {id:"state",x:386,y:34,w:112,h:48,t:"App state",sub:"open, bg, quit",cls:"acc",note:"Open: your code decides, often a quiet in-app banner. Background: the system shows the banner. Swiped away or force-quit: the banner still shows on iPhone, but silent pushes are not delivered; a force-stopped Android app gets nothing."},
+        {id:"ext",x:512,y:34,w:112,h:48,t:"Extension",sub:"edit, download",note:"A service extension can change the message before it shows: download a picture from a <a href='#sd-v-cdn'>CDN</a>, decrypt text or add a count. It has about 30 seconds on iPhone; keep it fast."},
+        {id:"rcpt",x:8,y:130,w:112,h:48,t:"Receipt",sub:"tell server",note:"A provider's 200 means accepted, not shown. If you need to know it was delivered, have the extension or the app report back to your server, and use that for metrics and for the fallback."},
+        {id:"sync",x:134,y:130,w:112,h:48,t:"Sync",sub:"fetch the truth",cls:"acc",note:"When the app opens, it asks the server for the real state: unread count, the order status, the messages. This covers lost, collapsed and delayed pushes. The push only said look."},
+        {id:"link",x:260,y:130,w:112,h:48,t:"Deep link",sub:"open right page",note:"A tap should open the exact order or chat, not the home screen. Put the destination in the payload data, and make the app handle it when cold-started."},
+        {id:"tap",x:386,y:130,w:112,h:48,t:"Tap",sub:"user opens it",note:"The tap launches or resumes the app and passes it the payload. This is the open rate: taps over notifications shown."},
+        {id:"show",x:512,y:130,w:112,h:48,t:"Display",sub:"banner, badge",cls:"acc",note:"Banner, sound, badge, lock screen and notification centre. Do not put secrets in the text: it can be shown on a locked phone and it passes through Apple or Google. The system may group or summarise notifications."}
+      ],
+      edges:[["perm","line"],["line","os"],["os","state"],["state","ext"],["ext","show"],["show","tap"],["tap","link"],["link","sync"],["sync","rcpt"]],
+      facts:[
+        "The user is in charge: they can mute a channel, switch on a focus mode or turn notifications off, and nothing on your server can override it.",
+        "A good push is a short prompt and a good deep link. The details come from the server when the app opens."
+      ],
+      steps:[
+        {on:["perm","line"],msg:"If the user allowed notifications, the push can arrive on the shared line."},
+        {on:["line","os"],msg:"The operating system receives it and finds the app."},
+        {on:["os","state"],msg:"It checks whether the app is open, in the background or closed."},
+        {on:["state","ext"],msg:"A rich message goes through the service extension first."},
+        {on:["ext","show"],msg:"The system shows the banner, sound and badge."},
+        {on:["show","tap"],msg:"The user taps it."},
+        {on:["tap","link"],msg:"The app opens on the page named in the payload."},
+        {on:["link","sync"],msg:"It fetches the real data from the server instead of trusting the push."},
+        {on:["sync","rcpt"],msg:"It can report back that the message was seen."}
+      ],
+      metrics:[
+        ["Time to display p50 / p95","From the send to the screen","Seconds at the median","Long tail: sleeping or offline phones"],
+        ["Shown rate","Messages the device reports as shown","Depends on permissions and focus modes","Falling: more users muting or opting out"],
+        ["Open rate","Taps over shown","Depends on type","Falling: too many or irrelevant messages"],
+        ["Permission rate","Users who allow notifications","Stable","A drop after a bad prompt or a spammy campaign"],
+        ["Sync after open","Share of opens that need a sync fix","Small","Large: pushes are being lost or collapsed often"]
+      ],
+      fail:"The phone is the least controllable part. The user, the battery saver, the focus mode and the force-quit all sit between your send and the screen. Design every notification so that missing it costs little, because the app can always fetch the truth."
+    }
+  }
+};
+
+/* ---- Push notification labs: the drill-down and the delivery lab ---- */
+LABS.push=function(el){lxDrill(el,DRILL.push)};
+
+/* Delivery lab: one message a minute while the phone is off, then it comes back online */
+LABS.pushlab=function(el){
+  var CAP=100;
+  var st={pl:"and",n:6,r:60,ttl:40320,col:0};
+  var TTLS=[[0,"0: try once"],[30,"30 minutes"],[120,"2 hours"],[40320,"4 weeks"]];
+  var PL={ios:"iPhone (APNs)",and:"Android (FCM)"};
+  el.innerHTML='<div class="lbtns" role="group" aria-label="Platform">'
+    +Object.keys(PL).map(function(k){return '<button type="button" data-pl="'+k+'" aria-pressed="'+(k===st.pl)+'">'+PL[k]+'</button>'}).join("")+'</div>'
+    +'<div class="lbtns" role="group" aria-label="Time to live">'
+    +TTLS.map(function(t){return '<button type="button" data-ttl="'+t[0]+'" aria-pressed="'+(t[0]===st.ttl)+'">TTL '+t[1]+'</button>'}).join("")
+    +'<button type="button" data-col="1" aria-pressed="false">Same collapse key</button></div>'
+    +lxRange("n","Messages sent, one a minute",1,150,1,st.n)
+    +lxRange("r","Phone back online at (minutes)",0,240,5,st.r)
+    +'<div class="lscroll"><div class="ltl"></div></div><p class="lk"></p>'
+    +'<ul class="lstat"></ul><div class="lcmp"></div><p class="lsay"></p>';
+  /* fate of each message: live, kept, replaced, expired, notstored, discarded */
+  function sim(pl,n,r,ttl,col){
+    var off=Math.min(n,r),fate=[],i,cand=[];
+    for(i=0;i<n;i++){
+      if(i>=r){fate.push("live");continue}
+      if(ttl===0){fate.push("notstored");continue}
+      if(i+ttl<r){fate.push("expired");continue}
+      fate.push("held");cand.push(i);
+    }
+    var overflow=false;
+    if(cand.length){
+      if(pl==="ios"||col){
+        cand.forEach(function(i,k){fate[i]=(k===cand.length-1)?"kept":"replaced"});
+      }else if(cand.length>CAP){
+        cand.forEach(function(i){fate[i]="discarded"});overflow=true;
+      }else cand.forEach(function(i){fate[i]="kept"});
+    }
+    var dev=0,i2;
+    for(i2=0;i2<n;i2++) if(fate[i2]==="live"||fate[i2]==="kept") dev++;
+    var shown=dev;
+    if(pl==="ios"&&col&&dev>0) shown=1;
+    return {fate:fate,off:off,device:dev,shown:shown,lost:n-dev,overflow:overflow,held:cand.length};
+  }
+  function count(res,f){var c=0;res.fate.forEach(function(x){if(x===f) c++});return c}
+  function draw(){
+    var res=sim(st.pl,st.n,st.r,st.ttl,st.col),cmp={ios:sim("ios",st.n,st.r,st.ttl,st.col),and:sim("and",st.n,st.r,st.ttl,st.col)};
+    var TM=Math.max(st.n,st.r,10),X0=24,XW=592;
+    function X(t){return X0+t/TM*XW}
+    var s="",i,rad=st.n>60?1.8:(st.n>25?3:5);
+    if(st.r>0) s+='<rect class="az" x="'+X(0).toFixed(1)+'" y="40" width="'+(X(st.r)-X(0)).toFixed(1)+'" height="64"/>'+T(X(0)+6,34,"phone off or out of signal","s");
+    s+='<path d="M'+X0+' 72 L'+(X0+XW)+' 72" class="ln d"/>';
+    for(i=0;i<st.n;i++){
+      var f=res.fate[i],fill=(f==="live"||f==="kept")?"var(--ok)":(f==="replaced"?"var(--ink-faint)":"var(--bad)");
+      s+='<circle cx="'+X(i).toFixed(1)+'" cy="72" r="'+rad+'" style="fill:'+fill+'"/>';
+    }
+    s+='<path d="M'+X(st.r).toFixed(1)+' 36 L'+X(st.r).toFixed(1)+' 108" class="ln ok"/>'+(X(st.r)>440?T(X(st.r)-6,48,"back online: "+st.r+" min","s","end"):T(X(st.r)+6,48,"back online: "+st.r+" min","s"));
+    /* life of the first message */
+    var life=st.ttl===0?0:Math.min(st.ttl,TM);
+    s+='<path d="M'+X(0).toFixed(1)+' 126 L'+X(life).toFixed(1)+' 126" class="ln acc" style="stroke-width:4"/>';
+    s+=T(X0,146,st.ttl===0?"first message: TTL 0, never stored":"first message lives "+(st.ttl>=40320?"4 weeks":st.ttl+" minutes")+(st.ttl>=TM?" (past the right edge)":""),"s");
+    s+=T(X0,166,"0","s")+T(X0+XW,166,TM+" min","s","end")+T(X0+XW/2,166,"minutes since the first message","s","middle");
+    s+='<circle cx="410" cy="16" r="5" style="fill:var(--ok)"/>'+T(420,20,"delivered","s")+'<circle cx="500" cy="16" r="5" style="fill:var(--ink-faint)"/>'+T(510,20,"replaced","s")+'<circle cx="575" cy="16" r="5" style="fill:var(--bad)"/>'+T(585,20,"lost","s");
+    el.querySelector(".ltl").innerHTML='<svg viewBox="0 0 640 176" role="img" aria-label="Timeline of '+st.n+' messages, the phone offline until minute '+st.r+', and the fate of each message">'+s+'</svg>';
+    el.querySelector(".lk").textContent="Each dot is one message, sent one minute apart. Green reached the phone, grey was replaced by a newer one, red was lost. The bar is how long the first message would be held.";
+    var nl=count(res,"live"),nk=count(res,"kept"),nr=count(res,"replaced"),ne=count(res,"expired"),ns=count(res,"notstored"),nd=count(res,"discarded");
+    var li='<li>Sent while the phone was off: <b>'+res.off+'</b>; sent after it came back: <b>'+nl+'</b> (delivered live)</li>'
+      +'<li>Held by '+(st.pl==="ios"?"APNs":"FCM")+' and delivered on reconnect: <b>'+nk+'</b></li>';
+    if(nr) li+='<li>Replaced by a newer message: <b>'+nr+'</b></li>';
+    if(ne) li+='<li>Expired before the phone returned: <b>'+ne+'</b></li>';
+    if(ns) li+='<li>Not stored because TTL is 0: <b>'+ns+'</b></li>';
+    if(nd) li+='<li>Discarded because more than '+CAP+' were waiting: <b>'+nd+'</b>; the app is told that messages were deleted and must sync</li>';
+    li+='<li>On the screen: <b>'+res.shown+'</b>, lost: <b>'+res.lost+'</b></li>';
+    el.querySelector(".lstat").innerHTML=li;
+    var tb='<div class="lscroll"><table class="ltab"><thead><tr><th>Platform</th><th>Reach the phone</th><th>On the screen</th><th>Lost</th></tr></thead><tbody>';
+    ["ios","and"].forEach(function(k){
+      var c=cmp[k];
+      tb+='<tr'+(k===st.pl?' class="on"':'')+'><td>'+PL[k]+'</td><td class="v">'+c.device+'</td><td class="v">'+c.shown+'</td><td class="v">'+c.lost+'</td></tr>';
+    });
+    el.querySelector(".lcmp").innerHTML=tb+'</tbody></table></div>';
+    var say;
+    if(st.ttl===0) say="With TTL 0 the provider tries once and stores nothing, so every message sent while the phone is off is gone. Use it only for things that are worthless a minute later.";
+    else if(res.off===0) say="The phone was online for every message, so each one is delivered at once. Store, TTL and collapse rules matter only for messages sent while it is off.";
+    else if(res.overflow) say="More than "+CAP+" messages were waiting for this Android phone, so FCM discarded them all and told the app that messages were deleted. The app must sync from the server. A collapse key would have kept the newest.";
+    else if(st.pl==="ios"||st.col) say="Only the newest message is kept for the offline phone, and the rest are replaced. That suits a status such as order shipped, where the latest message says it all. It is wrong for a chat, where every message matters, so the app must fetch the full conversation when it opens.";
+    else say="FCM keeps each message, up to "+CAP+", and delivers them all when the phone returns, unless their TTL has run out. A collapse key would keep only the newest. On iPhone, APNs keeps in practice only the newest message, so never rely on a push to carry every message.";
+    say+=" Collapse keys and IDs are set by the sender, and TTL is chosen per message: a login code should expire in minutes, an order update in hours or days.";
+    if(st.pl==="ios"&&st.col&&res.device>1) say+=" On an iPhone the same collapse ID also makes each new banner replace the previous one on the screen.";
+    el.querySelector(".lsay").textContent=say;
+  }
+  lxBind(el,st,draw);
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b||!el.contains(b)) return;
+    if(b.hasAttribute("data-pl")){st.pl=b.getAttribute("data-pl");lxPress(el,"[data-pl]",b);draw();return}
+    if(b.hasAttribute("data-ttl")){st.ttl=+b.getAttribute("data-ttl");lxPress(el,"[data-ttl]",b);draw();return}
+    if(b.hasAttribute("data-col")){st.col=st.col?0:1;b.setAttribute("aria-pressed",String(!!st.col));draw()}
+  });
+  el.__api={sim:sim,st:st,draw:draw};
   draw();
 };
 
