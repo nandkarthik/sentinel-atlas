@@ -85,6 +85,7 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-off
 .try span{font-family:var(--font-mono);font-size:.66rem;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-faint)}
 .try button{font-family:var(--font-mono);font-size:.76rem;border:1px solid var(--line);background:var(--card);color:var(--ink-soft);padding:.25rem .7rem;border-radius:99px;cursor:pointer}
 .try button:hover{border-color:var(--accent);color:var(--ink)}
+.ltabs,.short section{scroll-margin-top:8rem}
 .blk{background:var(--card);border:1px solid var(--line);border-radius:6px;margin:0 0 .9rem;scroll-margin-top:8rem;overflow:hidden}
 .blk-h{display:flex;justify-content:space-between;align-items:center;gap:.8rem;padding:.55rem .85rem;border-bottom:1px solid var(--line)}
 .blk-h h3{font-family:var(--font-display);font-weight:400;font-size:1.08rem;margin:0;text-transform:none}
@@ -336,7 +337,7 @@ footer.foot{margin-top:2rem;font-family:var(--font-mono);font-size:.74rem;color:
   .top{position:static}
   .langs button{padding:.38rem .8rem}
   .langs .k{display:none}
-  .blk{scroll-margin-top:1rem}
+  .blk,.ltabs,.short section{scroll-margin-top:1rem}
 }
 .short{max-width:720px;font-size:1.08rem;line-height:1.65}
 .short .lead{margin:.4rem 0 1rem;max-width:60ch}
@@ -352,7 +353,7 @@ footer.foot{margin-top:2rem;font-family:var(--font-mono);font-size:.74rem;color:
 <div class="wrap">
   <div class="crumbs"><a href="../">← Sentinel Atlas</a><a href="../rajya/">Rajya: States and UTs →</a></div>
   <h1>Interview Cheat Sheet</h1>
-  <p class="lede">Five tabs, one per kind of interview round. <b>Code syntax</b> in Python, Java, Scala, Go and C++. <b>Data structures &amp; algorithms</b>, <b>system design</b> and <b>low-level design</b> as short notes, decision tables and animated diagrams. <b>Labs</b> you can run in the page. Search covers everything.</p>
+  <p class="lede">Four tabs, one per kind of interview round. <b>Code syntax</b> in Python, Java, Scala, Go and C++. <b>Data structures &amp; algorithms</b>, <b>system design</b> and <b>low-level design</b> as short notes, decision tables, animated diagrams and labs you can run in the page. Search covers everything.</p>
 
   <div class="top">
     <div class="searchrow">
@@ -700,7 +701,7 @@ var CARDS=[
     `],
   ],
 }],
-["functions","Functions &amp; lambdas","params, defaults, closures",{
+["functions","Functions, lambdas &amp; closures","params, defaults, anonymous functions, closures",{
   python:[
     [null,`
       def add(a, b=0):  # default parameter
@@ -708,16 +709,75 @@ var CARDS=[
 
       add(1, 2); add(1); add(a=1, b=2)  # positional, default, named args
 
-      square = lambda x: x * x  # anonymous function
       def apply(f, x): return f(x)
-      apply(square, 5)  # functions are values -- pass them around
+      apply(lambda x: x * x, 5)  # functions are values -- pass them around
     `],
-    ["closures",`
-      def outer():
+    ["Lambda syntax & limits",`
+      square = lambda x: x * x  # lambda args: ONE expression, returned automatically
+      add = lambda a, b=1: a + b  # defaults, *args and **kwargs work too
+      (lambda x: x + 1)(5)  # call it right away: 6
+      sign = lambda x: "pos" if x > 0 else "neg"  # a conditional expression is fine
+
+      # an expression only: no assignment, return, try or for inside
+      # PEP 8: don't assign a lambda to a name -- write def (better name in tracebacks)
+      # lambdas capture variables, not values: see the loop gotcha below
+    `],
+    ["Where lambdas are used",`
+      sorted(words, key=lambda w: (len(w), w))  # by length, then alphabetically
+      max(people, key=lambda p: p.age)  # oldest person
+      sorted(d.items(), key=lambda kv: kv[1], reverse=True)  # dict by value, largest first
+      list(map(lambda x: x * 2, nums))  # prefer [x * 2 for x in nums]
+      list(filter(lambda x: x % 2, nums))  # prefer [x for x in nums if x % 2]
+
+      from functools import reduce
+      reduce(lambda a, b: a * b, nums, 1)  # fold: product, starting from 1
+
+      from operator import itemgetter, attrgetter
+      sorted(pairs, key=itemgetter(1))  # clearer than lambda p: p[1]
+      sorted(people, key=attrgetter("age"))
+    `],
+    ["A closure remembers its scope",`
+      def make_counter():
           count = 0
-          def inner():  # closure -- captures \`count\` from the enclosing scope
-              nonlocal count; count += 1; return count
-          return inner
+          def inc():
+              nonlocal count  # without this, count += 1 raises UnboundLocalError
+              count += 1
+              return count
+          return inc
+
+      c = make_counter()
+      c(); c()  # 1, 2 -- each make_counter() call has its own count
+
+      def multiplier(n): return lambda x: x * n
+      double = multiplier(2)
+      double(21)  # 42 -- n is remembered
+      double.__closure__[0].cell_contents  # 2 -- captured variables live in cells
+    `],
+    ["Gotcha: late binding in loops",`
+      fs = [lambda: i for i in range(3)]
+      [f() for f in fs]  # [2, 2, 2] -- all share ONE i, read when called
+
+      fs = [lambda i=i: i for i in range(3)]  # a default argument freezes the value now
+      [f() for f in fs]  # [0, 1, 2]
+
+      def make(i): return lambda: i  # or a factory: each call gets its own i
+      fs = [make(i) for i in range(3)]
+      [f() for f in fs]  # [0, 1, 2]
+    `],
+    ["Closure uses & when to use a class",`
+      def make_account(balance):  # private state without a class
+          def deposit(x):
+              nonlocal balance
+              balance += x
+              return balance
+          def get(): return balance
+          return deposit, get
+
+      deposit, get = make_account(100)
+      deposit(50); get()  # 150
+      # also closures: decorators, callbacks with state, functools.partial-style helpers
+      # one or two operations -> closure; several methods sharing state -> a class
+      # global x = module level; nonlocal x = nearest enclosing function
     `],
   ],
   java:[
@@ -725,15 +785,46 @@ var CARDS=[
       int add(int a, int b) { return a + b; }  // no default params in Java -- overload instead
       int add(int a) { return add(a, 0); }
 
-      Function<Integer, Integer> square = x -> x * x;  // lambda, needs a functional-interface type
       int apply(Function<Integer, Integer> f, int x) { return f.apply(x); }
-      apply(square, 5);
+      apply(x -> x * x, 5);  // behavior is passed as a functional interface
     `],
-    ["closures",`
-      Supplier<Integer> counter() {
-          int[] count = {0};  // effectively-final workaround -- lambdas can't mutate captured locals
-          return () -> ++count[0];
-      }
+    ["Lambda syntax & functional interfaces",`
+      Function<Integer, Integer> sq = x -> x * x;  // one argument, expression body
+      BiFunction<Integer, Integer, Integer> add = (a, b) -> a + b;
+      Supplier<String> hello = () -> "hi";  // no arguments, returns a value
+      Consumer<String> show = s -> System.out.println(s);  // takes a value, returns nothing
+      Predicate<Integer> even = n -> n % 2 == 0;  // returns boolean
+      UnaryOperator<Integer> inc = n -> n + 1;  // Function<T,T>
+      BinaryOperator<Integer> mul = (a, b) -> a * b;  // BiFunction<T,T,T>
+      Runnable r = () -> { doWork(); };  // block body: use return for a value
+
+      sq.apply(5); even.test(4); hello.get(); show.accept("x");  // each interface has its own method name
+      // a lambda fits ANY interface with exactly one abstract method; the target type decides
+    `],
+    ["Method references & comparators",`
+      list.forEach(System.out::println);  // object::method
+      Function<String, Integer> len = String::length;  // Type::instanceMethod
+      Supplier<List<String>> make = ArrayList::new;  // constructor reference
+
+      people.sort(Comparator.comparing(Person::age).thenComparing(Person::name));
+      people.sort(Comparator.comparingInt(Person::age).reversed());
+      nums.stream().filter(n -> n % 2 == 0).map(n -> n * n).toList();  // toList: Java 16+
+
+      even.negate();  // Predicate: and, or, negate
+      sq.andThen(inc);  // Function: andThen, compose
+    `],
+    ["Closures: effectively final",`
+      int base = 10;
+      Function<Integer, Integer> add = x -> x + base;  // fine: base never changes
+      // base++;  // would not compile: captured locals must be effectively final
+
+      int[] count = {0};  // workaround: mutate a box instead
+      Runnable inc = () -> count[0]++;
+      AtomicInteger n = new AtomicInteger();  // the thread-safe version
+      Supplier<Integer> next = n::incrementAndGet;
+
+      // fields (this.x) and static variables CAN be changed inside a lambda; only locals are restricted
+      // loops: for (int i...) { run(() -> i); } does not compile -- copy first: int j = i;
     `],
   ],
   scala:[
@@ -742,29 +833,71 @@ var CARDS=[
 
       add(1, 2); add(1); add(a = 1, b = 2)  // positional, default, named args
 
-      val square = (x: Int) => x * x  // lambda -- a first-class function value
       def apply(f: Int => Int, x: Int): Int = f(x)
-      apply(square, 5)
+      apply(x => x * x, 5)  // functions are first-class values
     `],
-    ["closures",`
-      def outer(): () => Int =
-        var count = 0
-        () => { count += 1; count }  // closure -- captures & mutates \`count\` freely
+    ["Function literals & placeholders",`
+      val sq = (x: Int) => x * x  // function literal
+      val add: (Int, Int) => Int = (a, b) => a + b  // parameter types come from the annotation
+      List(1, 2, 3).map(_ * 2)  // _ stands for the single parameter
+      List(1, 2, 3).foldLeft(0)(_ + _)  // each _ is a new parameter, left to right: 6
+      List(1, 2, 3).map(x => x * 2)  // same as the placeholder form
+
+      def inc(x: Int) = x + 1
+      List(1, 2).map(inc)  // a method becomes a function automatically (eta-expansion)
+      sq andThen inc  // compose: inc(sq(x))
+
+      Map("a" -> 1).map { case (k, v) => s"$k=$v" }  // pattern-matching lambda for tuples
+      words.sortBy(w => (w.length, w))
+    `],
+    ["Closures over vals and vars",`
+      var count = 0
+      val inc = () => { count += 1; count }  // captures the variable itself, can change it
+      inc(); inc()  // 1, 2
+
+      def adder(n: Int): Int => Int = x => x + n  // returns a closure
+      val add5 = adder(5)
+      add5(1)  // 6
+
+      val fs = (0 until 3).map(i => () => i)  // each iteration gets a fresh i
+      fs.map(f => f())  // Vector(0, 1, 2)
+      // vars are captured by reference: later changes are visible to the closure
     `],
   ],
   go:[
     [null,`
       func add(a, b int) int { return a + b }  // no default params, no overloading in Go
 
-      square := func(x int) int { return x * x }  // function literal -- a value like any other
       func apply(f func(int) int, x int) int { return f(x) }
-      apply(square, 5)
+      apply(func(x int) int { return x * x }, 5)  // functions are values -- pass them around
     `],
-    ["closures",`
+    ["Function literals",`
+      square := func(x int) int { return x * x }  // a function literal is a value
+      func(msg string) { fmt.Println(msg) }("hi")  // call it immediately
+
+      type Op func(int, int) int  // function types are first-class
+      ops := map[string]Op{"add": func(a, b int) int { return a + b }}
+      ops["add"](2, 3)  // 5
+
+      sort.Slice(people, func(i, j int) bool { return people[i].Age < people[j].Age })  // the usual use
+      slices.SortFunc(people, func(a, b Person) int { return cmp.Compare(a.Age, b.Age) })  // Go 1.21+
+      defer func() { recover() }()  // a deferred closure, very common
+      go func() { work() }()  // a goroutine
+      // no short arrow syntax: always func, types and braces
+    `],
+    ["Closures: captured by reference",`
       func counter() func() int {
-          count := 0
-          return func() int { count++; return count }  // closure -- captures \`count\` by reference
+          n := 0
+          return func() int { n++; return n }  // n outlives counter() because the closure holds it
       }
+      c := counter()
+      c(); c()  // 1, 2
+
+      var fs []func() int
+      for i := 0; i < 3; i++ { fs = append(fs, func() int { return i }) }
+      // Go 1.22+: each iteration has its own i, so the results are 0, 1, 2
+      // before 1.22 (older go.mod): all return 3 -- fix with i := i inside the loop
+      // same trap with go func() { use(i) }() in old versions: pass it as an argument instead
     `],
   ],
   cpp:[
@@ -773,15 +906,38 @@ var CARDS=[
 
       add(1, 2); add(1);  // C++ has no named-argument syntax
 
-      auto square = [](int x) { return x * x; };  // lambda
       int apply(function<int(int)> f, int x) { return f(x); }
-      apply(square, 5);
+      apply([](int x) { return x * x; }, 5);  // pass a lambda
     `],
-    ["closures",`
-      function<int()> counter() {
-          int count = 0;
-          return [count]() mutable { return ++count; };  // [count] copies it; "mutable" allows mutating the copy
-      }
+    ["Lambda syntax & captures",`
+      auto sq = [](int x) { return x * x; };  // [capture](parameters){ body }
+      auto add = [](auto a, auto b) { return a + b; };  // generic lambda (C++14)
+      int k = 10;
+      auto byVal = [k](int x) { return x + k; };  // copy k at creation
+      auto byRef = [&k](int x) { return x + k; };  // reference to k
+      auto all = [=]() { return k; };  // copy everything used; [&] = reference everything used
+
+      sort(v.begin(), v.end(), [](int a, int b) { return a > b; });  // comparator
+      auto it = find_if(v.begin(), v.end(), [](int x) { return x % 2 == 0; });
+      function<int(int)> f = sq;  // type-erased holder; prefer auto when you can
+      [](int n) { return n * 2; }(21);  // call right away: 42
+      // the return type is deduced; write -> double when return statements differ
+    `],
+    ["Closures: capture by value, by reference",`
+      int x = 1;
+      auto byVal = [x]() { return x; };  // snapshot taken now
+      auto byRef = [&x]() { return x; };  // live view of x
+      x = 5;  // byVal() is still 1, byRef() is now 5
+
+      auto counter = [n = 0]() mutable { return ++n; };  // init-capture (C++14): the lambda owns n
+      counter(); counter();  // 1, 2 -- mutable allows changing its own copy
+
+      auto p = make_unique<int>(7);
+      auto f = [q = std::move(p)]() { return *q; };  // move-only capture
+
+      function<int()> bad() { int local = 3; return [&local] { return local; }; }
+      // DANGER: returns a reference to a dead local (undefined behavior). Capture by value when it escapes
+      // [this] captures the pointer: the object must outlive the lambda
     `],
   ],
 }],
@@ -1323,222 +1479,8 @@ var CARDS=[
     `],
   ],
 }],
-["lambdas","Lambdas","anonymous functions in every language",{
-  python:[
-    ["Syntax & limits",`
-      square = lambda x: x * x  # lambda args: ONE expression, returned automatically
-      add = lambda a, b=1: a + b  # defaults, *args and **kwargs work too
-      (lambda x: x + 1)(5)  # call it right away: 6
-      sign = lambda x: "pos" if x > 0 else "neg"  # a conditional expression is fine
 
-      # an expression only: no assignment, return, try or for inside
-      # PEP 8: don't assign a lambda to a name -- write def (better name in tracebacks)
-      # lambdas capture variables, not values: see Closures for the loop gotcha
-    `],
-    ["Where lambdas are used",`
-      sorted(words, key=lambda w: (len(w), w))  # by length, then alphabetically
-      max(people, key=lambda p: p.age)  # oldest person
-      sorted(d.items(), key=lambda kv: kv[1], reverse=True)  # dict by value, largest first
-      list(map(lambda x: x * 2, nums))  # prefer [x * 2 for x in nums]
-      list(filter(lambda x: x % 2, nums))  # prefer [x for x in nums if x % 2]
-
-      from functools import reduce
-      reduce(lambda a, b: a * b, nums, 1)  # fold: product, starting from 1
-
-      from operator import itemgetter, attrgetter
-      sorted(pairs, key=itemgetter(1))  # clearer than lambda p: p[1]
-      sorted(people, key=attrgetter("age"))
-    `],
-  ],
-  java:[
-    ["Syntax & functional interfaces",`
-      Function<Integer, Integer> sq = x -> x * x;  // one argument, expression body
-      BiFunction<Integer, Integer, Integer> add = (a, b) -> a + b;
-      Supplier<String> hello = () -> "hi";  // no arguments, returns a value
-      Consumer<String> show = s -> System.out.println(s);  // takes a value, returns nothing
-      Predicate<Integer> even = n -> n % 2 == 0;  // returns boolean
-      UnaryOperator<Integer> inc = n -> n + 1;  // Function<T,T>
-      BinaryOperator<Integer> mul = (a, b) -> a * b;  // BiFunction<T,T,T>
-      Runnable r = () -> { doWork(); };  // block body: use return for a value
-
-      sq.apply(5); even.test(4); hello.get(); show.accept("x");  // each interface has its own method name
-      // a lambda fits ANY interface with exactly one abstract method; the target type decides
-    `],
-    ["Method references & comparators",`
-      list.forEach(System.out::println);  // object::method
-      Function<String, Integer> len = String::length;  // Type::instanceMethod
-      Supplier<List<String>> make = ArrayList::new;  // constructor reference
-
-      people.sort(Comparator.comparing(Person::age).thenComparing(Person::name));
-      people.sort(Comparator.comparingInt(Person::age).reversed());
-      nums.stream().filter(n -> n % 2 == 0).map(n -> n * n).toList();  // toList: Java 16+
-
-      even.negate();  // Predicate: and, or, negate
-      sq.andThen(inc);  // Function: andThen, compose
-    `],
-  ],
-  scala:[
-    ["Function literals & placeholders",`
-      val sq = (x: Int) => x * x  // function literal
-      val add: (Int, Int) => Int = (a, b) => a + b  // parameter types come from the annotation
-      List(1, 2, 3).map(_ * 2)  // _ stands for the single parameter
-      List(1, 2, 3).foldLeft(0)(_ + _)  // each _ is a new parameter, left to right: 6
-      List(1, 2, 3).map(x => x * 2)  // same as the placeholder form
-
-      def inc(x: Int) = x + 1
-      List(1, 2).map(inc)  // a method becomes a function automatically (eta-expansion)
-      sq andThen inc  // compose: inc(sq(x))
-
-      Map("a" -> 1).map { case (k, v) => s"$k=$v" }  // pattern-matching lambda for tuples
-      words.sortBy(w => (w.length, w))
-    `],
-  ],
-  go:[
-    ["Function literals",`
-      square := func(x int) int { return x * x }  // a function literal is a value
-      func(msg string) { fmt.Println(msg) }("hi")  // call it immediately
-
-      type Op func(int, int) int  // function types are first-class
-      ops := map[string]Op{"add": func(a, b int) int { return a + b }}
-      ops["add"](2, 3)  // 5
-
-      sort.Slice(people, func(i, j int) bool { return people[i].Age < people[j].Age })  // the usual use
-      slices.SortFunc(people, func(a, b Person) int { return cmp.Compare(a.Age, b.Age) })  // Go 1.21+
-      defer func() { recover() }()  // a deferred closure, very common
-      go func() { work() }()  // a goroutine
-      // no short arrow syntax: always func, types and braces
-    `],
-  ],
-  cpp:[
-    ["Syntax & captures",`
-      auto sq = [](int x) { return x * x; };  // [capture](parameters){ body }
-      auto add = [](auto a, auto b) { return a + b; };  // generic lambda (C++14)
-      int k = 10;
-      auto byVal = [k](int x) { return x + k; };  // copy k at creation
-      auto byRef = [&k](int x) { return x + k; };  // reference to k
-      auto all = [=]() { return k; };  // copy everything used; [&] = reference everything used
-
-      sort(v.begin(), v.end(), [](int a, int b) { return a > b; });  // comparator
-      auto it = find_if(v.begin(), v.end(), [](int x) { return x % 2 == 0; });
-      function<int(int)> f = sq;  // type-erased holder; prefer auto when you can
-      [](int n) { return n * 2; }(21);  // call right away: 42
-      // the return type is deduced; write -> double when return statements differ
-    `],
-  ],
-}],
-["closures","Closures","a function that remembers its scope",{
-  python:[
-    ["A closure remembers its scope",`
-      def make_counter():
-          count = 0
-          def inc():
-              nonlocal count  # without this, count += 1 raises UnboundLocalError
-              count += 1
-              return count
-          return inc
-
-      c = make_counter()
-      c(); c()  # 1, 2 -- each make_counter() call has its own count
-
-      def multiplier(n): return lambda x: x * n
-      double = multiplier(2)
-      double(21)  # 42 -- n is remembered
-      double.__closure__[0].cell_contents  # 2 -- captured variables live in cells
-    `],
-    ["Gotcha: late binding in loops",`
-      fs = [lambda: i for i in range(3)]
-      [f() for f in fs]  # [2, 2, 2] -- all share ONE i, read when called
-
-      fs = [lambda i=i: i for i in range(3)]  # a default argument freezes the value now
-      [f() for f in fs]  # [0, 1, 2]
-
-      def make(i): return lambda: i  # or a factory: each call gets its own i
-      fs = [make(i) for i in range(3)]
-      [f() for f in fs]  # [0, 1, 2]
-    `],
-    ["Uses & when to use a class",`
-      def make_account(balance):  # private state without a class
-          def deposit(x):
-              nonlocal balance
-              balance += x
-              return balance
-          def get(): return balance
-          return deposit, get
-
-      deposit, get = make_account(100)
-      deposit(50); get()  # 150
-      # also closures: decorators, callbacks with state, functools.partial-style helpers
-      # one or two operations -> closure; several methods sharing state -> a class
-      # global x = module level; nonlocal x = nearest enclosing function
-    `],
-  ],
-  java:[
-    ["Effectively final",`
-      int base = 10;
-      Function<Integer, Integer> add = x -> x + base;  // fine: base never changes
-      // base++;  // would not compile: captured locals must be effectively final
-
-      int[] count = {0};  // workaround: mutate a box instead
-      Runnable inc = () -> count[0]++;
-      AtomicInteger n = new AtomicInteger();  // the thread-safe version
-      Supplier<Integer> next = n::incrementAndGet;
-
-      // fields (this.x) and static variables CAN be changed inside a lambda; only locals are restricted
-      // loops: for (int i...) { run(() -> i); } does not compile -- copy first: int j = i;
-    `],
-  ],
-  scala:[
-    ["Closures over vals and vars",`
-      var count = 0
-      val inc = () => { count += 1; count }  // captures the variable itself, can change it
-      inc(); inc()  // 1, 2
-
-      def adder(n: Int): Int => Int = x => x + n  // returns a closure
-      val add5 = adder(5)
-      add5(1)  // 6
-
-      val fs = (0 until 3).map(i => () => i)  // each iteration gets a fresh i
-      fs.map(f => f())  // Vector(0, 1, 2)
-      // vars are captured by reference: later changes are visible to the closure
-    `],
-  ],
-  go:[
-    ["Captured by reference",`
-      func counter() func() int {
-          n := 0
-          return func() int { n++; return n }  // n outlives counter() because the closure holds it
-      }
-      c := counter()
-      c(); c()  // 1, 2
-
-      var fs []func() int
-      for i := 0; i < 3; i++ { fs = append(fs, func() int { return i }) }
-      // Go 1.22+: each iteration has its own i, so the results are 0, 1, 2
-      // before 1.22 (older go.mod): all return 3 -- fix with i := i inside the loop
-      // same trap with go func() { use(i) }() in old versions: pass it as an argument instead
-    `],
-  ],
-  cpp:[
-    ["Capture by value, by reference",`
-      int x = 1;
-      auto byVal = [x]() { return x; };  // snapshot taken now
-      auto byRef = [&x]() { return x; };  // live view of x
-      x = 5;  // byVal() is still 1, byRef() is now 5
-
-      auto counter = [n = 0]() mutable { return ++n; };  // init-capture (C++14): the lambda owns n
-      counter(); counter();  // 1, 2 -- mutable allows changing its own copy
-
-      auto p = make_unique<int>(7);
-      auto f = [q = std::move(p)]() { return *q; };  // move-only capture
-
-      function<int()> bad() { int local = 3; return [&local] { return local; }; }
-      // DANGER: returns a reference to a dead local (undefined behavior). Capture by value when it escapes
-      // [this] captures the pointer: the object must outlive the lambda
-    `],
-  ],
-}],
-
-["concurrency","Concurrency","threads, locks, async/futures, channels",{
+["concurrency","Concurrency &amp; parallelism","threads, locks, async, channels, concurrency vs parallelism",{
   python:[
     [null,`
       import threading
@@ -1553,20 +1495,48 @@ var CARDS=[
       # the GIL means only one thread runs Python bytecode at a time --
       # threads help with I/O-bound work, NOT CPU-bound (use multiprocessing for that)
     `],
-    ["locks & asyncio",`
+    ["locks",`
       lock = threading.Lock()
       counter = 0
       def increment():
           global counter
           with lock:  # mutual exclusion -- only one thread at a time
               counter += 1
+    `],
+    ["concurrent: I/O-bound",`
+      import asyncio, time
 
-      import asyncio
-      async def fetch(url):
-          await asyncio.sleep(1)  # yields control, doesn't block the thread
-          return "data"
+      async def fetch(n):
+          await asyncio.sleep(1)  # yields control while waiting; the thread runs other tasks
+          return n
 
-      asyncio.run(fetch("http://x"))  # single-threaded concurrency, cooperative
+      async def main():
+          return await asyncio.gather(fetch(1), fetch(2), fetch(3))
+
+      t = time.time()
+      asyncio.run(main())  # ~1s, not 3s: ONE thread, cooperative, the waits overlap
+      print(round(time.time() - t))  # 1 -> concurrency without parallelism
+    `],
+    ["threads for waiting",`
+      from concurrent.futures import ThreadPoolExecutor
+      import time
+
+      def slow(n):
+          time.sleep(1)  # the GIL is released while a thread waits
+          return n
+
+      with ThreadPoolExecutor(8) as pool:
+          print(list(pool.map(slow, range(8))))  # ~1s, not 8s
+    `],
+    ["parallel: CPU-bound",`
+      from concurrent.futures import ProcessPoolExecutor
+
+      def crunch(n):  # pure CPU work
+          return sum(i * i for i in range(n))
+
+      if __name__ == "__main__":  # required: workers re-import this file
+          with ProcessPoolExecutor() as pool:  # one process per core
+              print(list(pool.map(crunch, [10**6] * 4)))  # truly at the same time
     `],
   ],
   java:[
@@ -1588,6 +1558,22 @@ var CARDS=[
       CompletableFuture.supplyAsync(() -> fetch())  // async pipeline, chained without blocking
           .thenApply(data -> process(data));
     `],
+    ["concurrent: I/O-bound",`
+      // Java 21 virtual threads: a thousand waits overlap cheaply
+      try (var ex = Executors.newVirtualThreadPerTaskExecutor()) {
+          for (int i = 0; i < 1000; i++) {
+              ex.submit(() -> { Thread.sleep(1000); return null; });  // ~1s total
+          }
+      }  // close() waits for all tasks
+    `],
+    ["parallel: CPU-bound",`
+      int cores = Runtime.getRuntime().availableProcessors();
+
+      long sum = LongStream.range(0, 1_000_000_000L)
+          .parallel()  // fork-join pool, about one worker per core
+          .map(i -> i % 7)
+          .sum();
+    `],
   ],
   scala:[
     [null,`
@@ -1608,106 +1594,6 @@ var CARDS=[
 
       f.map(data => process(data))  // chain without blocking -- returns a new Future
     `],
-  ],
-  go:[
-    [null,`
-      go worker(1)  // "go" spawns a goroutine -- lightweight, not an OS thread
-
-      var wg sync.WaitGroup
-      wg.Add(1)
-      go func() {
-          defer wg.Done()
-          doWork()
-      }()
-      wg.Wait()  // block until all goroutines finish
-    `],
-    ["channels & mutex",`
-      ch := make(chan int)  // channels are the idiomatic way to communicate
-      go func() { ch <- 42 }()  // send
-      v := <-ch  // receive -- blocks until a value is sent
-
-      var mu sync.Mutex
-      mu.Lock()
-      counter++  // mutual exclusion -- only one goroutine at a time
-      mu.Unlock()
-    `],
-  ],
-  cpp:[
-    [null,`
-      thread t([]{ cout << "worker\\n"; });
-      t.join();  // wait for it to finish
-
-      auto fut = async(launch::async, []{ return 42; });  // runs on its own thread
-      fut.get();  // blocks until the result is ready
-    `],
-    ["synchronization",`
-      mutex mtx;
-      mtx.lock();
-      counter++;  // mutual exclusion -- only one thread at a time
-      mtx.unlock();
-
-      atomic<int> atomicCounter{0};
-      atomicCounter++;  // lock-free atomic update -- the preferred alternative
-    `],
-  ],
-}],
-["conpar","Concurrency vs parallelism","waiting overlaps vs work at the same instant",{
-  python:[
-    ["concurrent: I/O-bound",`
-      import asyncio, time
-
-      async def fetch(n):
-          await asyncio.sleep(1)  # waiting on network/disk: the thread is free
-          return n
-
-      async def main():
-          return await asyncio.gather(fetch(1), fetch(2), fetch(3))
-
-      t = time.time()
-      asyncio.run(main())  # ~1s, not 3s: ONE thread, the waits overlap
-      print(round(time.time() - t))  # 1 -> concurrency without parallelism
-    `],
-    ["threads for waiting",`
-      from concurrent.futures import ThreadPoolExecutor
-      import time
-
-      def slow(n):
-          time.sleep(1)  # the GIL is released while a thread waits
-          return n
-
-      with ThreadPoolExecutor(8) as pool:
-          print(list(pool.map(slow, range(8))))  # ~1s, not 8s
-    `],
-    ["parallel: CPU-bound",`
-      from concurrent.futures import ProcessPoolExecutor
-
-      def crunch(n):  # pure CPU work: threads would not speed this up (GIL)
-          return sum(i * i for i in range(n))
-
-      if __name__ == "__main__":  # required: workers re-import this file
-          with ProcessPoolExecutor() as pool:  # one process per core
-              print(list(pool.map(crunch, [10**6] * 4)))  # truly at the same time
-    `],
-  ],
-  java:[
-    ["concurrent: I/O-bound",`
-      // Java 21 virtual threads: a thousand waits overlap cheaply
-      try (var ex = Executors.newVirtualThreadPerTaskExecutor()) {
-          for (int i = 0; i < 1000; i++) {
-              ex.submit(() -> { Thread.sleep(1000); return null; });  // ~1s total
-          }
-      }  // close() waits for all tasks
-    `],
-    ["parallel: CPU-bound",`
-      int cores = Runtime.getRuntime().availableProcessors();
-
-      long sum = LongStream.range(0, 1_000_000_000L)
-          .parallel()  // fork-join pool, about one worker per core
-          .map(i -> i % 7)
-          .sum();
-    `],
-  ],
-  scala:[
     ["concurrent: I/O-bound",`
       import scala.concurrent._, ExecutionContext.Implicits.global
       import scala.concurrent.duration._
@@ -1724,16 +1610,28 @@ var CARDS=[
     `],
   ],
   go:[
-    ["concurrent: I/O-bound",`
+    [null,`
+      go worker(1)  // "go" spawns a goroutine -- lightweight, not an OS thread
+
       var wg sync.WaitGroup
       for i := 0; i < 3; i++ {
           wg.Add(1)
           go func() {
               defer wg.Done()
-              time.Sleep(time.Second)  // waits overlap: ~1s total, not 3s
+              time.Sleep(time.Second)  // concurrent: the waits overlap, ~1s total, not 3s
           }()
       }
-      wg.Wait()
+      wg.Wait()  // block until all goroutines finish
+    `],
+    ["channels & mutex",`
+      ch := make(chan int)  // channels are the idiomatic way to communicate
+      go func() { ch <- 42 }()  // send
+      v := <-ch  // receive -- blocks until a value is sent
+
+      var mu sync.Mutex
+      mu.Lock()
+      counter++  // mutual exclusion -- only one goroutine at a time
+      mu.Unlock()
     `],
     ["parallel: GOMAXPROCS",`
       fmt.Println(runtime.NumCPU())          // cores available
@@ -1743,11 +1641,24 @@ var CARDS=[
     `],
   ],
   cpp:[
+    [null,`
+      thread t([]{ cout << "worker\\n"; });
+      t.join();  // wait for it to finish
+    `],
+    ["synchronization",`
+      mutex mtx;
+      mtx.lock();
+      counter++;  // mutual exclusion -- only one thread at a time
+      mtx.unlock();
+
+      atomic<int> atomicCounter{0};
+      atomicCounter++;  // lock-free atomic update -- the preferred alternative
+    `],
     ["concurrent: I/O-bound",`
       auto slow = [](int n) { this_thread::sleep_for(chrono::seconds(1)); return n; };
-      auto a = async(launch::async, slow, 1);
+      auto a = async(launch::async, slow, 1);  // each runs on its own thread
       auto b = async(launch::async, slow, 2);
-      int sum = a.get() + b.get();  // ~1s total: the waits overlap
+      int sum = a.get() + b.get();  // get() blocks until ready; ~1s total: the waits overlap
     `],
     ["parallel: CPU-bound",`
       vector<int> v(1000000, 1);
@@ -5199,17 +5110,17 @@ DOCS.push(
     ])]
 ]],
 
-["sd-ds-heap","Heaps & priority queues","min-heap, sift up and down, top-k, scheduling","dsheappush",[
+["sd-ds-heap","Heaps & priority queues","min-heap, sift up and down, top k, running median, scheduling","dsheappush",[
   ["Animation: push",vis("dsheappush")],
   ["Animation: pop",vis("dsheappop")],
+  ["Animation: top k with a size-k heap",vis("altopk")],
+  ["Animation: running median with two heaps",vis("almed")],
   ["What you can do",
     table(["Operation","Cost","Notes"],[
       ["peek (min or max)","O(1)","The root, <code>h[0]</code>"],
       ["push","O(log n)","Add at the end, sift up"],
       ["pop","O(log n)","Take the root, move the last item up, sift down"],
-      ["heapify a list","O(n)","Faster than n pushes; builds in place"],
-      ["Top-k of a stream","O(n log k)","Keep a heap of size k; its root is the cutoff"],
-      ["Merge k sorted lists","O(N log k)","Heap holds the next item from each list"],
+      ["heapify a list","O(n)","Builds in place; n separate pushes would cost O(n log n)"],
       ["Delete an arbitrary item","O(n)","Prefer lazy deletion: mark it and skip it on pop"],
       ["Search for a value, sorted order","Not supported","A heap only orders the root against the rest"]
     ])],
@@ -5217,20 +5128,34 @@ DOCS.push(
     ul([
       "A complete binary tree stored in a plain array: no pointers.",
       "Node <code>i</code>: children <code>2i+1</code> and <code>2i+2</code>; parent <code>(i-1)//2</code>.",
-      "Min-heap: parent &le; children. Max-heap: parent &ge; children. Python&rsquo;s <code>heapq</code> is a min-heap, so push negatives for max."
+      "Min-heap: parent &le; children. Max-heap: parent &ge; children.",
+      "Python&rsquo;s <code>heapq</code> is a min-heap: push <code>-x</code> for a max-heap, and push <code>(priority, counter, item)</code> so ties never compare the items."
     ])],
-  ["Use it for",
+  ["Patterns",
+    table(["Pattern","The heap holds","Cost"],[
+      ["Top k largest","min-heap of size k; pop when it grows past k","O(n log k)"],
+      ["K-th largest","the same heap; the answer is its root","O(n log k)"],
+      ["K closest points","max-heap of size k keyed on distance","O(n log k)"],
+      ["Merge k sorted lists","(value, list, index) of each list&rsquo;s next item","O(N log k)"],
+      ["Running median","max-heap for the low half, min-heap for the high half","O(log n) per add"],
+      ["Meeting rooms: minimum rooms","min-heap of end times; reuse a room if its end &le; the next start","O(n log n)"],
+      ["Task scheduler, CPU jobs","max-heap by remaining count or priority","O(n log n)"],
+      ["Dijkstra, Prim, A*","(cost, node): always expand the cheapest next","O((V + E) log V)"],
+      ["Priority queue: schedulers, event simulation, retry timers","(time or priority, item): the next one to run","O(log n) per operation"]
+    ])],
+  ["Heap, sort or quickselect?",
     ul([
-      "<b>Priority queue</b>: schedulers, event simulation, retry timers, the next job to run.",
-      "<b>Dijkstra</b> and A*: always expand the closest unvisited node.",
-      "<b>Top-k</b> and running median (two heaps: a max-heap for the low half, a min-heap for the high half).",
-      "<b>Heap sort</b>: n pops, O(n log n), in place."
+      "Only the top k of n: a heap costs O(n log k) instead of O(n log n), and it works on a stream that never ends.",
+      "Everything in order once: just sort. Heap sort (n pops) is also O(n log n), in place.",
+      "Quickselect finds the k-th in O(n) on average, but it needs the whole array in memory and reorders it."
     ])],
-  ["Code",codeBlk(["import heapq", "", "h = []", "heapq.heappush(h, 5)         # O(log n)", "heapq.heappush(h, 1)", "heapq.heappush(h, 3)", "h[0]                         # peek the min: 1, O(1)", "heapq.heappop(h)             # remove and return the min: 1, O(log n)", "", "nums = [9, 4, 7, 1]", "heapq.heapify(nums)          # O(n), in place", "heapq.nlargest(2, [9, 4, 7, 1])   # [9, 7]", "", "heapq.heappush(h, -10)       # max-heap trick: push negatives", "-heapq.heappop(h)            # 10", "", "jobs = []                    # priority queue of (priority, item)", "heapq.heappush(jobs, (2, \"email\"))", "heapq.heappush(jobs, (1, \"page oncall\"))", "heapq.heappop(jobs)          # (1, 'page oncall')", "", "def k_largest(stream, k):    # min-heap of size k keeps the k largest", "    top = []", "    for x in stream:", "        heapq.heappush(top, x)", "        if len(top) > k:", "            heapq.heappop(top)", "    return sorted(top, reverse=True)"])],
+  ["Code: heapq basics",codeBlk(["import heapq", "", "h = []", "heapq.heappush(h, 5)         # O(log n)", "heapq.heappush(h, 1)", "heapq.heappush(h, 3)", "h[0]                         # peek the min: 1, O(1)", "heapq.heappop(h)             # remove and return the min: 1, O(log n)", "", "nums = [9, 4, 7, 1]", "heapq.heapify(nums)          # O(n), in place", "heapq.nlargest(2, [9, 4, 7, 1])   # [9, 7]", "", "heapq.heappush(h, -10)       # max-heap trick: push negatives", "-heapq.heappop(h)            # 10", "", "jobs = []                    # priority queue of (priority, item)", "heapq.heappush(jobs, (2, \"email\"))", "heapq.heappush(jobs, (1, \"page oncall\"))", "heapq.heappop(jobs)          # (1, 'page oncall')"])],
+  ["Code: top k, merge k lists, running median",codeBlk(["import heapq", "", "def top_k(nums, k):                  # k largest, O(n log k)", "    h = []", "    for x in nums:", "        heapq.heappush(h, x)", "        if len(h) > k:", "            heapq.heappop(h)         # drop the smallest", "    return sorted(h, reverse=True)", "", "def merge_k(lists):                  # O(N log k)", "    h = [(l[0], i, 0) for i, l in enumerate(lists) if l]", "    heapq.heapify(h)", "    out = []", "    while h:", "        v, i, j = heapq.heappop(h)", "        out.append(v)", "        if j + 1 < len(lists[i]):", "            heapq.heappush(h, (lists[i][j + 1], i, j + 1))", "    return out", "", "class Median:                        # add O(log n), median O(1)", "    def __init__(self):", "        self.lo, self.hi = [], []    # lo is a max-heap (negated)", "    def add(self, x):", "        if not self.lo or x <= -self.lo[0]:", "            heapq.heappush(self.lo, -x)", "        else:", "            heapq.heappush(self.hi, x)", "        if len(self.lo) > len(self.hi) + 1:          # rebalance", "            heapq.heappush(self.hi, -heapq.heappop(self.lo))", "        elif len(self.hi) > len(self.lo):", "            heapq.heappush(self.lo, -heapq.heappop(self.hi))", "    def median(self):", "        if len(self.lo) > len(self.hi):", "            return -self.lo[0]", "        return (-self.lo[0] + self.hi[0]) / 2"])],
   ["Say it",
     ul([
       "&ldquo;A heap gives me the min or max in O(1) and updates in O(log n); it does not keep everything sorted.&rdquo;",
-      "&ldquo;For top-k I keep a min-heap of size k, so memory stays O(k).&rdquo;"
+      "&ldquo;For the top k I keep a min-heap of size k. Anything below its root can be ignored, so it is O(n log k) with O(k) memory.&rdquo;",
+      "&ldquo;For a running median I keep two heaps whose tops meet in the middle and rebalance so their sizes differ by at most one.&rdquo;"
     ])]
 ]],
 
@@ -5388,9 +5313,13 @@ DOCS.push(
     ])]
 ]],
 
-["sd-ds-graph","Graphs: BFS, DFS, topo sort","adjacency lists, shortest hops, backtracking, dependency order","dsbfs",[
+["sd-ds-graph","Graphs: BFS, DFS, grids, topo sort","adjacency lists, shortest hops, mazes and islands, dependency order, cycle detection","dsbfs",[
   ["Animation: BFS",vis("dsbfs")],
   ["Animation: DFS",vis("dsdfs")],
+  ["Animation: BFS through a maze",vis("algrid")],
+  ["Animation: counting islands",vis("alisland")],
+  ["Animation: Kahn&rsquo;s algorithm",vis("alkahn")],
+  ["Animation: DFS order and cycles",vis("altopodfs")],
   ["What you can do",
     table(["Task","Use","Cost"],[
       ["Shortest path, unweighted","BFS (queue)","O(V + E)"],
@@ -5415,12 +5344,59 @@ DOCS.push(
       ["Memory","Width of the graph","Depth of the graph"],
       ["Natural for","Nearest, minimum steps, levels","Cycles, paths, backtracking, topological sort"]
     ])],
+  ["Grid problems",
+    table(["Problem","Technique","Note"],[
+      ["Shortest path in a maze","BFS from the start","the first time you reach the exit is the minimum"],
+      ["Number of islands, flood fill","DFS or BFS from each unvisited land cell","the number of starts is the answer"],
+      ["Rotting oranges, walls and gates","multi-source BFS: queue every source at step 0","one pass, O(rows &times; cols)"],
+      ["Distance to the nearest X, for every cell","multi-source BFS from all X at once","not one BFS per cell"],
+      ["Shortest path with up to k walls broken","BFS over (row, col, breaks left)","the state carries the extra variable"],
+      ["Surrounded regions, Pacific-Atlantic","search inward from the border","whatever the border reaches survives"],
+      ["Cells with costs","Dijkstra; 0-1 BFS when costs are 0 or 1","plain BFS assumes every step costs the same"]
+    ])],
+  ["Grid tips",
+    ul([
+      "Each cell is a node with up to 4 neighbors: <code>for dr, dc in ((1,0), (-1,0), (0,1), (0,-1))</code>.",
+      "Mark a cell visited when you push it, not when you pop it, or it gets queued many times.",
+      "Bounds check first: <code>0 &lt;= r &lt; R and 0 &lt;= c &lt; C</code>.",
+      "Recursive DFS on a 1000 &times; 1000 grid overflows Python&rsquo;s stack; use an explicit stack or BFS.",
+      "If you are allowed to change the grid, overwrite visited land instead of keeping a visited set."
+    ])],
+  ["Topological sort: Kahn or DFS",
+    table(["","Kahn (BFS)","DFS"],[
+      ["Idea","take nodes with no remaining prerequisites","reverse of the finish order"],
+      ["Keeps","in-degree counts and a queue","three colors and the call stack"],
+      ["Cycle check","fewer than V nodes come out","an edge into a gray node"],
+      ["Extras","a min-heap instead of the queue gives the smallest order; each round of the queue is one parallel stage","fits recursion; the same idea finds strongly connected parts (Tarjan, Kosaraju)"],
+      ["Cost","O(V + E)","O(V + E)"]
+    ])],
+  ["Topological sort: where it shows up",
+    table(["Problem","Nodes","Arrow means"],[
+      ["Course schedule: can you finish, and in what order?","courses","prerequisite &rarr; course"],
+      ["Build systems, package installs","targets, packages","dependency &rarr; dependent"],
+      ["Spreadsheet recalculation","cells","referenced cell &rarr; formula cell"],
+      ["Alien dictionary","letters","first differing letter of two adjacent words"],
+      ["Minimum semesters, parallel stages","tasks","Kahn level by level: each round is one stage"],
+      ["Longest or shortest path in a DAG","any DAG","relax edges in topological order: O(V + E), negative weights allowed"]
+    ])],
+  ["Topological sort and cycles: details",
+    ul([
+      "The order is not unique. Any order where every arrow points forward is correct.",
+      "Only a DAG has one. A cycle means no valid order, so report it instead of looping.",
+      "Undirected graphs need a different cycle check: a visited neighbor that is not the parent, or union-find.",
+      "Recursive DFS on a long chain can hit Python&rsquo;s recursion limit; Kahn has no recursion."
+    ])],
   ["Code: BFS and DFS",codeBlk(["from collections import deque", "", "g = {\"A\": [\"B\", \"C\"], \"B\": [\"A\", \"D\"], \"C\": [\"A\", \"E\"],", "     \"D\": [\"B\", \"F\"], \"E\": [\"C\", \"F\"], \"F\": [\"D\", \"E\"]}", "", "def bfs(start):                  # shortest hops in an unweighted graph", "    dist, q = {start: 0}, deque([start])", "    while q:", "        u = q.popleft()", "        for v in g[u]:", "            if v not in dist:", "                dist[v] = dist[u] + 1", "                q.append(v)", "    return dist", "", "def dfs(u, seen=None):           # go deep, then backtrack", "    seen = set() if seen is None else seen", "    seen.add(u)", "    for v in g[u]:", "        if v not in seen:", "            dfs(v, seen)", "    return seen"])],
-  ["Code: topological sort",codeBlk(["from collections import deque", "", "def topo_sort(n, edges):         # Kahn: repeatedly take nodes with no prerequisites", "    out = [[] for _ in range(n)]", "    indeg = [0] * n", "    for a, b in edges:           # a must come before b", "        out[a].append(b)", "        indeg[b] += 1", "    q = deque(i for i in range(n) if indeg[i] == 0)", "    order = []", "    while q:", "        u = q.popleft()", "        order.append(u)", "        for v in out[u]:", "            indeg[v] -= 1", "            if indeg[v] == 0:", "                q.append(v)", "    return order if len(order) == n else None   # None: there is a cycle"])],
+  ["Code: topological sort",codeBlk(["from collections import deque", "", "def kahn(n, edges):                  # edge (a, b): a before b", "    out, indeg = [[] for _ in range(n)], [0] * n", "    for a, b in edges:", "        out[a].append(b)", "        indeg[b] += 1", "    q = deque(i for i in range(n) if indeg[i] == 0)", "    order = []", "    while q:", "        u = q.popleft()", "        order.append(u)", "        for v in out[u]:", "            indeg[v] -= 1", "            if indeg[v] == 0:", "                q.append(v)", "    return order if len(order) == n else None    # None: cycle", "", "def topo_dfs(n, out):", "    WHITE, GRAY, BLACK = 0, 1, 2", "    color, order = [WHITE] * n, []", "    def visit(u):", "        color[u] = GRAY", "        for v in out[u]:", "            if color[v] == GRAY:", "                raise ValueError(\"cycle\")      # back edge", "            if color[v] == WHITE:", "                visit(v)", "        color[u] = BLACK", "        order.append(u)                        # finished", "    for u in range(n):", "        if color[u] == WHITE:", "            visit(u)", "    return order[::-1]"])],
+  ["Code: grid BFS and islands",codeBlk(["from collections import deque", "", "def shortest(grid, start, end):      # '#' is a wall", "    R, C = len(grid), len(grid[0])", "    q, dist = deque([start]), {start: 0}", "    while q:", "        r, c = q.popleft()", "        if (r, c) == end:", "            return dist[(r, c)]", "        for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):", "            nr, nc = r + dr, c + dc", "            if 0 <= nr < R and 0 <= nc < C and grid[nr][nc] != '#':", "                if (nr, nc) not in dist:", "                    dist[(nr, nc)] = dist[(r, c)] + 1   # mark on push", "                    q.append((nr, nc))", "    return -1", "", "def islands(grid):                   # grid of '1' and '0'", "    R, C, count = len(grid), len(grid[0]), 0", "    for r in range(R):", "        for c in range(C):", "            if grid[r][c] != '1':", "                continue", "            count += 1", "            grid[r][c] = '0'", "            stack = [(r, c)]", "            while stack:", "                i, j = stack.pop()", "                for a, b in ((i+1, j), (i-1, j), (i, j+1), (i, j-1)):", "                    if 0 <= a < R and 0 <= b < C and grid[a][b] == '1':", "                        grid[a][b] = '0'", "                        stack.append((a, b))", "    return count"])],
   ["Say it",
     ul([
       "&ldquo;BFS gives the fewest hops in an unweighted graph; DFS suits cycles, components and ordering.&rdquo;",
-      "&ldquo;Weighted edges need Dijkstra with a heap; dependencies need a topological sort, which also detects cycles.&rdquo;"
+      "&ldquo;Weighted edges need Dijkstra with a heap.&rdquo;",
+      "&ldquo;Each grid cell is a node with four edges, so BFS is O(rows &times; cols) and gives the fewest steps.&rdquo;",
+      "&ldquo;With many sources I put all of them in the queue at distance 0 and run one BFS.&rdquo;",
+      "&ldquo;Kahn&rsquo;s algorithm: queue every node with in-degree 0, pop one, and decrement its neighbors. If not every node comes out, there is a cycle.&rdquo;",
+      "&ldquo;A topological sort handles each node and edge once, so it is O(V + E).&rdquo;"
     ])]
 ]]
 );
@@ -6182,100 +6158,6 @@ VIS.alpre=function(){
 };
 
 DOCS.push(
-["sd-al-heap","Heap patterns","top k, k-way merge, running median, scheduling","altopk",[
-  ["Animation: top k with a size-k heap",vis("altopk")],
-  ["Animation: running median with two heaps",vis("almed")],
-  ["Patterns",
-    table(["Pattern","The heap holds","Cost"],[
-      ["Top k largest","min-heap of size k; pop when it grows past k","O(n log k)"],
-      ["K-th largest","the same heap; the answer is its root","O(n log k)"],
-      ["K closest points","max-heap of size k keyed on distance","O(n log k)"],
-      ["Merge k sorted lists","(value, list, index) of each list&rsquo;s next item","O(N log k)"],
-      ["Running median","max-heap for the low half, min-heap for the high half","O(log n) per add"],
-      ["Meeting rooms: minimum rooms","min-heap of end times; reuse a room if its end &le; the next start","O(n log n)"],
-      ["Task scheduler, CPU jobs","max-heap by remaining count or priority","O(n log n)"],
-      ["Dijkstra, Prim, A*","(cost, node)","O((V + E) log V)"]
-    ])],
-  ["Heap, sort or quickselect?",
-    ul([
-      "Only the top k of n: a heap costs O(n log k) instead of O(n log n), and it works on a stream that never ends.",
-      "Everything in order once: just sort.",
-      "Quickselect finds the k-th in O(n) on average, but it needs the whole array in memory and reorders it.",
-      "Heapify a list in O(n); n separate pushes cost O(n log n).",
-      "Python&rsquo;s <code>heapq</code> is a min-heap: push <code>-x</code> for a max-heap, and push <code>(priority, counter, item)</code> so ties never compare the items."
-    ])],
-  ["Code",codeBlk(["import heapq", "", "def top_k(nums, k):                  # k largest, O(n log k)", "    h = []", "    for x in nums:", "        heapq.heappush(h, x)", "        if len(h) > k:", "            heapq.heappop(h)         # drop the smallest", "    return sorted(h, reverse=True)", "", "def merge_k(lists):                  # O(N log k)", "    h = [(l[0], i, 0) for i, l in enumerate(lists) if l]", "    heapq.heapify(h)", "    out = []", "    while h:", "        v, i, j = heapq.heappop(h)", "        out.append(v)", "        if j + 1 < len(lists[i]):", "            heapq.heappush(h, (lists[i][j + 1], i, j + 1))", "    return out", "", "class Median:                        # add O(log n), median O(1)", "    def __init__(self):", "        self.lo, self.hi = [], []    # lo is a max-heap (negated)", "    def add(self, x):", "        if not self.lo or x <= -self.lo[0]:", "            heapq.heappush(self.lo, -x)", "        else:", "            heapq.heappush(self.hi, x)", "        if len(self.lo) > len(self.hi) + 1:          # rebalance", "            heapq.heappush(self.hi, -heapq.heappop(self.lo))", "        elif len(self.hi) > len(self.lo):", "            heapq.heappush(self.lo, -heapq.heappop(self.hi))", "    def median(self):", "        if len(self.lo) > len(self.hi):", "            return -self.lo[0]", "        return (-self.lo[0] + self.hi[0]) / 2"])],
-  ["Say it",
-    ul([
-      "&ldquo;For the top k I keep a min-heap of size k. Anything below its root can be ignored, so it is O(n log k) with O(k) memory.&rdquo;",
-      "&ldquo;For a running median I keep two heaps whose tops meet in the middle and rebalance so their sizes differ by at most one.&rdquo;"
-    ])]
-]],
-
-["sd-al-topo","Topological sort","Kahn&rsquo;s in-degree queue, DFS finish order, cycle detection","alkahn",[
-  ["Animation: Kahn&rsquo;s algorithm",vis("alkahn")],
-  ["Animation: DFS order and cycles",vis("altopodfs")],
-  ["Kahn or DFS",
-    table(["","Kahn (BFS)","DFS"],[
-      ["Idea","take nodes with no remaining prerequisites","reverse of the finish order"],
-      ["Keeps","in-degree counts and a queue","three colors and the call stack"],
-      ["Cycle check","fewer than V nodes come out","an edge into a gray node"],
-      ["Extras","a min-heap instead of the queue gives the smallest order; each round of the queue is one parallel stage","fits recursion; the same idea finds strongly connected parts (Tarjan, Kosaraju)"],
-      ["Cost","O(V + E)","O(V + E)"]
-    ])],
-  ["Where it shows up",
-    table(["Problem","Nodes","Arrow means"],[
-      ["Course schedule: can you finish, and in what order?","courses","prerequisite &rarr; course"],
-      ["Build systems, package installs","targets, packages","dependency &rarr; dependent"],
-      ["Spreadsheet recalculation","cells","referenced cell &rarr; formula cell"],
-      ["Alien dictionary","letters","first differing letter of two adjacent words"],
-      ["Minimum semesters, parallel stages","tasks","Kahn level by level: each round is one stage"],
-      ["Longest or shortest path in a DAG","any DAG","relax edges in topological order: O(V + E), negative weights allowed"]
-    ])],
-  ["Details",
-    ul([
-      "The order is not unique. Any order where every arrow points forward is correct.",
-      "Only a DAG has one. A cycle means no valid order, so report it instead of looping.",
-      "Undirected graphs need a different cycle check: a visited neighbor that is not the parent, or union-find.",
-      "Recursive DFS on a long chain can hit Python&rsquo;s recursion limit; Kahn has no recursion."
-    ])],
-  ["Code",codeBlk(["from collections import deque", "", "def kahn(n, edges):                  # edge (a, b): a before b", "    out, indeg = [[] for _ in range(n)], [0] * n", "    for a, b in edges:", "        out[a].append(b)", "        indeg[b] += 1", "    q = deque(i for i in range(n) if indeg[i] == 0)", "    order = []", "    while q:", "        u = q.popleft()", "        order.append(u)", "        for v in out[u]:", "            indeg[v] -= 1", "            if indeg[v] == 0:", "                q.append(v)", "    return order if len(order) == n else None    # None: cycle", "", "def topo_dfs(n, out):", "    WHITE, GRAY, BLACK = 0, 1, 2", "    color, order = [WHITE] * n, []", "    def visit(u):", "        color[u] = GRAY", "        for v in out[u]:", "            if color[v] == GRAY:", "                raise ValueError(\"cycle\")      # back edge", "            if color[v] == WHITE:", "                visit(v)", "        color[u] = BLACK", "        order.append(u)                        # finished", "    for u in range(n):", "        if color[u] == WHITE:", "            visit(u)", "    return order[::-1]"])],
-  ["Say it",
-    ul([
-      "&ldquo;Kahn&rsquo;s algorithm: queue every node with in-degree 0, pop one, and decrement its neighbors. If not every node comes out, there is a cycle.&rdquo;",
-      "&ldquo;Each node and edge is handled once, so it is O(V + E).&rdquo;"
-    ])]
-]],
-
-["sd-al-grid","Grid BFS & DFS","shortest path in a maze, islands, multi-source BFS, flood fill","algrid",[
-  ["Animation: BFS through a maze",vis("algrid")],
-  ["Animation: counting islands",vis("alisland")],
-  ["Problems",
-    table(["Problem","Technique","Note"],[
-      ["Shortest path in a maze","BFS from the start","the first time you reach the exit is the minimum"],
-      ["Number of islands, flood fill","DFS or BFS from each unvisited land cell","the number of starts is the answer"],
-      ["Rotting oranges, walls and gates","multi-source BFS: queue every source at step 0","one pass, O(rows &times; cols)"],
-      ["Distance to the nearest X, for every cell","multi-source BFS from all X at once","not one BFS per cell"],
-      ["Shortest path with up to k walls broken","BFS over (row, col, breaks left)","the state carries the extra variable"],
-      ["Surrounded regions, Pacific-Atlantic","search inward from the border","whatever the border reaches survives"],
-      ["Cells with costs","Dijkstra; 0-1 BFS when costs are 0 or 1","plain BFS assumes every step costs the same"]
-    ])],
-  ["Grid tips",
-    ul([
-      "Each cell is a node with up to 4 neighbors: <code>for dr, dc in ((1,0), (-1,0), (0,1), (0,-1))</code>.",
-      "Mark a cell visited when you push it, not when you pop it, or it gets queued many times.",
-      "Bounds check first: <code>0 &lt;= r &lt; R and 0 &lt;= c &lt; C</code>.",
-      "Recursive DFS on a 1000 &times; 1000 grid overflows Python&rsquo;s stack; use an explicit stack or BFS.",
-      "If you are allowed to change the grid, overwrite visited land instead of keeping a visited set."
-    ])],
-  ["Code",codeBlk(["from collections import deque", "", "def shortest(grid, start, end):      # '#' is a wall", "    R, C = len(grid), len(grid[0])", "    q, dist = deque([start]), {start: 0}", "    while q:", "        r, c = q.popleft()", "        if (r, c) == end:", "            return dist[(r, c)]", "        for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):", "            nr, nc = r + dr, c + dc", "            if 0 <= nr < R and 0 <= nc < C and grid[nr][nc] != '#':", "                if (nr, nc) not in dist:", "                    dist[(nr, nc)] = dist[(r, c)] + 1   # mark on push", "                    q.append((nr, nc))", "    return -1", "", "def islands(grid):                   # grid of '1' and '0'", "    R, C, count = len(grid), len(grid[0]), 0", "    for r in range(R):", "        for c in range(C):", "            if grid[r][c] != '1':", "                continue", "            count += 1", "            grid[r][c] = '0'", "            stack = [(r, c)]", "            while stack:", "                i, j = stack.pop()", "                for a, b in ((i+1, j), (i-1, j), (i, j+1), (i, j-1)):", "                    if 0 <= a < R and 0 <= b < C and grid[a][b] == '1':", "                        grid[a][b] = '0'", "                        stack.append((a, b))", "    return count"])],
-  ["Say it",
-    ul([
-      "&ldquo;Each cell is a node with four edges, so BFS is O(rows &times; cols) and gives the fewest steps.&rdquo;",
-      "&ldquo;With many sources I put all of them in the queue at distance 0 and run one BFS.&rdquo;"
-    ])]
-]],
-
 ["sd-al-mono","Monotonic stack","next greater element, daily temperatures, largest rectangle","almono",[
   ["Animation: next greater element",vis("almono")],
   ["When to use it",
@@ -6662,18 +6544,18 @@ DOCS.push(
 
 var LANGS=[["python","Python"],["java","Java"],["scala","Scala"],["go","Go"],["cpp","C++"]];
 var CGROUPS=[
-  ["Language basics",["vartypes","controlflow","functions","errors","classes","generics","imports","basics","concurrency","conpar"]],
-  ["Iterators &amp; functional tools",["itertools","functools","generators","decorators","lambdas","closures"]],
+  ["Language basics",["vartypes","controlflow","functions","errors","classes","generics","imports","basics","concurrency"]],
+  ["Iterators &amp; functional tools",["itertools","functools","generators","decorators"]],
   ["Data structures",["list","matrix","linkedlist","stack","queue","heap","map","set","tree","graph"]],
   ["Strings, math & algorithms",["strings","sorting","math","twoptr","window","prefix","bitmask"]],
   ["Quick tables",["gotchas","complexity"]]
 ];
 var AGROUPS=[
   ["Start here",["sd-al-pick"]],
-  ["Data structures",["sd-ds-linear","sd-ds-hash","sd-ds-heap","sd-ds-bst","sd-ds-btree","sd-ds-trie","sd-ds-range","sd-ds-uf","sd-ds-graph"]],
+  ["Data structures",["sd-ds-linear","sd-ds-hash","sd-ds-heap","sd-ds-bst","sd-ds-btree","sd-ds-trie","sd-ds-range","sd-ds-uf"]],
   ["Arrays & searching",["sd-al-sort","sd-al-bsearch","sd-al-twoptr","sd-al-prefix","sd-al-mono"]],
-  ["Greedy, heaps & recursion",["sd-al-greedy","sd-al-heap","sd-al-backtrack","sd-al-dp"]],
-  ["Graphs",["sd-al-grid","sd-al-topo","sd-al-dijkstra","sd-al-mst"]]
+  ["Greedy & recursion",["sd-al-greedy","sd-al-backtrack","sd-al-dp"]],
+  ["Graphs",["sd-ds-graph","sd-al-dijkstra","sd-al-mst"]]
 ];
 var DGROUPS=[
   ["Start here",["sd-approach","sd-pick"]],
@@ -6686,26 +6568,11 @@ var LGROUPS=[
   ["Concurrency",["sd-conpar","sd-l-concurrency"]],
   ["Problems",["sd-l-parking","sd-l-elevator","sd-l-vending","sd-l-lru","sd-l-atm","sd-l-tictactoe","sd-l-splitwise","sd-l-logger"]]
 ];
-var XGROUPS=[
-  ["Scale & data",["lab-estimate","lab-ring","lab-quorum","lab-raft","lab-lru","lab-lfu","lab-lb"]],
-  ["Maps & location",["lab-maps","lab-routelab","lab-tilemath","lab-zoomlab","lab-ride","lab-dispatch"]],
-  ["Messaging & notifications",["lab-push","lab-pushlab"]],
-  ["Comments & community",["lab-comments","lab-ranklab","lab-pagelab"]],
-  ["Reviews & trust",["lab-reviews","lab-ratinglab","lab-fakelab"]],
-  ["Advertising",["lab-ads","lab-auction","lab-pacing"]],
-  ["Search & discovery",["lab-search","lab-invidx","lab-shardtail"]],
-  ["Video & media",["lab-stream","lab-cdn","lab-abrsim","lab-codec","lab-gop","lab-dct"]],
-  ["Reliability & traffic",["lab-rate","lab-ratelab","lab-breaker","lab-retry","lab-pc"]],
-  ["Data structures",["lab-hashmap","lab-bloom","lab-heap","lab-topk"]],
-  ["Algorithms",["lab-sort","lab-bsearch","lab-window","lab-mono","lab-dp","lab-queens","lab-grid","lab-topo","lab-dijkstra","lab-mst"]],
-  ["Concurrency",["lab-race","lab-deadlock"]]
-];
 var SUGGEST=["concurrency vs parallelism","binary search","reverse a string","hash map","sort by key","itertools","functools","lru_cache","closure","decorator","generator","lambda","try catch","bfs","heap","two pointers","type check"];
 var TABINTRO={
   dsa:["Which technique fits?","Every data structure and algorithm as an animated diagram, with what it can do and what it costs. Not sure where to start? Open <a href=\"#sd-al-pick\">Pick the technique</a>: the clue in the problem points to the tool.",["binary search","sliding window","dynamic programming","topological sort","dijkstra","heap","trie","union find","monotonic stack","backtracking","prefix sums"]],
   design:["How do you want to design it?","Short pages with animations. Start with the approach, then the building blocks, then full designs.",["load balancer","cache","CDN","rate limit","CAP theorem","sharding","queue","gRPC","JWT","retries","URL shortener","news feed","chat"]],
-  lld:["Design the classes","The approach and principles, the patterns you will name, concurrency, then the classic class-design problems with code.",["SOLID","strategy","observer","factory","singleton","threads vs async","race condition","deadlock","parking lot","LRU cache","elevator"]],
-  labs:["Learn by doing","Every lab runs in the page. Change the inputs, step through it, and compare. Each one links back to the topic that explains it.",["race condition","deadlock","consensus","LRU vs LFU","circuit breaker","retry","bloom filter","hash map","rate limiter","consistent hashing","dijkstra"]]
+  lld:["Design the classes","The approach and principles, the patterns you will name, concurrency, then the classic class-design problems with code.",["SOLID","strategy","observer","factory","singleton","threads vs async","race condition","deadlock","parking lot","LRU cache","elevator"]]
 };
 var GIST={
   "sd-approach":["Clarify, estimate, define, draw, go deep","Questions to ask first","Numbers worth knowing"],
@@ -6737,7 +6604,6 @@ var GIST={
   "sd-w-pay":["Idempotency key","Double-entry ledger","Reconcile nightly"],
   "sd-w-ticket":["Waiting room","Atomic hold with expiry","Unique constraint"],
   "sd-w-kv":["Consistent hashing","Quorum reads and writes","LSM storage"],
-"sd-labs":["Estimate QPS, storage and bandwidth with the math shown","Watch keys move on a hash ring; fail replicas under a quorum","Drive a rate limiter, circuit breaker, retry storm, LRU cache and load balancer; race and deadlock two threads","Step through sorting, binary search, windows, edit distance, Dijkstra and N-Queens","Heaps for top k and the median, topological sort, maze BFS, monotonic stack, MST"],
 "sd-al-pick":["Read the clue: sorted means binary search, contiguous means window","Let n set the target: 10⁵ needs O(n log n)","Brute force first, then remove the repeated work"],
 "sd-al-sort":["Merge: O(n log n) always, stable, O(n) space","Quick: fast in place, O(n²) with bad pivots","Libraries: Timsort (Python, Java objects), introsort (C++), pdqsort (Go)"],
 "sd-al-bsearch":["Halve the range each step: O(log n)","Lower bound: first index with a[i] ≥ t","Search the answer when the check is monotonic"],
@@ -6746,21 +6612,18 @@ var GIST={
 "sd-al-dp":["Name the state in words, then the transition","Coin change, knapsack, LIS, LCS, edit distance","Top-down memo or bottom-up table"],
 "sd-al-dijkstra":["No weights: BFS; weights ≥ 0: Dijkstra","Pop the closest; skip stale entries","Negative edges: Bellman-Ford"],
 "sd-al-backtrack":["Choose, explore, undo","Prune early: check rules before recursing","Subsets 2ⁿ, permutations n!"],
-"sd-al-heap":["Top k: min-heap of size k, O(n log k)","Median: max-heap low half, min-heap high half","Merge k sorted lists with a heap of heads"],
-"sd-al-topo":["Kahn: queue in-degree 0, decrement neighbors","DFS: reverse the finish order","Fewer than V out, or a gray neighbor: cycle"],
-"sd-al-grid":["Cells are nodes with 4 neighbors","BFS gives fewest steps; mark visited on push","Multi-source BFS: queue all sources at 0"],
 "sd-al-mono":["Stack of indexes waiting for a bigger value","Next greater, daily temperatures, histogram","Each index pushed and popped once: O(n)"],
 "sd-al-mst":["V − 1 edges, no cycle, least total weight","Kruskal: sorted edges plus union-find","Prim: heap of edges leaving the tree"],
 "sd-al-prefix":["P[r + 1] − P[l] is any range sum in O(1)","Sum equals k: count map of earlier prefixes","Difference array for many range updates"],
 "sd-ds-linear":["Array: index fast, insert in the middle slow","Linked list: rewire pointers, no jumping","Stack is LIFO, queue is FIFO"],
 "sd-ds-hash":["Hash the key, jump to the bucket","Collisions chain or probe; resize doubles","O(1) average, no ordering"],
-"sd-ds-heap":["Min or max at the root in O(1)","Push sifts up, pop sifts down","Top-k, schedulers, Dijkstra"],
+"sd-ds-heap":["Min or max at the root in O(1); push and pop O(log n)","Top k: min-heap of size k, O(n log k)","Median: max-heap low half, min-heap high half","Merge k sorted lists with a heap of heads"],
 "sd-ds-bst":["Left smaller, right larger","AVL rotates to keep height at log n","Use when you need order and ranges"],
 "sd-ds-btree":["Wide pages: 3 or 4 reads for millions of rows","Overflow splits and pushes the median up","B+ tree: leaves linked for range scans"],
 "sd-ds-trie":["One node per letter, shared prefixes","Cost is word length, not dictionary size","Autocomplete and prefix search"],
 "sd-ds-range":["Range sums with updates in O(log n)","Fenwick: short; segment tree: any operation","No updates? Use prefix sums"],
 "sd-ds-uf":["Find the root, merge two sets","Path compression plus union by size","Components, cycles, Kruskal"],
-"sd-ds-graph":["BFS: queue, shortest hops","DFS: stack, cycles and backtracking","Topological sort orders dependencies"],
+"sd-ds-graph":["BFS: queue, fewest hops; DFS: stack, cycles and backtracking","Grids: cells are nodes; mark visited on push","Multi-source BFS: queue all sources at 0","Topological sort: Kahn or DFS; a cycle means no order"],
 "sd-l-approach":["Nouns become classes, verbs become methods","UML relationships and which pattern when","Core flow first, then edge cases"],
 "sd-l-solid":["Five principles, each with a smell and a fix","Open/closed + dependency inversion in code","DRY, KISS, YAGNI, Demeter, composition"],
 "sd-l-creational":["Factory when callers should not name classes","Builder for many optional parts","Singleton: thread-safe, and sparingly"],
@@ -6777,10 +6640,10 @@ var GIST={
 "sd-l-splitwise":["One net balance per person, in cents","Remainder cents spread so totals match","Settle: biggest debtor pays biggest creditor"],
 "sd-l-logger":["Filter by level, then fan out to handlers","Handlers are strategies; registry by name","Async handler keeps logging off the hot path"],
 };
-var MODES=[["code","Code syntax"],["dsa","DS & algorithms"],["design","System design"],["lld","Low-level design"],["labs","Labs"]];
+var MODES=[["code","Code syntax"],["dsa","DS & algorithms"],["design","System design"],["lld","Low-level design"]];
 var mode="code";
 try{var sm=localStorage.getItem("sanrachana-mode");if(MODES.some(function(m){return m[0]===sm}))mode=sm}catch(e){}
-var TABG={code:function(){return CGROUPS},dsa:function(){return AGROUPS},design:function(){return DGROUPS},lld:function(){return LGROUPS},labs:function(){return XGROUPS}};
+var TABG={code:function(){return CGROUPS},dsa:function(){return AGROUPS},design:function(){return DGROUPS},lld:function(){return LGROUPS}};
 function GROUPS(m){return TABG[m||mode]()}
 var TAB_OF={};
 function tabOf(id){
@@ -9090,9 +8953,9 @@ var LABINFO={
 var LAB_AT={"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
   "sd-consistency":["quorum","raft"],"sd-v-queue":["pc"],"sd-reliability":["breaker","retry"],"sd-w-crawler":["bloom"],"sd-w-kv":["ring","quorum"],
   "sd-video":["stream","abrsim","codec","gop","dct"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"],"sd-ride":["ride","dispatch"],"sd-notify":["push","pushlab"],"sd-comments":["comments","ranklab","pagelab"],"sd-reviews":["reviews","ratinglab","fakelab"],"sd-ads":["ads","auction","pacing"],
-  "sd-l-lru":["lru","lfu"],"sd-l-concurrency":["race","deadlock"],"sd-conpar":["race","deadlock"],"sd-ds-heap":["heap"],"sd-ds-hash":["hashmap","bloom"],
+  "sd-l-lru":["lru","lfu"],"sd-l-concurrency":["race","deadlock"],"sd-conpar":["race","deadlock"],"sd-ds-heap":["heap","topk"],"sd-ds-graph":["grid","topo"],"sd-ds-hash":["hashmap","bloom"],
   "sd-al-sort":["sort"],"sd-al-bsearch":["bsearch"],"sd-al-twoptr":["window"],"sd-al-dp":["dp"],"sd-al-dijkstra":["dijkstra"],"sd-al-backtrack":["queens"],
-  "sd-al-heap":["topk"],"sd-al-topo":["topo"],"sd-al-grid":["grid"],"sd-al-mono":["mono"],"sd-al-mst":["mst"]};
+  "sd-al-mono":["mono"],"sd-al-mst":["mst"]};
 var DRL={codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
 function labBlock(n,pre){return [(DRL[n]?"Explore: ":(pre||""))+LABINFO[n][0],'<p>'+LABINFO[n][1]+'</p>'+lab(n)]}
 /* The same lab used to sit on several pages. Each lab lives on one page; the others point to it. */
@@ -9133,19 +8996,9 @@ document.addEventListener("click",function(e){
   strip.querySelectorAll("button[data-lt]").forEach(function(x){x.setAttribute("aria-pressed",x===b?"true":"false")});
   host.querySelectorAll(".lpanel").forEach(function(pn){if(pn.parentNode===host) pn.hidden=pn.getAttribute("data-lp")!==id});
 });
-var LABTAG={maps:"open tiles, search, routing, traffic and data",routelab:"Dijkstra vs A* vs bidirectional vs CH on a road map",zoomlab:"zoom to tile level, stretch and tiles per screen",ride:"open locations, matching, trips and surge",push:"open API, queues, tokens, APNs, FCM and the phone",comments:"open API, moderation, database, ranker, read path and counters",reviews:"open API, integrity, database, aggregates, ranker and read path",ads:"open the ad server, campaigns, ranker, auction, pacing, tracking, fraud and billing",auction:"first vs second price vs quality-weighted, reserve, 2,000-auction simulation",pacing:"four ways to spend a budget over a day, with a surprise surge",ratinglab:"simple, weighted and Wilson rating scores",fakelab:"fake-review signals, a risk line and its mistakes",ranklab:"newest, net, percent, Wilson and hot ordering",pagelab:"offset paging repeats and skips; cursor paging does not",pushlab:"what a phone that is off gets: iPhone vs Android",dispatch:"straight line vs road time vs batch matching",tilemath:"place and zoom to tile name, quadkey and scale",search:"open ingest, index, shards, query and ranker",invidx:"type a query, see postings, AND/OR and BM25",shardtail:"why more shards means more slow queries",stream:"open the transcoder, CDN and player, level by level",cdn:"edge, regional cache, shield and origin",abrsim:"network, player rule, buffer and stalls",estimate:"QPS, storage and bandwidth with the math shown",ring:"add and remove nodes, count the keys that move",quorum:"N, R, W and stale reads",rate:"open the gateway, rules, algorithms, counter store and 429 reply",ratelab:"six algorithms on the same traffic: bursts, window edges, 429",lru:"LRU vs FIFO vs LFU on the same accesses",lfu:"scans, popularity shifts and loops: who wins",raft:"elections, replication, partitions and quorum loss",codec:"open the encoder and decoder, level by level",gop:"keyframes, B-frames, seek and delay",dct:"DCT, quantization and quality on a block",lb:"round robin vs least connections",heap:"push, pop, sift up and down",sort:"compares and swaps, step by step",bsearch:"halve the range; lower bound",window:"two pointers and sliding windows",dp:"edit distance table",topk:"size-k heap and running median",topo:"Kahn vs DFS, cycle detection",grid:"draw walls, BFS vs DFS",mono:"next greater, largest rectangle",mst:"Kruskal vs Prim",dijkstra:"priority queue, nearest first",queens:"N-Queens backtracking",race:"lost updates, locks and async",deadlock:"lock order, waiting cycles, try-lock",pc:"backpressure vs dropping vs unbounded",breaker:"closed, open, half-open",retry:"backoff, jitter and retry storms",bloom:"bits, hashes and false positives",hashmap:"chaining vs probing, load factor and resize"};
+/* The one page each lab lives on, so old #lab-name links still open it. */
 var LAB_HOME={};
-Object.keys(LAB_AT).forEach(function(t){LAB_AT[t].forEach(function(n){(LAB_HOME[n]=LAB_HOME[n]||[]).push(t)})});
-(function(){
-  var DI={};DOCS.forEach(function(d){DI[d[0]]=d});
-  Object.keys(LABINFO).forEach(function(n){
-    var home=(LAB_HOME[n]||[]).filter(function(t){return DI[t]}),th="";
-    home.forEach(function(t){if(!th&&typeof DI[t][3]==="string") th=DI[t][3]});
-    var bl=[[DRL[n]?"Explore":"Try it",'<p>'+LABINFO[n][1]+'</p>'+lab(n)]];
-    if(home.length) bl.push(["Learn the idea",'<ul>'+home.map(function(t){return '<li><a href="#'+t+'">'+DI[t][1]+'</a>: '+DI[t][2]+'</li>'}).join("")+'</ul>']);
-    DOCS.push(["lab-"+n,LABINFO[n][0],LABTAG[n]||"",th,bl]);
-  });
-})();
+Object.keys(LAB_AT).forEach(function(t){var also=LAB_ALSO[t]||{};LAB_AT[t].forEach(function(n){if(!also[n]) LAB_HOME[n]=t})});
 
 
 var TOPICS={},ORDER=[];
@@ -9227,7 +9080,7 @@ function renderSide(topic){
     }).join("");
   });
   document.getElementById("side").innerHTML=h;
-  document.getElementById("sideLabel").textContent=topic?TOPICS[topic].title:"Topics";
+  document.getElementById("sideLabel").innerHTML=topic?TOPICS[topic].title:"Topics";
 }
 function renderLangs(){
   document.getElementById("langs").innerHTML='<span class="k">Language</span>'+LANGS.map(function(l){
@@ -9300,7 +9153,7 @@ function renderTopic(id){
     var gl=GIST[id];
     if(gl) h+='<div class="keys"><b>Key points</b><ul>'+gl.map(function(x){return '<li>'+esc(x)+'</li>'}).join("")+'</ul></div>';
     h+='<div class="exp"><button type="button" data-exp="1">Expand all</button><button type="button" data-exp="0">Collapse all</button></div>';
-    var isLab=id.indexOf("lab-")===0;DBLK.filter(function(b){return b.topic===id}).forEach(function(b){h+=blockHtml(b,[],false,isLab||(b.idx===0&&/^Animation/.test(b.labelPlain)))});
+    DBLK.filter(function(b){return b.topic===id}).forEach(function(b){h+=blockHtml(b,[],false,b.idx===0&&/^Animation/.test(b.labelPlain))});
     return h+pager(id);
   }
   blocksFor(lang).filter(function(b){return b.topic===id}).forEach(function(b){h+=blockHtml(b,[],false)});
@@ -15795,16 +15648,19 @@ LABS.pacing=function(el){
 LABS.maps=function(el){lxDrill(el,DRILL.maps)};
 
 /* Pages that were merged: keep old bookmarks working. */
-var SD_MOVED={"sd-numbers":"sd-approach","sd-v-qps":"sd-approach","sd-blocks":"sd-pick","sd-classics":"sd-pick","sd-v-scale":"sd-v-lb","sd-v-auto":"sd-v-lb","sd-algos":"sd-v-lb","sd-traffic":"sd-v-cache","sd-v-cdn":"sd-v-cache","sd-v-dynamo":"sd-data","sd-structures":"sd-data","sd-pipeline":"sd-data","sd-count":"sd-data","sd-cap":"sd-consistency","sd-async":"sd-v-queue","sd-http":"sd-api","sd-net":"sd-api","sd-proto":"sd-api","sd-netdesign":"sd-api","sd-auth":"sd-security","sd-tls":"sd-security","sd-web":"sd-security","sd-retry":"sd-reliability","sd-v-fault":"sd-reliability","sd-v-region":"sd-reliability","sd-v-bg":"sd-arch","sd-v-eks":"sd-arch","sd-modular":"sd-micro","sd-split":"sd-micro","sd-w-notify":"sd-notify","sd-w-ride":"sd-ride","sd-v-codec":"sd-video","sd-w-drive":"sd-upload"};
+var SD_MOVED={"sd-numbers":"sd-approach","sd-v-qps":"sd-approach","sd-blocks":"sd-pick","sd-classics":"sd-pick","sd-v-scale":"sd-v-lb","sd-v-auto":"sd-v-lb","sd-algos":"sd-v-lb","sd-traffic":"sd-v-cache","sd-v-cdn":"sd-v-cache","sd-v-dynamo":"sd-data","sd-structures":"sd-data","sd-pipeline":"sd-data","sd-count":"sd-data","sd-cap":"sd-consistency","sd-async":"sd-v-queue","sd-http":"sd-api","sd-net":"sd-api","sd-proto":"sd-api","sd-netdesign":"sd-api","sd-auth":"sd-security","sd-tls":"sd-security","sd-web":"sd-security","sd-retry":"sd-reliability","sd-v-fault":"sd-reliability","sd-v-region":"sd-reliability","sd-v-bg":"sd-arch","sd-v-eks":"sd-arch","sd-modular":"sd-micro","sd-split":"sd-micro","sd-w-notify":"sd-notify","sd-w-ride":"sd-ride","sd-v-codec":"sd-video","sd-w-drive":"sd-upload",
+  "sd-labs":"tab-design","tab-labs":"tab-design","sd-al-heap":"sd-ds-heap","sd-al-topo":"sd-ds-graph","sd-al-grid":"sd-ds-graph",
+  "lambdas":"functions","closures":"functions","conpar":"concurrency"};
 var pendingScroll=null;
 function route(){
   var main=document.getElementById("main");
   var hash=location.hash.replace(/^#/,"");
   var parts=hash.split("/");
   if(SD_MOVED[parts[0]]){location.replace("#"+SD_MOVED[parts[0]]);return}
+  var old=/^lab-(.+)/.exec(parts[0]);
+  if(old&&LAB_HOME[old[1]]){location.replace("#"+LAB_HOME[old[1]]+"/"+parts[0]);return}
   var topic=TOPICS[parts[0]]?parts[0]:"";
   if(!topic&&/^tab-/.test(parts[0])){var tm=parts[0].slice(4);if(TABG[tm]&&tm!==mode){mode=tm;try{localStorage.setItem("sanrachana-mode",mode)}catch(e){}renderModes()}}
-  if(parts[0]==="sd-labs"&&!query){location.replace("#tab-labs");return}
   if(topic){var m2=tabOf(topic);if(m2!==mode){mode=m2;try{localStorage.setItem("sanrachana-mode",mode)}catch(e){}renderModes()}}
   document.getElementById("langs").style.display=(mode==="code"||query)?"":"none";
   if(query){
@@ -15816,6 +15672,15 @@ function route(){
   renderSide(topic);
   main.innerHTML=topic?renderTopic(topic):renderOverview();
   initLive(main);
+  var want=topic&&/^lab-(.+)/.exec(parts[1]||"");
+  if(want){
+    var bt=main.querySelector('button[data-lt="'+want[1]+'"]'),box=main.querySelector('.lab[data-lab="'+want[1]+'"]');
+    if(bt) bt.click();
+    if(box){
+      for(var d=box.closest("details");d;d=d.parentElement.closest("details")) d.open=true;
+      (bt?bt.parentNode:box.closest("details,section")||box).scrollIntoView({behavior:"instant"});return;
+    }
+  }
   if(parts[1]!==undefined&&topic){
     var el=document.getElementById("b-"+topic+"-"+parts[1]);
     if(el){if(el.tagName==="DETAILS")el.open=true;el.scrollIntoView();return}
