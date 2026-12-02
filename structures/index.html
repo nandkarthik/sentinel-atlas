@@ -4659,7 +4659,7 @@ var DOCS=[
     ul([
       "<a href='#sd-w-url'>URL shortener</a> &middot; <a href='#sd-w-feed'>News feed</a> &middot; <a href='#sd-w-chat'>Chat</a> &middot; <a href='#sd-w-notify'>Notification system</a> &middot; <a href='#sd-w-crawler'>Web crawler</a>",
       "<a href='#sd-w-drive'>File sync (Dropbox)</a> &middot; <a href='#sd-w-ride'>Ride hailing</a> &middot; <a href='#sd-w-pay'>Payment system</a> &middot; <a href='#sd-w-ticket'>Ticket booking</a> &middot; <a href='#sd-w-kv'>Key-value store</a>",
-      "Also covered elsewhere: <a href='#sd-v-rate'>Rate limiter</a>, <a href='#sd-search'>Typeahead</a>, <a href='#sd-video'>Video streaming</a>, <a href='#sd-geo'>Maps and nearby search</a>, <a href='#sd-ride'>Ride hailing</a>, <a href='#sd-notify'>Push notifications</a>, <a href='#sd-comments'>Comments</a>, <a href='#sd-upload'>Large uploads</a>.",
+      "Also covered elsewhere: <a href='#sd-v-rate'>Rate limiter</a>, <a href='#sd-search'>Typeahead</a>, <a href='#sd-video'>Video streaming</a>, <a href='#sd-geo'>Maps and nearby search</a>, <a href='#sd-ride'>Ride hailing</a>, <a href='#sd-notify'>Push notifications</a>, <a href='#sd-comments'>Comments</a>, <a href='#sd-reviews'>Reviews</a>, <a href='#sd-upload'>Large uploads</a>.",
       "Every walkthrough uses the same steps: requirements, estimates, API, data, design, deep dives, say-it summary."
     ])],
   ["Problem, core idea, key pieces",
@@ -6518,6 +6518,127 @@ DOCS.push(
     ])+'<p>Also watch engagement with the top comments: if people stop replying to and liking what the ranker shows first, the order has stopped surfacing good comments.</p>'],
   ["Say it",
     '<p class="lsay">Comments are read far more than written, so build for the read. A viewer opens a post and a read service returns a page of about 20: sorted ids from a cache, bodies, authors, counts and the viewer&rsquo;s own votes fetched in batches, and a cursor for the next page. Posting goes through an API that checks the user, text, rate limit and parent, makes a time-sortable id, writes the row to the post&rsquo;s shard with an event in the same transaction, and replies at once. Moderation runs cheap rules, then a classifier, and holds the doubtful for people. Events drive counters, notifications and search. Likes are stored once per user, counted in batches, and a viral comment&rsquo;s counter is split. Threads are root id plus parent id. Sort Top by the Wilson lower bound, not raw likes, and page with cursors, not offsets. Counts are approximate; comments are never lost.</p>']
+]],
+["sd-reviews","Reviews and ratings (Amazon-style)","stars, aggregation, helpfulness, fake detection, moderation","reviews",[
+  ["Animation: how reviews work",vis("reviews")+'<p>A review system is read far more than it is written, and its real product is trust. Open <a href="#lab-reviews">the drill-down</a> to look inside each piece, <a href="#lab-ratinglab">the rating lab</a> to see why a 5.0 from three people should not top a list, and <a href="#lab-fakelab">the fake-review lab</a> to see what a risk threshold catches and what it holds by mistake.</p>'],
+  ["How it works",
+    ol([
+      "<b>Open a product.</b> The page shows the star average, the number of ratings, a histogram and the first reviews. Photos and scripts come from a <a href='#sd-v-cdn'>CDN</a>.",
+      "<b>Read.</b> A read service takes the star summary from a small cache, the ordered review ids from the ranker, then fetches review rows, reviewer names, photos and the viewer's own votes in batches.",
+      "<b>Post.</b> The API checks who is posting, looks up whether they bought the product (Verified purchase), allows one review per user per product, and validates stars, text and photos.",
+      "<b>Check integrity.</b> Cheap rules, then a model, score the risk. Low risk is published, high risk is rejected, and the middle is held for people to review.",
+      "<b>Store once.</b> A time-sortable id is made and the row is written to the product's shard, with an event in the same transaction.",
+      "<b>Aggregate.</b> A consumer of the event log adds the rating to the product's summary: one count up, one sum up. An edit subtracts the old rating and adds the new one.",
+      "<b>Fan out.</b> Other consumers update the search index, alert the seller and refresh the AI theme summary.",
+      "<b>Vote and rank.</b> A helpful vote is stored once per user; reviews are sorted by a confidence score, and the best critical review is shown beside the best positive one."
+    ])+'<p>The reviewer sees their own review at once, because the API returns it and the app shows it before replicas and caches catch up.</p>'],
+  ["What to store",
+    table(["Field","Why"],[
+      ["product_id, review_id","Primary key: all reviews of a product stay together; the id starts with the time, so id order is time order"],
+      ["user_id","Unique with product_id: one review per person per product"],
+      ["stars","A whole number from 1 to 5"],
+      ["title, body, lang","The text as typed; escaped when shown; the language lets a shopper see theirs first"],
+      ["verified","Tag from the orders lookup: did this account get this product delivered"],
+      ["media","Links to photos and video in object storage, never the bytes"],
+      ["created_at, edited_at","Show the date and the edited label"],
+      ["status","Visible, held or removed: a soft state, not a missing row"],
+      ["helpful_yes, helpful_no","Cached vote totals; the votes themselves are a separate set of (review, user)"],
+      ["Summary row (separate)","Five counters per product, so showing the stars never reads the reviews"]
+    ])+'<p>Keep the star counts and the vote totals apart from the review text, so a storm of ratings never rewrites the text row.</p>'],
+  ["Numbers",
+    table(["Item","Math","Result"],[
+      ["Storage a year","10 M reviews &times; 500 B","about 5 GB of text a year"],
+      ["Writes","10 M &divide; 86,400 s","about 116 a second on average"],
+      ["Reads","1,000 page views for each review","about 116,000 page reads a second"],
+      ["Votes","200 M a year &divide; 31.5 M s","about 6 a second on average, far more at a peak"],
+      ["Summary row","5 counters &times; 8 B","40 bytes a product"],
+      ["Page","10 reviews","a few KB, plus a cursor; photos come from the CDN"]
+    ])+'<p>These are example figures, not measurements of any real product. The message: the text is small, reads dominate, and the hard parts are hot products and trust.</p>'],
+  ["Rating aggregation",
+    ol([
+      "<b>Keep counters, not an average.</b> Store how many 1, 2, 3, 4 and 5 star ratings a product has. The average is (1&times;c1 + 2&times;c2 + 3&times;c3 + 4&times;c4 + 5&times;c5) divided by the total.",
+      "<b>One add per event.</b> A new 5-star rating does count5 += 1. A removed review subtracts. Never recount from the reviews on a page view.",
+      "<b>Edits replace.</b> A change from 5 to 4 stars is count5 &minus;= 1 and count4 += 1. The event carries both the old and the new value.",
+      "<b>The histogram is free.</b> Each bar is a counter divided by the total.",
+      "<b>Reconcile.</b> A nightly job recounts from the reviews and fixes drift, because the reviews are the truth and the summary is a cache."
+    ])+'<p>Example: counts 120, 96, 193, 508 and 1,501 give 2,418 ratings and a sum of 10,428, so the average is 4.31.</p>'
+    +table(["Method","Formula","Good","Bad"],[
+      ["Simple average","sum &divide; count","Easy to explain","Three 5-star ratings beat 480 ratings averaging 4.6"],
+      ["Weighted (Bayesian) average","(n &times; average + m &times; overall) &divide; (n + m)","Small samples pulled to the middle","Needs a choice of m and an overall average"],
+      ["Wilson lower bound","Confidence in the share of 4 and 5 star ratings","Strict on small samples","Ignores the gap between 1 and 3 stars"]
+    ])+'<p>With m = 25 and an overall average of 4.17, three 5-star ratings become about 4.26, while 480 ratings averaging 4.56 stay near 4.54. Wilson gives 3 of 3 about 0.44 and 440 of 480 about 0.89. Try it in <a href="#lab-ratinglab">the rating lab</a>. Many sites show the plain average on the page and use the weighted score only to sort and rank lists.</p>'],
+  ["Helpfulness and ranking",
+    ul([
+      "<b>Votes are a signal, not the truth.</b> A review with 3 of 3 helpful votes is not better than one with 90 of 100: rank by the Wilson lower bound of the helpful share, not by the raw count.",
+      "<b>Show both sides.</b> Put the top positive review (4 to 5 stars) and the top critical review (1 to 3 stars) at the top. Shoppers trust a page that shows the bad news too.",
+      "<b>Verified first.</b> A Verified purchase tag is shown, and can raise a review a little.",
+      "<b>Filter.</b> By star, by language, with photos, from verified buyers. Apply the filter, then order what is left.",
+      "<b>Demote, don't delete.</b> Very short, off-topic, shipping-only or often-reported reviews drop down the page.",
+      "<b>New reviews need a chance.</b> Reserve a few slots, or add a small age boost, so a fresh review can earn its first votes.",
+      "<b>Themes.</b> An offline model reads many reviews and writes a summary such as customers like the battery but report the case cracks. It is stored beside the summary and refreshed on a schedule."
+    ])+'<p>Cache the ordered ids of busy products for a few minutes, and page by cursor, not by offset. See the same ideas in <a href="#sd-comments">Comments</a>.</p>'],
+  ["Fake and abusive reviews",
+    table(["Signal","Why it matters","Caveat"],[
+      ["New account","Paid reviewers use fresh accounts","Real new customers exist"],
+      ["No purchase","A real buyer has an order","Gifts and purchases on another account"],
+      ["Burst of reviews","A campaign posts many at once","A launch or a viral post looks the same"],
+      ["Copied or templated text","Sellers reuse text","Short real reviews also repeat"],
+      ["Very short text","Low effort","Real people write short angry reviews"],
+      ["Same device or network","Many accounts, one person","Shared offices and phones"],
+      ["Review rings","The same accounts review the same products together","Needs a graph of who reviewed what"],
+      ["Rating pattern","Only 5 stars, or only 1 star for a rival","Some people are generous"]
+    ])+'<p>No single signal proves a fake. Add the signals into a risk score, publish the low, reject the very high and hold the middle for people. Every action is logged, and an appeal sends the case to another reviewer. Try it in <a href="#lab-fakelab">the fake-review lab</a>: lowering the line catches more fakes but holds real reviews too, and some fakes stay hidden at any sensible line.</p>'],
+  ["Hard cases",
+    table(["Case","What goes wrong","Answer"],[
+      ["Review bombing","A flood of 1-star ratings from an outside campaign wrecks the average","Spike guard: hold the summary steady while the burst is checked; keep the reviews, show a note"],
+      ["Incentivized reviews","Reviewer got the product free or a refund","Disclose with a tag; rank lower; ban paying for 5 stars"],
+      ["Seller replies","A reply is tied to one review","Show it under the review; the seller cannot delete reviews"],
+      ["Edits","The old rating is already counted","Subtract old, add new; check the new text again"],
+      ["One review per product","People post many times","Unique key on (product, user); a second post is an edit"],
+      ["Verified gift","A gift buyer is not the user","Allow a tag from the recipient's own order or an unverified review"],
+      ["Legal removal","A court orders a review removed","Same removal path; remove from the summary at once"],
+      ["Launch-day burst","A real spike looks like a campaign","Check who posts, not only how many"],
+      ["Variants and merged listings","Reviews belong to the wrong product","Review the parent product; show the variant on each review"],
+      ["Photos and video","Large and may be unsafe","Direct upload to object storage, scan, resize, serve through the CDN"],
+      ["Privacy","A user asks to be forgotten","Soft delete at once, real erasure by a later job; keep the count honest"],
+      ["Script in a review","Stored XSS runs for every shopper","Escape on output; never insert the body as HTML"]
+    ])],
+  ["Scale and reliability",
+    ul([
+      "<b>Shard by product.</b> A page, a filter and the summary of one product are answered by one shard.",
+      "<b>Cache hard.</b> The summary, the ordered ids and the first page of a popular product live in memory; most reads never reach the database.",
+      "<b>Write once, fan out later.</b> The write is one insert and one event; the summary, search and alerts come from the log.",
+      "<b>Degrade, don't fail.</b> If profiles or votes are slow, show the page without them.",
+      "<b>Safe to repeat.</b> An idempotency key on posting and a unique key per user and product make retries harmless.",
+      "<b>Replicas for reads, primary for writes,</b> and the reviewer's own reads can use the primary for a few seconds.",
+      "<b>Keep the record exact.</b> The reviews are the truth; every counter can be rebuilt from them."
+    ])+'<p>Stars may lag by seconds; losing a review someone wrote is not acceptable.</p>'],
+  ["Pieces of a review system",
+    table(["Piece","Job","How it is built"],[
+      ["Reviews API","Validate, check the buyer, write, reply","Stateless; idempotency key; outbox for the event"],
+      ["Orders lookup","Is this a verified purchase","Call to the orders service; tag is a signal"],
+      ["Integrity","Score and hold fakes and abuse","Rules, model, hold queue, human review, appeals"],
+      ["Reviews database","Rows by product and id","Sharded by product; indexes for stars and language; replicas"],
+      ["Aggregates","Star counters per product","Event consumer; one add per event; reconcile job"],
+      ["Ranker","Order the reviews","Wilson score; both sides; order cache"],
+      ["Read service","Build a page","Cached summary, batch fetch, cursor"],
+      ["Media","Photos and video","Object storage, scan, resize, CDN"],
+      ["Event log","Carry changes to consumers","Kafka; partitioned by product id"]
+    ])+'<p>Photos are served by a <a href="#sd-v-cdn">CDN</a> after a direct upload. Seller and reply alerts reuse <a href="#sd-notify">push notifications</a>. Many of the same ideas appear in <a href="#sd-comments">Comments</a>.</p>'],
+  ["Metrics to watch",
+    table(["Metric","Tells you","Healthy","Alert when"],[
+      ["Submit latency p99","Time to accept a review","A few hundred milliseconds","Climbing"],
+      ["Review page p95","Time to build a page","Under a few hundred milliseconds","Climbing"],
+      ["Cache hit rate","Pages and summaries from memory","High for popular products","Falling"],
+      ["Held by integrity","Share of new reviews held or rejected","Small, steady","A jump"],
+      ["Appeal restore rate","Held reviews that a person restores","Low","Rising"],
+      ["Summary lag","New rating to shown stars","Seconds","Minutes"],
+      ["Verified-purchase share","Reviews from real buyers","High, steady","Falling"],
+      ["Reports per 1,000 reviews","How often shoppers flag","Low, steady","A jump"],
+      ["Reviews per order","How many buyers leave a review","A few percent","Falling"]
+    ])+'<p>Also watch whether the average on the page tracks the real-buyer average: a growing gap is a sign that fake reviews are getting through.</p>'],
+  ["Say it",
+    '<p class="lsay">Reviews are read far more than written, and the real product is trust. A shopper opens a product and a read service returns the cached star summary, a page of ranked reviews fetched in batches, photos from a CDN and a cursor for the next page. Posting goes through an API that checks the user, looks up whether they bought the product, allows one review per user and product, runs integrity checks, writes one row to the product&rsquo;s shard with an event in the same transaction, and replies at once. Events update a small summary of five star counters, one add per event; an edit subtracts the old rating and adds the new. Sort lists by a weighted or Wilson score so three 5-star ratings do not beat 480 good ones, rank reviews by a confidence score on helpful votes and always show the best critical review. Fake detection adds weak signals into a risk score: publish the low, reject the very high, hold the middle for people, and allow appeals. Guard against review bombing, keep the reviews as the exact record, and treat the stars as a cache.</p>']
 ]],
 ["sd-net","Protocols & multiplexing","HTTP/1.1 vs 2 vs 3, gRPC, WebSocket, SSE, polling","mux",[
   ["Animation: multiplexing",vis("mux")],
@@ -9358,7 +9479,7 @@ var DGROUPS=[
   ["Reliability & operations",["sd-reliability","sd-retry","sd-v-fault","sd-v-region","sd-v-bg","sd-v-eks","sd-arch","sd-v-qps"]],
   ["Service boundaries",["sd-modular","sd-split","sd-micro"]],
   ["Walkthroughs",["sd-w-url","sd-w-feed","sd-w-chat","sd-w-notify","sd-w-crawler","sd-w-drive","sd-w-ride","sd-w-pay","sd-w-ticket","sd-w-kv"]],
-  ["Product deep-dives",["sd-geo","sd-ride","sd-notify","sd-comments","sd-video","sd-v-codec","sd-upload"]]
+  ["Product deep-dives",["sd-geo","sd-ride","sd-notify","sd-comments","sd-reviews","sd-video","sd-v-codec","sd-upload"]]
 ];
 var LGROUPS=[
   ["Start here",["sd-l-approach","sd-l-solid"]],
@@ -9371,6 +9492,7 @@ var XGROUPS=[
   ["Maps & location",["lab-maps","lab-routelab","lab-tilemath","lab-zoomlab","lab-ride","lab-dispatch"]],
   ["Messaging & notifications",["lab-push","lab-pushlab"]],
   ["Comments & community",["lab-comments","lab-ranklab","lab-pagelab"]],
+  ["Reviews & trust",["lab-reviews","lab-ratinglab","lab-fakelab"]],
   ["Search & discovery",["lab-search","lab-invidx","lab-shardtail"]],
   ["Video & media",["lab-stream","lab-cdn","lab-abrsim","lab-codec","lab-gop","lab-dct"]],
   ["Reliability & traffic",["lab-rate","lab-breaker","lab-retry","lab-pc"]],
@@ -9476,6 +9598,7 @@ var GIST={
 "sd-v-eks":["Pod, Deployment, Service, Ingress, HPA","HPA adds pods, Karpenter adds nodes","Lambda, Fargate or EKS: pick by ops effort"],
 "sd-arch":["Services, release strategy, monitoring, security","Observability: logs, metrics, traces","Pick the simplest architecture that fits"],
 "sd-v-qps":["Average QPS = requests a day \u00f7 86,400","Watch latency, traffic, errors, saturation","SLO and error budget drive alerts"],
+"sd-reviews":["Keep star counters, one add per event; an edit subtracts the old rating","Rank by a weighted or Wilson score so 3 ratings do not beat 480","Fake detection adds weak signals into a risk score; hold the middle for people"],
 "sd-comments":["Reads dominate: cache the first pages and fetch bodies, counts and your votes in batches","Rank Top by a confidence score (Wilson), never raw likes, and page by cursor, never by offset","Counts are approximate and batched; the comment text is never lost"],
 "sd-notify":["Your server hands the message to APNs or FCM, which deliver over the phone's shared line","A token is the address of one app on one phone: refresh it at each launch, delete it on a dead-token answer","Push is best effort and may be replaced or lost: the app fetches the truth when it opens"],
 "sd-ride":["Driver pings go to an in-memory geo index with an expiry; a request reads the rider's cell and its ring","Rank candidates by road time, not the straight line, and offer to one driver at a time behind a lock","Trips are a state machine with conditional updates; watch location freshness and stuck trips"],
@@ -10632,6 +10755,121 @@ VIS.comments=function(){
   return FR(F,3,224,"Comments: a page of threads, the write path, the read path, thread rows, shards, offset and cursor paging, ranking, counters and moderation");
 };
 
+/* ---- Reviews animation: page, write, read, summary row, simple vs weighted average, helpfulness, fake signals, burst, integrity funnel ---- */
+VIS.reviews=function(){
+  var cap=[
+    "A product page: the star summary, a histogram, and reviews sorted by how helpful they were.",
+    "Posting: check the buyer, the text and the account, then store once and send an event.",
+    "Reading: the stars come from a small cached summary, the reviews from a cache or replica.",
+    "The summary row is a few counters, changed by one add per event, never recounted.",
+    "A 5.0 from three ratings is weaker evidence than a 4.6 from 480: pull toward the mean.",
+    "Helpfulness votes sort the page; showing the top critical review keeps it honest.",
+    "No single signal proves a fake; several together push the score over the line.",
+    "A spike in reviews looks the same for a real launch and a paid campaign.",
+    "Cheap checks first, costly ones later; a removed review leaves the average at once."
+  ];
+  function bar(y,w,t){return '<rect class="nd" x="'+(320-w/2)+'" y="'+y+'" width="'+w+'" height="26" rx="6"/>'+T(320,y+17,t,"s","middle")}
+  function fill(x,y,w,full,cls){return '<rect class="az" x="'+x+'" y="'+y+'" width="'+full+'" height="14"/><rect x="'+x+'" y="'+y+'" width="'+w+'" height="14" style="fill:'+(cls||"var(--accent)")+';fill-opacity:.7"/>'}
+  var F=[],i;
+
+  /* 1: a product page */
+  var H=[["5",62],["4",21],["3",8],["2",4],["1",5]],hs="";
+  H.forEach(function(h,k){var y=46+k*22;hs+=T(10,y+12,h[0]+" star","s")+fill(66,y,h[1]*2.2,140)+T(214,y+12,h[1]+"%","s")});
+  F.push([
+    T(10,22,"4.3 out of 5","b")+T(130,22,"2,418 ratings","s")+hs
+    +'<rect class="nd" x="300" y="8" width="326" height="74" rx="6"/>'
+    +T(310,28,"5 stars  Worth every penny","b")+T(310,48,"Verified purchase  Jan 4","s")+T(310,68,"Helpful (45)","s")
+    +'<rect class="nd" x="300" y="92" width="326" height="74" rx="6"/>'
+    +T(310,112,"2 stars  Broke in a week","b")+T(310,132,"Verified purchase  Feb 2","s")+T(310,152,"Helpful (12)    Top critical review","s")
+    +T(10,176,"Stars come from a summary of every rating, not from the reviews on screen.","s")
+    +T(10,194,"Reviews are sorted by helpful votes, with the best critical one shown too.","s"),cap[0]]);
+
+  /* 2: write path */
+  F.push([
+    B(10,40,90,50,"Reviewer","app")+B(126,40,96,50,"API","validate")+B(248,40,104,50,"Orders","buyer check")+B(378,40,100,50,"Integrity","fraud checks")+B(504,40,116,50,"Reviews DB","by product","acc")
+    +AR(102,65,124,65)+AR(224,65,246,65)+AR(354,65,376,65)+AR(480,65,502,65)
+    +B(504,128,116,50,"Event log","Kafka")+AR(562,92,562,126)
+    +T(10,124,"1  one review per user per product; an edit replaces it","s")
+    +T(10,144,"2  mark verified purchase if the buyer has an order","s")
+    +T(10,164,"3  score the risk; publish, hold or reject","s")
+    +T(10,184,"4  write once; the event updates stars, search, seller alert","s"),cap[1]]);
+
+  /* 3: read path */
+  F.push([
+    B(10,40,90,50,"Shopper","app")+B(126,40,96,50,"CDN","photos, JS")+B(248,40,104,50,"Read service","stateless")+B(378,40,100,50,"Page cache","Redis","acc")+B(504,40,116,50,"Reviews DB","read replica")
+    +AR(102,65,124,65)+AR(224,65,246,65)+AR(354,65,376,65)+AR(480,65,502,65,"d")
+    +T(491,32,"miss","s","middle")
+    +T(10,124,"star summary: 4.3 from 2,418 ratings, cached for a few minutes","s")
+    +T(10,144,"first page of reviews: from the cache; the rest by cursor","s")
+    +T(10,164,"photos and video: from the CDN, never from the review service","s")
+    +T(10,184,"your own helpful votes are added per viewer, not cached for all","s"),cap[2]]);
+
+  /* 4: summary row */
+  var cnt=[120,96,193,508,1501],sm="";
+  cnt.forEach(function(c,k){var x=10+k*70;sm+=CL(x,28,64,34,c.toLocaleString("en-US"),k===4?"acc":"")+T(x+32,80,(k+1)+" star","s","middle")});
+  F.push([
+    T(10,16,"Summary row for one product","b")+sm
+    +B(430,26,120,40,"New rating","5 stars")+AR(428,46,358,46,"acc")+T(392,38,"+1","s","middle")
+    +T(10,110,"new rating:  count += 1, sum += 5","s")
+    +T(10,130,"edit 5 to 4:  count same, sum += 4 - 5","s")
+    +T(10,150,"never recount from scratch; a nightly job only checks for drift","s")
+    +T(10,172,"Shown: sum / count = 10,428 / 2,418 = 4.31","b")
+    +T(10,192,"A removed review is subtracted the same way.","s"),cap[3]]);
+
+  /* 5: simple vs weighted */
+  F.push([
+    T(10,18,"Simple average","b")+T(330,18,"Weighted average","b")
+    +T(10,44,"A: 5.0 from 3 ratings","s")+fill(10,50,280,280)
+    +T(10,92,"B: 4.6 from 480 ratings","s")+fill(10,98,255,280)
+    +T(10,136,"A is first: only 3 people","b")
+    +T(330,44,"A: 4.26 from 3 ratings","s")+fill(330,50,238,280)
+    +T(330,92,"B: 4.54 from 480 ratings","s")+fill(330,98,254,280)
+    +T(330,136,"B is first: more evidence","b")
+    +T(10,164,"Weighted = (n x average + m x overall) / (n + m)","s")
+    +T(10,184,"m imaginary ratings at the overall average pull small samples to the middle.","s"),cap[4]]);
+
+  /* 6: helpfulness */
+  var hv=[["Worth every penny, still works",45,250],["Battery lasts two days, not five",12,67],["Arrived late",2,11]],hr="";
+  hv.forEach(function(h,k){var y=24+k*26;hr+=T(10,y+13,h[0],"s")+fill(330,y,h[2],250)+T(618,y+12,String(h[1]),"s","end")});
+  F.push([
+    T(10,14,"Most helpful first","b")+hr
+    +B(10,112,190,44,"Top positive","best of 4-5 stars")+B(220,112,190,44,"Top critical","best of 1-2 stars")+B(430,112,190,44,"Everything else","helpful, then newest")
+    +T(10,180,"Shoppers trust a page that shows the bad news too.","s")
+    +T(10,196,"Rank by a confidence score, not by raw helpful counts.","s"),cap[5]]);
+
+  /* 7: fake signals */
+  var fl=["account created 2 days ago","no purchase of this product","7 reviews on it in one hour","same text as 3 other reviews"],fs="";
+  fl.forEach(function(t,k){fs+='<circle cx="22" cy="'+(52+k*20)+'" r="5" style="fill:var(--bad)"/>'+T(34,57+k*20,t,"s")});
+  F.push([
+    '<rect class="nd" x="10" y="8" width="300" height="118" rx="6"/>'+T(22,32,"5 stars  Best product ever!!!","b")+fs
+    +AR(312,67,378,67)+B(380,42,100,50,"Score","6.5","acc")+AR(482,67,508,67)+B(510,42,110,50,"Hold","for review","bad")
+    +T(10,150,"Each signal alone is weak: new accounts and gifts are often real.","s")
+    +T(10,170,"Together they are strong: add the weights, hold above a threshold.","s")
+    +T(10,190,"Held reviews go to people; a sure fake is removed.","s"),cap[6]]);
+
+  /* 8: burst */
+  var hh=[7,6,8,5,6,7,9,8,11,12,10,9,8,10,12,14,13,70,92,38,16,12,9,7],bs="";
+  hh.forEach(function(v,k){var x=10+k*25.5;bs+='<rect x="'+x.toFixed(1)+'" y="'+(124-v*0.8).toFixed(1)+'" width="19" height="'+(v*0.8).toFixed(1)+'" rx="2" style="fill:'+(v>30?'var(--bad)':'var(--accent)')+';fill-opacity:.75"/>'});
+  F.push([
+    T(10,16,"Reviews per hour on one product","b")+bs
+    +L("M10 125 H626","d")
+    +T(10,142,"00:00","s")+T(618,142,"24:00","s","end")+T(348,36,"5x the usual rate","s","end")
+    +T(10,162,"A spike alone proves nothing: a launch or a viral post looks the same.","s")
+    +T(10,178,"Check who is posting: new accounts, no purchase, copied text.","s")
+    +T(10,194,"Spike guard: hold the star average steady while the spike is checked.","s"),cap[7]]);
+
+  /* 9: integrity funnel */
+  F.push([
+    bar(14,560,"every new review")+AR(320,42,320,51)
+    +bar(54,430,"fast rules: duplicates, bad words, link floods")+AR(320,82,320,91)
+    +bar(94,300,"model: fake and abuse score")+AR(320,122,320,131)
+    +bar(134,170,"human review")
+    +T(10,176,"Sellers cannot delete reviews; they can reply and report abuse.","s")
+    +T(10,194,"A removed review is taken out of the average at once.","s"),cap[8]]);
+
+  return FR(F,3,224,"Reviews: the product page, writing and reading, the summary row, weighted averages, helpfulness, fake signals, review bursts and the integrity funnel");
+};
+
 function lab(n){return '<div class="lab" data-lab="'+n+'"></div>'}
 var LABINFO={
   estimate:["Back-of-envelope estimator","Pick a preset or type your own numbers. Every result shows its math, so you can say it out loud."],
@@ -10669,6 +10907,9 @@ var LABINFO={
   comments:["Inside a comment system","Start with the whole system, then open the comments API, moderation, the comments database, the ranker, the read service or the counters. Each level steps through what happens and lists the metrics to watch."],
   ranklab:["Ranking lab: why raw likes fail","Six comments, five ways to order them: newest, net votes, percent up, Wilson score and hot. Add votes and watch which method puts a single lone like on top."],
   pagelab:["Paging lab: offset vs cursor","Load comments five at a time, then let new comments arrive or delete one already read. Offset paging repeats and skips comments; cursor paging does not."],
+  reviews:["Inside a reviews system","Start with the whole system, then open the reviews API, integrity checks, the reviews database, aggregates, the ranker or the read service. Each level steps through what happens and lists the metrics to watch."],
+  ratinglab:["Rating lab: why a 5.0 can be a bad score","Five products, three ways to rank them: simple average, weighted average and Wilson. Add ratings, change the prior weight, and watch a product with three ratings fall."],
+  fakelab:["Fake-review lab: signals and a threshold","Sixteen reviews, eight fake and eight real. Switch signals on and off, move the line, and see which fakes are caught, which real reviews are held by mistake and how the average moves."],
   zoomlab:["Map zoom lab","Slide the zoom and see which tile level is used, how much the tile is stretched, how many tiles cover the screen, and what a stretched parent looks like while a new level loads."],
   tilemath:["Map tile math","Pick a place and a zoom level and see its tile name, its quadkey, how big a pixel is, and how many tiles cover the world."],
   search:["Inside a search engine","Start with the whole engine, then open ingest, the indexer, the index shards, the query service or the ranker. Go one level deeper into text analysis, a postings list or a single shard. Every level steps through what happens and lists the metrics to watch."],
@@ -10688,8 +10929,8 @@ var LAB_AT={"sd-numbers":["estimate"],"sd-v-qps":["estimate"],"sd-structures":["
   "sd-al-heap":["topk"],"sd-al-topo":["topo"],"sd-al-grid":["grid"],"sd-al-mono":["mono"],"sd-al-mst":["mst"],"sd-conpar":["race","deadlock"],"sd-l-concurrency":["race","deadlock"],
   "sd-v-queue":["pc"],"sd-async":["pc"],"sd-reliability":["breaker"],"sd-v-fault":["breaker"],"sd-retry":["retry"],
   "sd-ds-hash":["hashmap","bloom"],"sd-w-crawler":["bloom"],
-  "sd-v-codec":["codec","gop","dct"],"sd-video":["stream","abrsim"],"sd-v-cdn":["cdn"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"],"sd-ride":["ride","dispatch"],"sd-notify":["push","pushlab"],"sd-comments":["comments","ranklab","pagelab"]};
-var DRL={codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1};
+  "sd-v-codec":["codec","gop","dct"],"sd-video":["stream","abrsim"],"sd-v-cdn":["cdn"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"],"sd-ride":["ride","dispatch"],"sd-notify":["push","pushlab"],"sd-comments":["comments","ranklab","pagelab"],"sd-reviews":["reviews","ratinglab","fakelab"]};
+var DRL={codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1};
 function labBlock(n,pre){return [(DRL[n]?"Explore: ":(pre||""))+LABINFO[n][0],'<p>'+LABINFO[n][1]+'</p>'+lab(n)]}
 DOCS.forEach(function(d){
   var L=LAB_AT[d[0]];if(!L)return;
@@ -10697,7 +10938,7 @@ DOCS.forEach(function(d){
   var at=1;bl.forEach(function(b,i){if(/^Animation/.test(b[0])) at=i+1});
   L.slice().reverse().forEach(function(n){bl.splice(at,0,labBlock(n,"Try it: "))});
 });
-var LABTAG={maps:"open tiles, search, routing, traffic and data",routelab:"Dijkstra vs A* vs bidirectional vs CH on a road map",zoomlab:"zoom to tile level, stretch and tiles per screen",ride:"open locations, matching, trips and surge",push:"open API, queues, tokens, APNs, FCM and the phone",comments:"open API, moderation, database, ranker, read path and counters",ranklab:"newest, net, percent, Wilson and hot ordering",pagelab:"offset paging repeats and skips; cursor paging does not",pushlab:"what a phone that is off gets: iPhone vs Android",dispatch:"straight line vs road time vs batch matching",tilemath:"place and zoom to tile name, quadkey and scale",search:"open ingest, index, shards, query and ranker",invidx:"type a query, see postings, AND/OR and BM25",shardtail:"why more shards means more slow queries",stream:"open the transcoder, CDN and player, level by level",cdn:"edge, regional cache, shield and origin",abrsim:"network, player rule, buffer and stalls",estimate:"QPS, storage and bandwidth with the math shown",ring:"add and remove nodes, count the keys that move",quorum:"N, R, W and stale reads",rate:"token bucket vs fixed window",lru:"LRU vs FIFO vs LFU on the same accesses",lfu:"scans, popularity shifts and loops: who wins",raft:"elections, replication, partitions and quorum loss",codec:"open the encoder and decoder, level by level",gop:"keyframes, B-frames, seek and delay",dct:"DCT, quantization and quality on a block",lb:"round robin vs least connections",heap:"push, pop, sift up and down",sort:"compares and swaps, step by step",bsearch:"halve the range; lower bound",window:"two pointers and sliding windows",dp:"edit distance table",topk:"size-k heap and running median",topo:"Kahn vs DFS, cycle detection",grid:"draw walls, BFS vs DFS",mono:"next greater, largest rectangle",mst:"Kruskal vs Prim",dijkstra:"priority queue, nearest first",queens:"N-Queens backtracking",race:"lost updates, locks and async",deadlock:"lock order, waiting cycles, try-lock",pc:"backpressure vs dropping vs unbounded",breaker:"closed, open, half-open",retry:"backoff, jitter and retry storms",bloom:"bits, hashes and false positives",hashmap:"chaining vs probing, load factor and resize"};
+var LABTAG={maps:"open tiles, search, routing, traffic and data",routelab:"Dijkstra vs A* vs bidirectional vs CH on a road map",zoomlab:"zoom to tile level, stretch and tiles per screen",ride:"open locations, matching, trips and surge",push:"open API, queues, tokens, APNs, FCM and the phone",comments:"open API, moderation, database, ranker, read path and counters",reviews:"open API, integrity, database, aggregates, ranker and read path",ratinglab:"simple, weighted and Wilson rating scores",fakelab:"fake-review signals, a risk line and its mistakes",ranklab:"newest, net, percent, Wilson and hot ordering",pagelab:"offset paging repeats and skips; cursor paging does not",pushlab:"what a phone that is off gets: iPhone vs Android",dispatch:"straight line vs road time vs batch matching",tilemath:"place and zoom to tile name, quadkey and scale",search:"open ingest, index, shards, query and ranker",invidx:"type a query, see postings, AND/OR and BM25",shardtail:"why more shards means more slow queries",stream:"open the transcoder, CDN and player, level by level",cdn:"edge, regional cache, shield and origin",abrsim:"network, player rule, buffer and stalls",estimate:"QPS, storage and bandwidth with the math shown",ring:"add and remove nodes, count the keys that move",quorum:"N, R, W and stale reads",rate:"token bucket vs fixed window",lru:"LRU vs FIFO vs LFU on the same accesses",lfu:"scans, popularity shifts and loops: who wins",raft:"elections, replication, partitions and quorum loss",codec:"open the encoder and decoder, level by level",gop:"keyframes, B-frames, seek and delay",dct:"DCT, quantization and quality on a block",lb:"round robin vs least connections",heap:"push, pop, sift up and down",sort:"compares and swaps, step by step",bsearch:"halve the range; lower bound",window:"two pointers and sliding windows",dp:"edit distance table",topk:"size-k heap and running median",topo:"Kahn vs DFS, cycle detection",grid:"draw walls, BFS vs DFS",mono:"next greater, largest rectangle",mst:"Kruskal vs Prim",dijkstra:"priority queue, nearest first",queens:"N-Queens backtracking",race:"lost updates, locks and async",deadlock:"lock order, waiting cycles, try-lock",pc:"backpressure vs dropping vs unbounded",breaker:"closed, open, half-open",retry:"backoff, jitter and retry storms",bloom:"bits, hashes and false positives",hashmap:"chaining vs probing, load factor and resize"};
 var LAB_HOME={};
 Object.keys(LAB_AT).forEach(function(t){LAB_AT[t].forEach(function(n){(LAB_HOME[n]=LAB_HOME[n]||[]).push(t)})});
 (function(){
@@ -16016,6 +16257,450 @@ LABS.pagelab=function(el){
   api.reset=function(m){st=fresh(m||st.mode);api.st=st;draw()};
   el.__api=api;
   api.more=function(){more();draw()};api.newc=function(){newc();draw()};api.del=function(){del();draw()};
+  draw();
+};
+
+/* ---- Reviews drill-down ---- */
+DRILL.reviews={
+  crumb:"Reviews",h:252,label:"A reviews system: reviewer, reviews API, integrity checks, reviews database, event log, aggregates, shopper, CDN, read service, ranker and photos",
+  summary:"A reviewer posts through the API, which checks they bought the product, scores the risk, stores one review and sends an event; the event updates the star summary. A shopper reads through the CDN to a read service that uses a ranker, the database and the summary. Click any box with an arrow to open it.",
+  nodes:[
+    {id:"user",x:8,y:22,w:112,h:46,t:"Reviewer",sub:"app, browser",note:"Writes far less than shoppers read: for every review posted, thousands of people may view the page. The reviewer picks stars, adds text and maybe photos, and can edit or delete the review later."},
+    {id:"api",x:134,y:22,w:112,h:46,t:"Reviews API",sub:"post, validate",cls:"acc",go:"api",note:"The write path: who is posting, did they buy this product, have they already reviewed it, is the text valid. It stores one review and answers at once. Open it to see the steps."},
+    {id:"trust",x:260,y:22,w:112,h:46,t:"Integrity",sub:"fakes, abuse",cls:"acc",go:"trust",note:"Scores each review for fraud and abuse: new accounts, no purchase, bursts, copied text, review rings. Low risk is published, high risk is rejected and the middle is held for people. Open it to see the layers."},
+    {id:"store",x:386,y:22,w:112,h:46,t:"Reviews DB",sub:"by product id",cls:"acc",go:"store",note:"Rows keyed by product and review id, sharded by product so one page is one lookup. Also holds the helpful votes and a removed marker. Open it to see the layout."},
+    {id:"events",x:512,y:22,w:112,h:46,t:"Event log",sub:"Kafka",cls:"acc",go:"agg",note:"Every stored, edited or removed review, and every helpful vote, is an event. Separate consumers update the star summary, the search index and the seller alerts without slowing the write. Open it to see the summary."},
+    {id:"shopper",x:8,y:98,w:112,h:50,t:"Shopper",sub:"product page",note:"Opens a product page and sees the stars, the histogram and the first reviews. Many shoppers read and none write, so the read path is built for speed and for cache hits."},
+    {id:"cdn",x:134,y:98,w:112,h:50,t:"CDN",sub:"photos, scripts",cls:"acc",note:"Serves review photos, videos, scripts and avatars from a server near the shopper. The review text is not cached here for logged-in shoppers. See <a href='#sd-v-cdn'>how a CDN works</a>."},
+    {id:"read",x:260,y:98,w:112,h:50,t:"Read service",sub:"build a page",cls:"acc",go:"read",note:"Builds a page: the cached star summary, the ids of the reviews to show, their bodies and photos, and your own votes. Returns the page with a cursor for the next one. Open it to see how."},
+    {id:"rank",x:386,y:98,w:112,h:50,t:"Ranker",sub:"helpful first",cls:"acc",go:"rank",note:"Chooses which reviews to show first. It ranks by a confidence score on helpful votes, shows the best positive and the best critical review, and can filter by stars or language. Open it to see how."},
+    {id:"agg",x:512,y:98,w:112,h:50,t:"Aggregates",sub:"stars, counts",cls:"acc",go:"agg",note:"A small summary row per product: how many ratings of each star, and the vote totals. It is kept up to date by events, never recounted on a page view. Open it to see how."},
+    {id:"media",x:134,y:174,w:112,h:46,t:"Photos",sub:"object store",cls:"acc",note:"Review photos and videos are uploaded straight to object storage, scanned, resized into several sizes and served through the CDN. The review row holds only the links. See <a href='#sd-upload'>large uploads</a>."}
+  ],
+  edges:[["user","api"],["api","trust"],["trust","store"],["store","events"],["events","agg"],["shopper","cdn"],["cdn","read"],["read","rank"],["rank","store"],["agg","rank"],["cdn","media"]],
+  notes:[[8,244,"Reviews are read far more than written: build for the read, and for trust.","b"]],
+  steps:[
+    {on:["user","api"],msg:"A reviewer posts stars and text. The API checks who they are and whether they bought the product."},
+    {on:["api","trust"],msg:"The integrity layers score the review for fraud and abuse."},
+    {on:["trust","store"],msg:"If it passes, one review is written to the product's shard; the doubtful are held."},
+    {on:["store","events"],msg:"A write event goes to the log, and the reviewer gets an answer right away."},
+    {on:["events","agg"],msg:"A consumer adds the rating to the product's summary: one count up, one sum up."},
+    {on:["shopper","cdn"],msg:"A shopper opens the product page. Photos and scripts come from the CDN."},
+    {on:["cdn","read"],msg:"The page request reaches the read service."},
+    {on:["read","rank"],msg:"The ranker picks the order: most helpful first, plus the best critical review."},
+    {on:["rank","store"],msg:"The chosen review ids are fetched from the database, in one batch."},
+    {on:["agg","rank"],msg:"The ranker also uses the vote totals kept in the aggregates."}
+  ],
+  metrics:[
+    ["Submit latency p99","Time to accept and store a review","A few hundred milliseconds","Climbing: slow buyer check, integrity score or shard"],
+    ["Review page p95","Time to build a page of reviews","Under a few hundred milliseconds","Climbing: cache misses or a hot product"],
+    ["Cache hit rate","Pages and summaries answered from memory","High for popular products","Falling: a cache problem or too short a lifetime"],
+    ["Held by integrity","Share of new reviews held or rejected","Small and steady","A jump: an attack, or a rule that is too strict"],
+    ["Appeal restore rate","Held reviews that a person restores","Low","Rising: the rules or model hold too many real reviews"],
+    ["Summary lag","Delay from a new rating to the shown stars","Seconds","Minutes: the event log or aggregator is behind"],
+    ["Verified-purchase share","Reviews from people who bought the product","High and steady","Falling: the order lookup is failing or fakes are growing"],
+    ["Reports per 1,000 reviews","How often shoppers flag reviews","Low and steady","A jump: a raid, a bad ranking change or a bad model"],
+    ["Reviews per order","How many buyers leave a review","A few percent","Falling: the request email or the form is broken"]
+  ],
+  fail:"A review system can be wrong without being down. The stars lag, one product becomes hot, a fake-review ring pushes a bad product up, or a review bomb drags a good one down. Keep reads cheap and cached, keep writes simple and safe to repeat, keep an exact record of every rating, and treat trust as the real product.",
+  parts:{
+    api:{
+      name:"Reviews API",h:206,label:"Inside the reviews API: auth, verified buyer, one per product, validate, integrity, make id, write, outbox, reply and edit",
+      summary:"Decide fast whether the review is acceptable, store it once, and hand the rest to events.",
+      nodes:[
+        {id:"auth",x:8,y:34,w:112,h:48,t:"Auth",sub:"who is posting",note:"The session says who the reviewer is and whether the account may review (not banned, email confirmed). The author id comes from the session, never from the request body."},
+        {id:"buyer",x:134,y:34,w:112,h:48,t:"Verified buyer",sub:"orders lookup",cls:"acc",note:"Looks up the orders service: did this account get this product delivered? If so the review carries a Verified purchase tag. A gift or a purchase on another account is not found, so the tag is a signal, not a rule."},
+        {id:"once",x:260,y:34,w:112,h:48,t:"One per product",sub:"user + product",cls:"acc",note:"A unique key on (product, user) allows one review each. A second post becomes an edit of the first. This keeps one person from voting many times and keeps the star summary honest."},
+        {id:"valid",x:386,y:34,w:112,h:48,t:"Validate",sub:"stars, text",note:"Stars must be a whole number from 1 to 5, the text within its length limit, photos within size and count. The text is stored as typed and escaped when shown, so a review can never run as a script."},
+        {id:"trust",x:512,y:34,w:112,h:48,t:"Integrity",sub:"score the risk",cls:"acc",go:"trust",note:"Calls the integrity layers: cheap rules inline, a model, and a hold for the doubtful. Open integrity to see them."},
+        {id:"id",x:512,y:130,w:112,h:48,t:"Make ID",sub:"time-sortable",cls:"acc",note:"A 64-bit number that starts with the time, then a shard and a counter. Sorting by id is sorting by time, which makes newest-first a cheap range read and gives paging a ready-made cursor."},
+        {id:"save",x:386,y:130,w:112,h:48,t:"Write",sub:"to the shard",cls:"acc",note:"One insert into the product's shard, with its status (visible or held). The reviewer's own review is also returned to the app so it shows at once, before replicas catch up."},
+        {id:"outbox",x:260,y:130,w:112,h:48,t:"Outbox",sub:"event, no loss",note:"The event is written in the same transaction as the review, then a relay publishes it. So an event is never lost if the service dies after the write, and never sent for a review that was not saved."},
+        {id:"ack",x:134,y:130,w:112,h:48,t:"Reply",sub:"201 + review",cls:"acc",note:"The reviewer gets the stored review back with its id and status. A held review says it is being checked. Everything else (summary, search, seller alert) happens afterwards."},
+        {id:"edit",x:8,y:130,w:112,h:48,t:"Edit, delete",sub:"same checks",note:"Edits and deletes use the same front door. An edit replaces the old rating in the summary (minus old, plus new) and is checked again. A deleted review is marked removed, not erased."}
+      ],
+      edges:[["auth","buyer"],["buyer","once"],["once","valid"],["valid","trust"],["trust","id"],["id","save"],["save","outbox"],["outbox","ack"],["edit","auth"]],
+      facts:[
+        "A client sends an idempotency key with each post, so a double tap or a retry after a timeout does not post the review twice.",
+        "The API never waits for the summary, search or alerts. Those hang off the event, so the write stays fast."
+      ],
+      steps:[
+        {on:["auth","buyer"],msg:"The session proves who is posting; the orders service says whether they bought it."},
+        {on:["buyer","once"],msg:"The unique key allows one review per user and product; a second post is an edit."},
+        {on:["once","valid"],msg:"Stars, text and photos are checked for form."},
+        {on:["valid","trust"],msg:"The integrity layers score the review for fraud and abuse."},
+        {on:["trust","id"],msg:"A time-sortable id is made for the new review."},
+        {on:["id","save"],msg:"The row is written to its product's shard."},
+        {on:["save","outbox"],msg:"An event is saved with it in the same transaction."},
+        {on:["outbox","ack"],msg:"The reviewer gets the stored review back at once."}
+      ],
+      metrics:[
+        ["Write latency p99","Time to answer a post","A few hundred milliseconds","Climbing: orders lookup, integrity score or shard is slow"],
+        ["Verified share","Posts found in the orders service","Matches the share of real buyers","A drop: the orders lookup is failing"],
+        ["Edits per review","How often reviews are changed","Low","A jump: a bug, or someone trading edits for refunds"],
+        ["Duplicate posts dropped","Retries caught by the idempotency key","Low","Rising: clients are timing out and retrying"],
+        ["Outbox lag","Age of the oldest unpublished event","Seconds at most","Growing: the relay is stuck"]
+      ],
+      fail:"If the orders service is down, choose per case: accept the review without the verified tag and add it later, or hold the review. Never lose the text the reviewer typed: keep it in the app and let them retry."
+    },
+    trust:{
+      name:"Integrity",h:206,label:"Inside integrity: signals, text check, burst check, risk score, decision, publish, hold, human review, action and appeal",
+      summary:"Stop the obvious cheaply, score the rest, and send only the doubtful to people.",
+      nodes:[
+        {id:"sig",x:8,y:34,w:112,h:48,t:"Signals",sub:"account, order",note:"Facts about the reviewer: account age, past reviews, whether they bought it, the device and network, and how often the same device posts. No single signal proves a fake; a new account and a gift are often real."},
+        {id:"text",x:134,y:34,w:112,h:48,t:"Text check",sub:"copies, spam",cls:"acc",note:"Cheap checks on the words: the same text posted elsewhere, a flood of links or contact details, blocked words, and text that reads like a template. Near-duplicate matching catches reviews copied with small changes."},
+        {id:"burst",x:260,y:34,w:112,h:48,t:"Burst check",sub:"spikes, rings",cls:"acc",note:"Looks at the crowd: many reviews of one product in an hour, many accounts reviewing the same set of products together, and accounts that always review the same seller. A ring shows up as a tight cluster in the graph of who reviewed what."},
+        {id:"score",x:386,y:34,w:112,h:48,t:"Risk score",sub:"add the signals",cls:"acc",note:"A model, or a weighted sum, turns the signals into one number. Each signal adds a little; several together add a lot. It needs regular retraining, because sellers who pay for reviews keep changing tactics."},
+        {id:"dec",x:512,y:34,w:112,h:48,t:"Decide",sub:"publish or hold",cls:"acc",note:"Low risk is published, very high risk is rejected, and the middle is held. The line moves with the product: a product under a suspected campaign gets a stricter line."},
+        {id:"pub",x:512,y:130,w:112,h:48,t:"Publish",sub:"visible to all",note:"Most reviews take this path. Checks can still run after publishing, and a review found fake later is removed and taken out of the average at once."},
+        {id:"hold",x:386,y:130,w:112,h:48,t:"Hold",sub:"author sees it",cls:"acc",note:"A held review is shown to its author only, who may not know. It waits in a queue, so people who sell fake reviews get no quick feedback on what passes."},
+        {id:"rev",x:260,y:130,w:112,h:48,t:"Human review",sub:"queue, tools",cls:"acc",note:"People see the review, the reviewer's history and the product's recent reviews, and choose: approve, remove, or remove and act on the account or the seller. The queue is ordered by risk and by how many shoppers will see it."},
+        {id:"act",x:134,y:130,w:112,h:48,t:"Action",sub:"remove, ban",note:"Remove the review, limit or ban the account, and for a seller that buys reviews: remove all of them, mark the listing or suspend the seller. Legal takedown requests go through the same queue."},
+        {id:"appeal",x:8,y:130,w:112,h:48,t:"Appeal",sub:"second look",note:"Everyone gets wrong answers sometimes. An appeal sends the case to another reviewer, and restored reviews feed back to the rules and the model as mistakes."}
+      ],
+      edges:[["sig","text"],["text","burst"],["burst","score"],["score","dec"],["dec","pub"],["dec","hold"],["hold","rev"],["rev","act"],["act","appeal"]],
+      facts:[
+        "Order the layers by cost: rules cost microseconds, a model costs milliseconds, a person costs minutes. Each layer should settle as much as it safely can.",
+        "Every action is logged with who, when and why, so mistakes can be traced and appeals can be fair."
+      ],
+      steps:[
+        {on:["sig","text"],msg:"Facts about the reviewer are gathered; the text is checked for copies and spam."},
+        {on:["text","burst"],msg:"The crowd is checked: spikes on one product and rings of accounts."},
+        {on:["burst","score"],msg:"The signals are added into one risk score."},
+        {on:["score","dec"],msg:"The score is turned into a decision, with a line set for this product."},
+        {on:["dec","pub"],msg:"Low risk: the review is published."},
+        {on:["dec","hold"],msg:"Middle risk: the review is held, visible only to its author."},
+        {on:["hold","rev"],msg:"A reviewer opens the review with the account's history and the product's recent reviews."},
+        {on:["rev","act"],msg:"They approve it, remove it or act on the account or the seller."},
+        {on:["act","appeal"],msg:"The author can appeal; another reviewer decides."}
+      ],
+      metrics:[
+        ["Fakes caught before view","Fake reviews held or removed before anyone sees them","High and steady","Falling: sellers adapted or the model is stale"],
+        ["Appeal restore rate","Held reviews that a person restores","Low","Rising: the rules or thresholds are too strict"],
+        ["Hold queue age","Age of the oldest review waiting for review","Minutes to hours, by priority","Growing: too few reviewers, or a campaign"],
+        ["Review time","From held to decided","Meets the target for each priority","Climbing: the queue order or the tools are poor"],
+        ["Rings found","Groups of linked accounts removed per week","Steady","Zero for a long time: either clean or blind"]
+      ],
+      fail:"Integrity is a trade between letting fakes through and holding real reviews, and sellers change tactics. Watch both mistakes, keep an appeal path, and keep the thresholds adjustable. Some real reviews look odd (a gift, a launch day), so a single signal should never decide alone."
+    },
+    store:{
+      name:"Reviews DB",h:206,label:"Inside the reviews database: row key, shard, review rows, indexes, replicas, archive, hot products, removed marker, votes and summary",
+      summary:"Keep all reviews of a product together, and make a page one lookup.",
+      code:"reviews(\n  product_id, review_id,    -- primary key\n  user_id,                  -- unique with product_id\n  stars, title, body,\n  lang, verified,           -- tag from the orders lookup\n  media,                    -- links, not bytes\n  created_at, edited_at,\n  status,                   -- visible, held, removed\n  helpful_yes, helpful_no\n)\nUNIQUE (product_id, user_id)\nINDEX (product_id, stars, review_id)\nINDEX (product_id, lang, review_id)",
+      nodes:[
+        {id:"key",x:8,y:34,w:112,h:48,t:"Row key",sub:"product, id",note:"The primary key is (product id, review id). Reviews of one product sit next to each other on disk, ordered by id, which is also the time order."},
+        {id:"shard",x:134,y:34,w:112,h:48,t:"Shard",sub:"by product id",cls:"acc",note:"The product id picks the shard. A page, a filter by stars and the summary of one product are all answered by one shard, with no scatter-gather across the cluster."},
+        {id:"rows",x:260,y:34,w:112,h:48,t:"Review rows",sub:"stars, text",note:"One row per review: the stars, the text, the language, the verified tag, the links to photos and the status. A unique key on (product, user) allows one review per person."},
+        {id:"idx",x:386,y:34,w:112,h:48,t:"Indexes",sub:"stars, language",cls:"acc",note:"An index on stars lets a shopper filter to 1-star or 5-star reviews, and one on language filters by language. Each extra index makes writes dearer, so keep few."},
+        {id:"repl",x:512,y:34,w:112,h:48,t:"Replicas",sub:"read copies",cls:"acc",note:"Reads go to copies of the shard. A copy can be a moment behind, so the reviewer's own new review is added by the app straight away."},
+        {id:"arch",x:8,y:130,w:112,h:48,t:"Archive",sub:"old, cold",note:"Reviews of discontinued products are rarely read. Moving them to cheaper storage keeps the hot database small, at the cost of a slower first read."},
+        {id:"hot",x:134,y:130,w:112,h:48,t:"Hot products",sub:"split, cache",cls:"acc",note:"A launch day or a viral product sends all its traffic to one shard. Cache its pages and summary hard, split its key range over several shards, or give it a shard of its own."},
+        {id:"tomb",x:260,y:130,w:112,h:48,t:"Removed mark",sub:"soft delete",note:"A removed review stays as a row with its status changed and the body kept for appeals and audits. Real erasure runs later, for example for a privacy request."},
+        {id:"votes",x:386,y:130,w:112,h:48,t:"Votes",sub:"helpful yes, no",cls:"acc",note:"A set of (review, user) pairs makes sure one person votes once and can change their vote. The totals are copied onto the review row by events, so the page does not count."},
+        {id:"summary",x:512,y:130,w:112,h:48,t:"Summary row",sub:"per product",cls:"acc",note:"One small row per product holds the star counts. It is separate from the reviews, so showing the stars never reads thousands of rows. Open Aggregates to see how it is kept."}
+      ],
+      edges:[["key","shard"],["shard","rows"],["rows","idx"],["idx","repl"],["shard","hot"],["rows","tomb"],["rows","votes"],["repl","summary"],["key","arch"]],
+      facts:[
+        "With example figures of 10 million reviews posted a year and about 500 bytes each, the text is only a few gigabytes a year. The hard part is reads, hot products and trust, not size.",
+        "Photos and video are never stored in the database: the row holds a link to object storage, and the CDN serves the bytes."
+      ],
+      steps:[
+        {on:["key","shard"],msg:"The product id picks the shard."},
+        {on:["shard","rows"],msg:"The review rows of the product are stored together, in id order."},
+        {on:["rows","idx"],msg:"Indexes serve filters by stars and by language."},
+        {on:["idx","repl"],msg:"Replicas copy the shard to carry the reads."},
+        {on:["shard","hot"],msg:"A hot product is cached hard or split over shards."},
+        {on:["rows","tomb"],msg:"A removed review keeps a row with a changed status."},
+        {on:["rows","votes"],msg:"Helpful votes are kept once per user, and totals are copied to the row."},
+        {on:["repl","summary"],msg:"A separate summary row per product answers the star header."},
+        {on:["key","arch"],msg:"Old, rarely read products move to cold storage."}
+      ],
+      metrics:[
+        ["Shard load skew","Busiest shard against the average","Close to 1","One shard far above the rest: a hot product"],
+        ["Replica lag","How far copies are behind","Under a second","Seconds or more: reviewers do not see their own review"],
+        ["Read latency p99","Time for one product page of rows","A few milliseconds","Climbing: a hot shard or a missing index"],
+        ["Write latency p99","Time to insert a review","A few milliseconds","Climbing: too many indexes or a locked row"],
+        ["Storage growth","Size added per day","Steady and as planned","A jump: spam or an attack"]
+      ],
+      fail:"Reviews are small and mostly read, so the database rarely fills up. The trouble is a hot shard on launch day or a viral product, and a replica that lags behind. Cache the page and the summary, and read your own write from the primary for a few seconds."
+    },
+    agg:{
+      name:"Aggregates",h:206,label:"Inside the aggregates: new rating, replace old, event, running sums, summary row, histogram, weighted average, display, reconcile and review-bomb guard",
+      summary:"Keep a few counters per product, change them by one add per event, and never recount.",
+      nodes:[
+        {id:"rate",x:8,y:34,w:112,h:48,t:"New rating",sub:"1 to 5 stars",note:"A review is published, edited or removed. Each of these is a change to the ratings of one product."},
+        {id:"once",x:134,y:34,w:112,h:48,t:"Replace old",sub:"old out, new in",cls:"acc",note:"One person counts once. An edit from 5 to 4 stars subtracts the old rating and adds the new one. A removed review only subtracts. So the event carries both the old and the new star value."},
+        {id:"ev",x:260,y:34,w:112,h:48,t:"Event log",sub:"Kafka",cls:"acc",note:"Each change is appended to a durable log, partitioned by product id. A consumer reads it at its own pace, in order for each product, and a slow consumer never slows the write."},
+        {id:"calc",x:386,y:34,w:112,h:48,t:"Running sums",sub:"count, sum",cls:"acc",note:"For each product: the count of 1, 2, 3, 4 and 5 star ratings. The average is the weighted sum divided by the total count. A change touches only a few counters, so a busy product costs nothing extra."},
+        {id:"sum",x:512,y:34,w:112,h:48,t:"Summary row",sub:"per product",cls:"acc",note:"The five counters are stored together in one small row per product, in a fast key-value store. They are eventually consistent: the stars may be a few seconds behind the reviews."},
+        {id:"hist",x:512,y:130,w:112,h:48,t:"Histogram",sub:"5 bars",note:"The bars on a product page are each star's share of all ratings, taken from the same five counters. No extra storage or query."},
+        {id:"bayes",x:386,y:130,w:112,h:48,t:"Weighted avg",sub:"pull to middle",cls:"acc",note:"Adds m imaginary ratings at the overall average, so three 5-star ratings do not beat 480 ratings averaging 4.6. Weighted = (n x average + m x overall average) / (n + m). Used for sorting and ranking lists, while the page may still show the plain average."},
+        {id:"disp",x:260,y:130,w:112,h:48,t:"Display",sub:"4.3, 2,418",note:"Stars are shown rounded to one decimal, with the number of ratings beside them. Large counts are shown as 2.4K. Showing the count lets shoppers judge how much to trust the average."},
+        {id:"recon",x:134,y:130,w:112,h:48,t:"Reconcile",sub:"recount, fix",note:"A nightly job recounts from the reviews and corrects any summary that drifted, for example after a lost event or a restart. The reviews are the truth; the summary is a cache of them."},
+        {id:"bomb",x:8,y:130,w:112,h:48,t:"Review bomb",sub:"spike guard",note:"A sudden flood of 1-star ratings, often from an outside campaign, can wreck a product's average in a day. A guard notices a spike far above the usual rate and holds the summary steady while the new reviews are checked."}
+      ],
+      edges:[["rate","once"],["once","ev"],["ev","calc"],["calc","sum"],["sum","hist"],["hist","bayes"],["bayes","disp"],["recon","once"],["bomb","rate"]],
+      facts:[
+        "With example figures: a product with counts 120, 96, 193, 508 and 1,501 has 2,418 ratings and a sum of 10,428, so its average is 4.31. One more 5-star rating changes two numbers.",
+        "Never compute an average with a query over all reviews on each page view. For a product with 50,000 reviews that would read 50,000 rows to show one number."
+      ],
+      steps:[
+        {on:["rate","once"],msg:"An edit becomes minus the old rating and plus the new one."},
+        {on:["once","ev"],msg:"The change is appended to the log as an event."},
+        {on:["ev","calc"],msg:"The aggregator adds it to the product's five counters."},
+        {on:["calc","sum"],msg:"The counters are saved in one small summary row."},
+        {on:["sum","hist"],msg:"The histogram bars come from the same counters."},
+        {on:["hist","bayes"],msg:"The weighted average pulls products with few ratings toward the middle."},
+        {on:["bayes","disp"],msg:"The page shows the stars and the number of ratings."},
+        {on:["recon","once"],msg:"A nightly job recounts from the reviews and corrects drift."},
+        {on:["bomb","rate"],msg:"A spike guard holds the average while a burst is checked."}
+      ],
+      metrics:[
+        ["Summary lag","Delay from a new rating to the shown stars","Seconds","Minutes: the log or aggregator is behind"],
+        ["Event log lag","Oldest unread event per consumer","Seconds","Growing: a consumer is slow or stuck"],
+        ["Drift found by reconcile","Summaries corrected per run","Rare and tiny","Many: events are being lost"],
+        ["Rating spikes held","Products where the spike guard fired","Few","Many: either an attack or a threshold that is too low"],
+        ["Hot summary writes","Updates per second on the busiest product","Within one shard's limit","Near the limit: batch the updates for a second"]
+      ],
+      fail:"If the event log lags, stars show late but no rating is lost, because the reviews hold the truth. If a counter drifts, the reconcile job fixes it. Never let the summary block a review from being posted or shown."
+    },
+    rank:{
+      name:"Ranker",h:206,label:"Inside the ranker: candidates, signals, confidence score, both sides, pin and tag, demote, order cache, page cut, filter by stars and language",
+      summary:"Choose which reviews a shopper sees first, and keep the page honest.",
+      nodes:[
+        {id:"cand",x:8,y:34,w:112,h:48,t:"Candidates",sub:"visible only",note:"The visible reviews of the product, in the shopper's language when possible. Held and removed reviews are never candidates."},
+        {id:"sig",x:134,y:34,w:112,h:48,t:"Signals",sub:"votes, age",cls:"acc",note:"Helpful yes and no votes, the verified tag, the length and photos, and how old the review is. Fresh reviews have few votes, so age and a small boost help them get seen."},
+        {id:"score",x:260,y:34,w:112,h:48,t:"Confidence",sub:"Wilson score",cls:"acc",note:"A review with 3 of 3 helpful votes is not better than one with 90 of 100. The Wilson lower bound estimates the true helpful share from the votes seen, so few votes give a cautious score."},
+        {id:"mix",x:386,y:34,w:112,h:48,t:"Both sides",sub:"best + critical",cls:"acc",note:"The page shows the top positive review (4 to 5 stars) and the top critical review (1 to 3 stars) side by side. Shoppers trust a page that shows the bad news too, and the average alone hides the reasons."},
+        {id:"pin",x:512,y:34,w:112,h:48,t:"Pin, tag",sub:"verified first",note:"Reviews from verified buyers can be shown first or tagged. A seller reply or a note like Reviewer got this free is shown next to the review. Pins are rare and logged."},
+        {id:"dem",x:512,y:130,w:112,h:48,t:"Demote",sub:"low quality",note:"Reviews that are very short, off-topic, about shipping instead of the product, or reported many times drop down the list without being removed."},
+        {id:"cache",x:386,y:130,w:112,h:48,t:"Order cache",sub:"top ids cached",cls:"acc",note:"The sorted ids of the first pages of a busy product are cached for a few minutes. Most page views never run the ranking."},
+        {id:"page",x:260,y:130,w:112,h:48,t:"Cut a page",sub:"cursor",note:"The list is cut into pages of about 10, and the next-page cursor is (score, review id), so a new review does not shift later pages the way an offset would. The same ordering is used on every page."},
+        {id:"filt",x:134,y:130,w:112,h:48,t:"Filter stars",sub:"1 to 5, photos",note:"A shopper can show only 1-star reviews, or only reviews with photos or from verified buyers. The ranker applies the filter first and then orders what is left."},
+        {id:"lang",x:8,y:130,w:112,h:48,t:"Language",sub:"mine first",note:"Reviews in the shopper's language come first, and others can be shown with a translate link. Languages are indexed on the review row."}
+      ],
+      edges:[["cand","sig"],["sig","score"],["score","mix"],["mix","pin"],["pin","dem"],["dem","cache"],["cache","page"],["filt","score"],["lang","cand"]],
+      facts:[
+        "AI summaries of themes, such as Customers like the battery but report the case cracks, are built offline from many reviews, stored beside the summary and refreshed on a schedule. Treat them as a feature on top of the reviews, with the same integrity rules.",
+        "Ranking a page costs more than reading one, so rank once, cache the ordered ids, and read the rest from the database by id."
+      ],
+      steps:[
+        {on:["cand","sig"],msg:"Only visible reviews are candidates; their votes and age are gathered."},
+        {on:["sig","score"],msg:"A confidence score turns votes into a cautious estimate of how helpful each review is."},
+        {on:["score","mix"],msg:"The best positive and the best critical review are both chosen for the top."},
+        {on:["mix","pin"],msg:"Verified purchases and seller replies are tagged or pinned."},
+        {on:["pin","dem"],msg:"Low-quality and often-reported reviews drop down the list."},
+        {on:["dem","cache"],msg:"The ordered ids of a busy product are cached for a few minutes."},
+        {on:["cache","page"],msg:"A page is cut with a cursor made from the score and the id."},
+        {on:["filt","score"],msg:"A star or photo filter is applied before the ordering."},
+        {on:["lang","cand"],msg:"The shopper's language selects the candidates."}
+      ],
+      metrics:[
+        ["Ranking latency p95","Time to order one product's reviews","Milliseconds, mostly cached","Climbing: a long list or a cold cache"],
+        ["Order cache hit rate","Pages answered from cached ids","High for busy products","Falling: too short a lifetime"],
+        ["Helpful-vote rate","Views that end in a vote","Steady","Falling: the vote button is hard to find or ranking is poor"],
+        ["Critical review shown","Pages that show a top critical review","Almost all with any 1 to 3 star review","Falling: the mix step is not running"],
+        ["Reports on top reviews","Reports on reviews shown first","Low","Rising: bad content is being ranked up"]
+      ],
+      fail:"If the ranker is down, fall back to newest first from the cached ids, which is always available from the primary key order. A page of unranked reviews is worse than a ranked one, but far better than none."
+    },
+    read:{
+      name:"Read service",h:206,label:"Inside the read service: request, edge, service, summary, ids, hydrate, profiles, photos, your votes and respond",
+      summary:"Build one page from a few batched lookups, and let the CDN and the cache do most of the work.",
+      nodes:[
+        {id:"req",x:8,y:34,w:112,h:48,t:"Request",sub:"product, cursor",note:"The app asks for a product's reviews with the filters it has chosen and a cursor for the page. The first page has no cursor."},
+        {id:"edge",x:134,y:34,w:112,h:48,t:"CDN edge",sub:"nearest server",cls:"acc",note:"A server near the shopper. For a logged-out shopper the first page of a popular product can be cached here for a few seconds. Photos and scripts are always served here. See <a href='#sd-v-cdn'>how a CDN works</a>."},
+        {id:"gw",x:260,y:34,w:112,h:48,t:"Read service",sub:"stateless",cls:"acc",note:"A stateless service, so any copy can answer and more copies can be added at a peak. It checks the shopper's session, applies a rate limit and builds the page."},
+        {id:"sum",x:386,y:34,w:112,h:48,t:"Summary",sub:"stars, counts",cls:"acc",go:"agg",note:"The star average, the number of ratings and the histogram come from one cached summary row. Open Aggregates to see how it is kept."},
+        {id:"ids",x:512,y:34,w:112,h:48,t:"Review ids",sub:"ranked, cached",cls:"acc",go:"rank",note:"The ranker returns the ordered ids for this page from its cache. See the Ranker for how they were chosen."},
+        {id:"hyd",x:512,y:130,w:112,h:48,t:"Hydrate",sub:"batch by id",cls:"acc",note:"One batched fetch of the review rows by id from the database or a cache, not one query per review. This keeps the page at a handful of calls."},
+        {id:"prof",x:386,y:130,w:112,h:48,t:"Profiles",sub:"name, avatar",note:"A batch lookup of the reviewers' display names and avatars. A deleted or banned account shows as a plain name, and its link goes nowhere."},
+        {id:"media",x:260,y:130,w:112,h:48,t:"Photos",sub:"CDN links",cls:"acc",note:"The page carries links to resized photos and video posters on the CDN, so the bytes never pass through this service."},
+        {id:"viewer",x:134,y:130,w:112,h:48,t:"Your votes",sub:"per viewer",note:"Which reviews you already marked helpful, so the button shows its state. This is per viewer, so it is added after the shared part and never cached for everyone."},
+        {id:"resp",x:8,y:130,w:112,h:48,t:"Respond",sub:"page + cursor",note:"Returns the page and the cursor for the next one. A shopper who scrolls far loads one page at a time, and a deep page costs the same as the first."}
+      ],
+      edges:[["req","edge"],["edge","gw"],["gw","sum"],["sum","ids"],["ids","hyd"],["hyd","prof"],["prof","media"],["media","viewer"],["viewer","resp"]],
+      facts:[
+        "With example figures of 200,000 page views a second at a peak and a cache hit rate of 95 percent, only about 10,000 a second reach the database.",
+        "A page needs about five calls, whatever its size: summary, ids, review rows, profiles and the viewer's votes."
+      ],
+      steps:[
+        {on:["req","edge"],msg:"The request reaches the nearest CDN server."},
+        {on:["edge","gw"],msg:"A miss goes on to a read service copy."},
+        {on:["gw","sum"],msg:"The cached summary gives the stars and the histogram."},
+        {on:["sum","ids"],msg:"The ordered review ids for this page come from the ranker's cache."},
+        {on:["ids","hyd"],msg:"The review rows are fetched together in one batch."},
+        {on:["hyd","prof"],msg:"The reviewers' names and avatars are fetched in a batch."},
+        {on:["prof","media"],msg:"Photo and video links point to the CDN."},
+        {on:["media","viewer"],msg:"Your own helpful votes are added for you only."},
+        {on:["viewer","resp"],msg:"The page and the next cursor are returned."}
+      ],
+      metrics:[
+        ["Page load p95","Time to build a page of reviews","Under a few hundred milliseconds","Climbing: cache misses or a slow batch"],
+        ["CDN hit rate","Requests answered at the edge","High for photos, lower for pages","Falling: a purge storm or a cache-key mistake"],
+        ["Summary cache hit rate","Summaries answered from memory","Very high","Falling: too short a lifetime"],
+        ["Calls per page","Back-end calls to build a page","About five","Rising: a lookup per review crept in"],
+        ["Error rate","Pages that fail","Near zero","Any rise: a back-end is slow or down"]
+      ],
+      fail:"If a back-end is slow, return the page without it: stars and reviews are the point, so skip the profiles or the votes rather than fail the whole page. Time out each call, and serve a slightly stale cached page before an error."
+    }
+  }
+};
+
+/* ---- Reviews labs: drill-down, rating aggregation, fake-review signals ---- */
+LABS.reviews=function(el){lxDrill(el,DRILL.reviews)};
+
+LABS.ratinglab=function(el){
+  var BASE=[
+    {id:"A",name:"Gadget A",c:[0,0,0,0,3]},
+    {id:"B",name:"Gadget B",c:[10,10,20,100,340]},
+    {id:"C",name:"Gadget C",c:[600,600,1200,3600,6000]},
+    {id:"D",name:"Gadget D",c:[0,0,1,1,10]},
+    {id:"E",name:"Gadget E",c:[1,0,0,0,1]}
+  ];
+  var M={avg:"Simple average",bay:"Weighted average",wil:"Wilson (4-5 star share)"};
+  var MK=Object.keys(M);
+  function copy(){return BASE.map(function(p){return {id:p.id,name:p.name,c:p.c.slice()}})}
+  var st={m:"bay",w:25,ps:copy()};
+  el.innerHTML='<div class="lbtns" role="group" aria-label="Rating method">'
+    +MK.map(function(k){return '<button type="button" data-m="'+k+'" aria-pressed="'+(k===st.m)+'">'+M[k]+'</button>'}).join("")+'</div>'
+    +lxRange("w","Prior weight m (imaginary ratings)",0,200,1,25)
+    +'<div class="lbtns" role="group" aria-label="Add ratings">'
+    +st.ps.map(function(p){return '<button type="button" data-p="'+p.id+'" data-s="5" aria-label="Add 5 five-star ratings to '+p.name+'">'+p.id+' +5 five-star</button><button type="button" data-p="'+p.id+'" data-s="1" aria-label="Add 5 one-star ratings to '+p.name+'">'+p.id+' +5 one-star</button>'}).join("")
+    +'<button type="button" data-reset="1">Reset ratings</button></div>'
+    +'<div class="lscroll"><div class="ltl"></div></div><p class="lk"></p>'
+    +'<ul class="lstat"></ul><div class="lcmp"></div><p class="lsay"></p>';
+  function n(p){return p.c.reduce(function(a,b){return a+b},0)}
+  function sum(p){return p.c.reduce(function(a,v,i){return a+v*(i+1)},0)}
+  function avg(p){var t=n(p);return t?sum(p)/t:0}
+  function prior(ps){var t=0,s=0;ps.forEach(function(p){t+=n(p);s+=sum(p)});return t?s/t:0}
+  function wilson(up,tot){
+    if(tot===0) return 0;
+    var z=1.96,q=up/tot,z2=z*z;
+    return (q+z2/(2*tot)-z*Math.sqrt(q*(1-q)/tot+z2/(4*tot*tot)))/(1+z2/tot);
+  }
+  function score(m,p,ps,w){
+    if(m==="avg") return avg(p);
+    if(m==="bay"){var t=n(p),C=prior(ps);return (t*avg(p)+w*C)/(t+w)}
+    return wilson(p.c[3]+p.c[4],n(p));
+  }
+  function order(m,ps,w){
+    return ps.slice().sort(function(a,b){
+      var d=score(m,b,ps,w)-score(m,a,ps,w);
+      if(Math.abs(d)>1e-12) return d;
+      return a.id<b.id?-1:1;
+    });
+  }
+  function f(m,v){return m==="wil"?v.toFixed(3):v.toFixed(2)}
+  function draw(){
+    var w=+st.w,ord=order(st.m,st.ps,w),s="",lo=st.m==="wil"?0:1,hi=st.m==="wil"?1:5;
+    s+=T(10,14,"Ranked by: "+M[st.m]+" (best at the top)","b");
+    ord.forEach(function(p,i){
+      var y=24+i*28,v=score(st.m,p,st.ps,w),bw=Math.max(2,(v-lo)/(hi-lo)*280);
+      s+=T(10,y+17,String(i+1),"b")+T(30,y+17,p.id,"b")
+        +T(54,y+17,n(p).toLocaleString("en-US")+" ratings, avg "+avg(p).toFixed(2),"s");
+      s+='<rect class="az" x="300" y="'+(y+3)+'" width="280" height="16"/>'
+        +'<rect x="300" y="'+(y+3)+'" width="'+bw.toFixed(1)+'" height="16" rx="3" style="fill:var(--accent);fill-opacity:.7"/>';
+      s+=T(630,y+17,f(st.m,v),"s","end");
+    });
+    el.querySelector(".ltl").innerHTML='<svg viewBox="0 0 640 172" role="img" aria-label="Five products ranked by '+M[st.m]+'">'+s+'</svg>';
+    el.querySelector(".lk").textContent="Each bar is the product's score under the chosen method; the full track is "+(st.m==="wil"?"0 to 1":"1 to 5 stars")+". The buttons add 5 ratings so you can watch the order change. Ratings are examples.";
+    var top=ord[0],C=prior(st.ps),A=st.ps[0];
+    var li='<li>Top product: <b>'+top.id+'</b> ('+n(top).toLocaleString("en-US")+' ratings, plain average <b>'+avg(top).toFixed(2)+'</b>)</li>'
+      +'<li>Overall average of all ratings (the prior): <b>'+C.toFixed(3)+'</b>, with <b>m = '+w+'</b> imaginary ratings</li>'
+      +'<li>Gadget A: plain average <b>'+avg(A).toFixed(2)+'</b> from <b>'+n(A)+'</b> ratings, weighted <b>'+score("bay",A,st.ps,w).toFixed(2)+'</b>, Wilson <b>'+score("wil",A,st.ps,w).toFixed(3)+'</b></li>';
+    el.querySelector(".lstat").innerHTML=li;
+    var rk={};MK.forEach(function(k){rk[k]=order(k,st.ps,w).map(function(p){return p.id})});
+    var tb='<div class="lscroll"><table class="ltab"><thead><tr><th>Product</th>'+MK.map(function(k){return '<th>'+M[k]+'</th>'}).join("")+'</tr></thead><tbody>';
+    st.ps.forEach(function(p){
+      tb+='<tr'+(p.id===top.id?' class="on"':'')+'><td>'+p.id+' ('+n(p).toLocaleString("en-US")+' ratings)</td>'+MK.map(function(k){return '<td class="v">'+(rk[k].indexOf(p.id)+1)+' ('+f(k,score(k,p,st.ps,w))+')</td>'}).join("")+'</tr>';
+    });
+    el.querySelector(".lcmp").innerHTML=tb+'</tbody></table></div>';
+    var say={
+      avg:"The simple average puts Gadget A first: three 5-star ratings average 5.00. But three people are very little evidence, and Gadget B with 480 ratings averaging 4.56 is the safer bet. A new seller could win the top spot with three friendly ratings.",
+      bay:"The weighted average adds m imaginary ratings at the overall average, so a product must earn its way away from the middle. Gadget A moves from 5.00 to about 4.26, and Gadget B, with real evidence, stays near 4.54 and comes first. Raise m to trust small samples even less; at m = 0 it is the simple average again. Gadget C hardly moves, because 12,000 ratings outweigh any m here.",
+      wil:"Wilson looks only at the share of 4 and 5 star ratings and asks how sure we are about it. Few ratings give a low score: Gadget A's 3 of 3 is worth about 0.44, while Gadget C's 80 percent from 12,000 ratings is worth about 0.79. It is the strictest on small samples, and it ignores the difference between 1 and 3 stars."
+    }[st.m];
+    el.querySelector(".lsay").textContent=say+" Real systems also use verified purchases, recency and the integrity checks before ranking, and many show the plain average on the page and use the weighted one only to sort.";
+  }
+  lxBind(el,st,draw);
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b||!el.contains(b)) return;
+    if(b.hasAttribute("data-m")){st.m=b.getAttribute("data-m");lxPress(el,"[data-m]",b);draw();return}
+    if(b.hasAttribute("data-reset")){st.ps=copy();draw();return}
+    if(b.hasAttribute("data-p")){
+      var id=b.getAttribute("data-p"),sv=+b.getAttribute("data-s");
+      st.ps.forEach(function(p){if(p.id===id) p.c[sv-1]+=5});
+      draw();
+    }
+  });
+  el.__api={score:score,order:order,st:st,draw:draw,wilson:wilson,avg:avg,prior:prior};
+  draw();
+};
+
+LABS.fakelab=function(el){
+  var SG=["New account","No purchase","Burst","Copied text","Very short"];
+  var WT=[1,1.5,1.5,2,0.5];
+  /* stars, fake?, signals [new,nopurchase,burst,copied,short], note */
+  var RV=[
+    {id:1,s:5,fake:1,g:[1,1,1,1,1]},{id:2,s:5,fake:1,g:[1,1,1,1,0]},{id:3,s:5,fake:1,g:[1,0,1,1,1]},{id:4,s:5,fake:1,g:[0,1,1,1,0]},
+    {id:5,s:5,fake:1,g:[1,1,1,0,0]},{id:6,s:5,fake:1,g:[0,1,1,0,1]},{id:7,s:1,fake:1,g:[1,1,0,1,0]},{id:8,s:5,fake:1,g:[0,0,1,0,1]},
+    {id:9,s:5,fake:0,g:[1,0,0,0,1]},{id:10,s:4,fake:0,g:[0,0,0,0,0]},{id:11,s:5,fake:0,g:[0,1,0,0,0]},{id:12,s:2,fake:0,g:[0,0,0,0,0]},
+    {id:13,s:5,fake:0,g:[0,0,1,0,0]},{id:14,s:3,fake:0,g:[1,0,0,0,0]},{id:15,s:1,fake:0,g:[0,0,0,0,1]},{id:16,s:4,fake:0,g:[0,1,1,0,0]}
+  ];
+  var st={th:3,on:[1,1,1,1,1]};
+  el.innerHTML='<div class="lbtns" role="group" aria-label="Signals to use">'
+    +SG.map(function(g,i){return '<button type="button" data-sg="'+i+'" aria-pressed="true">'+g+' (+'+WT[i]+')</button>'}).join("")+'</div>'
+    +lxRange("th","Hold if score at least",0,6,0.5,3)
+    +'<div class="lscroll"><div class="ltl"></div></div><p class="lk"></p>'
+    +'<ul class="lstat"></ul><p class="lsay"></p>';
+  function score(r){var t=0;r.g.forEach(function(v,i){if(v&&st.on[i]) t+=WT[i]});return t}
+  function avg(a){return a.length?a.reduce(function(x,r){return x+r.s},0)/a.length:null}
+  function stats(){
+    var held=RV.filter(function(r){return score(r)>=st.th});
+    var shown=RV.filter(function(r){return score(r)<st.th});
+    return {
+      held:held.length,
+      caught:held.filter(function(r){return r.fake}).length,
+      wrong:held.filter(function(r){return !r.fake}).length,
+      missed:shown.filter(function(r){return r.fake}).length,
+      avgAll:avg(RV),avgShown:avg(shown),avgReal:avg(RV.filter(function(r){return !r.fake}))
+    };
+  }
+  function r2(v){return v===null?"none shown":(Math.round(v*100)/100).toFixed(2)}
+  function draw(){
+    var s="",S=stats();
+    RV.forEach(function(r,i){
+      var col=i%8,row=Math.floor(i/8),x=10+col*78,y=22+row*70,sc=score(r),h=sc>=st.th;
+      var cls,tag,sty="";
+      if(h&&r.fake){cls="nd acc";tag="caught"}
+      else if(h){cls="nd bad";tag="wrong"}
+      else if(r.fake){cls="nd bad";tag="missed";sty=' style="stroke-dasharray:4 3"'}
+      else{cls="nd ok";tag="shown"}
+      s+='<rect class="'+cls+'" x="'+x+'" y="'+y+'" width="70" height="56" rx="6"'+sty+'/>'
+        +T(x+35,y+16,"#"+r.id,"b","middle")
+        +T(x+35,y+32,r.s+"&#9733; s"+(Math.round(sc*10)/10),"s","middle")
+        +T(x+35,y+48,tag,"s","middle");
+    });
+    s+=T(10,166,"s = risk score from the signals you switched on; held reviews are those with s at or above "+st.th,"s");
+    el.querySelector(".ltl").innerHTML='<svg viewBox="0 0 640 176" role="img" aria-label="Sixteen reviews, eight fake and eight real, each with its risk score and whether it was held">'+s+'</svg>';
+    el.querySelector(".lk").textContent="Each box is one review: its stars and risk score, and what happened. Caught: a fake that was held. Wrong: a real review held by mistake. Missed: a fake that got through. Shown: a real review that was published. The reviews and signals are made-up examples.";
+    var li='<li>Held: <b>'+S.held+'</b> of 16. Fakes caught: <b>'+S.caught+'</b> of 8. Real reviews held by mistake: <b>'+S.wrong+'</b> of 8. Fakes missed: <b>'+S.missed+'</b></li>'
+      +'<li>Average shoppers would see with no checks: <b>'+r2(S.avgAll)+'</b></li>'
+      +'<li>Average after the held reviews are removed: <b>'+r2(S.avgShown)+'</b></li>'
+      +'<li>Average of the real reviews only: <b>'+r2(S.avgReal)+'</b></li>';
+    el.querySelector(".lstat").innerHTML=li;
+    el.querySelector(".lsay").textContent="Each signal alone is weak: a new account, a gift with no purchase, a launch-day burst and a short angry review are all things real people do (reviews 9, 11, 13 and 15). Together they are strong. Slide the line down and you catch more fakes, but real reviews like #16 (a gift bought in the launch burst) get held too, and hard-to-catch fakes like #8 stay hidden at any sensible line. Slide it up and fakes pass and the average climbs above the real one. A real system holds the middle band for people to read, lets reviewers appeal, and keeps adjusting the weights as sellers adapt.";
+  }
+  lxBind(el,st,draw);
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b||!el.contains(b)) return;
+    if(b.hasAttribute("data-sg")){
+      var i=+b.getAttribute("data-sg");st.on[i]=st.on[i]?0:1;
+      b.setAttribute("aria-pressed",st.on[i]?"true":"false");draw();
+    }
+  });
+  el.__api={score:score,stats:stats,st:st,draw:draw,RV:RV};
   draw();
 };
 
