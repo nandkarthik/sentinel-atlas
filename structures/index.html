@@ -4659,7 +4659,7 @@ var DOCS=[
     ul([
       "<a href='#sd-w-url'>URL shortener</a> &middot; <a href='#sd-w-feed'>News feed</a> &middot; <a href='#sd-w-chat'>Chat</a> &middot; <a href='#sd-w-notify'>Notification system</a> &middot; <a href='#sd-w-crawler'>Web crawler</a>",
       "<a href='#sd-w-drive'>File sync (Dropbox)</a> &middot; <a href='#sd-w-ride'>Ride hailing</a> &middot; <a href='#sd-w-pay'>Payment system</a> &middot; <a href='#sd-w-ticket'>Ticket booking</a> &middot; <a href='#sd-w-kv'>Key-value store</a>",
-      "Also covered elsewhere: <a href='#sd-v-rate'>Rate limiter</a>, <a href='#sd-search'>Typeahead</a>, <a href='#sd-video'>Video streaming</a>, <a href='#sd-geo'>Maps and nearby search</a>, <a href='#sd-ride'>Ride hailing</a>, <a href='#sd-notify'>Push notifications</a>, <a href='#sd-upload'>Large uploads</a>.",
+      "Also covered elsewhere: <a href='#sd-v-rate'>Rate limiter</a>, <a href='#sd-search'>Typeahead</a>, <a href='#sd-video'>Video streaming</a>, <a href='#sd-geo'>Maps and nearby search</a>, <a href='#sd-ride'>Ride hailing</a>, <a href='#sd-notify'>Push notifications</a>, <a href='#sd-comments'>Comments</a>, <a href='#sd-upload'>Large uploads</a>.",
       "Every walkthrough uses the same steps: requirements, estimates, API, data, design, deep dives, say-it summary."
     ])],
   ["Problem, core idea, key pieces",
@@ -6397,6 +6397,127 @@ DOCS.push(
     ])+'<p>The provider only says accepted, not shown. If you need real delivery numbers, have the app or the notification extension report back.</p>'],
   ["Say it",
     '<p class="lsay">A push never goes from your server to the phone. The phone keeps one shared connection open to Apple or Google, and your server hands the message to APNs or FCM, which delivers it. The app registers once, gets a token, which is its address, and sends it to the server, refreshing it at every launch. A notify API checks preferences and duplicates, queues the message in a high or low priority lane and replies at once; workers look up the user&rsquo;s tokens and send one HTTP/2 request per iPhone to APNs and one HTTP v1 call per Android phone to FCM, with an expiry and, for updates, a collapse key. Providers hold messages for an offline phone, but APNs in practice keeps only the newest and FCM keeps up to 100, so a push is a nudge and the app fetches the truth when it opens. A dead-token answer means delete the token, and a blast of 10 million in 10 minutes, about 16,700 sends a second, goes through its own queue so login codes never wait.</p>']
+]],
+["sd-comments","Comments system (YouTube-style)","threads, ranking, pagination, counters, moderation","comments",[
+  ["Animation: how comments work",vis("comments")+'<p>A comment system reads far more than it writes. Posting goes through a checked, safe path; reading goes through a cache. Open <a href="#lab-comments">the drill-down</a> to look inside each piece, <a href="#lab-ranklab">the ranking lab</a> to see why raw likes are a poor sort order, and <a href="#lab-pagelab">the paging lab</a> to see why scrolling should use a cursor.</p>'],
+  ["How it works",
+    ol([
+      "<b>Open a post.</b> The app asks for the first page of comments, about 20, in the viewer's chosen order (Top or Newest). Avatars and scripts come from a <a href='#sd-v-cdn'>CDN</a>.",
+      "<b>Read.</b> A read service gets the sorted ids from a page cache (a database read on a miss), then fetches bodies, authors, counts and the viewer's own votes in batches, and returns the page with a cursor.",
+      "<b>Scroll.</b> The app sends the cursor back to get the next page. Replies load on demand when the viewer opens a thread.",
+      "<b>Post.</b> The API checks who is posting, the text, the rate limit and, for a reply, the parent. A time-sortable id is made and the row is written to the post's shard, with an event in the same transaction.",
+      "<b>Moderate.</b> Cheap rules and a classifier check the text. Low risk is published, high risk is rejected, and the doubtful are held for people to review.",
+      "<b>Fan out.</b> Consumers of the event log update reply counts, notify the person being answered (see <a href='#sd-notify'>push notifications</a>) and add the comment to the search index.",
+      "<b>Vote.</b> A like is stored once per user, then counted in batches by comment, so a viral comment does not make one row a bottleneck.",
+      "<b>Rank.</b> Top order uses a confidence score rather than the raw like count, and pinned comments go first."
+    ])+'<p>The poster sees their own comment at once, because the API returns it and the app inserts it, before replicas and caches catch up.</p>'],
+  ["What to store",
+    table(["Field","Why"],[
+      ["post_id, comment_id","Primary key: all comments of a post stay together; the id starts with the time, so id order is time order"],
+      ["root_id, parent_id","Thread: root is the top-level comment, parent is the one being answered"],
+      ["author_id","Who wrote it; the profile (name, avatar) is looked up separately"],
+      ["body","The text as typed; escaped when shown, never trusted as HTML"],
+      ["created_at, edited_at","Show time and the edited label"],
+      ["status","Visible, held, removed or deleted: a soft state, not a missing row"],
+      ["like_count, reply_count","Cached counts, updated from events and fixed by a reconcile job"],
+      ["Likes (separate)","One row per (comment, user): the exact record that counts are derived from"]
+    ])+'<p>Keep counts apart from the body, so a storm of likes never rewrites the text row.</p>'],
+  ["Threads: how to store a tree",
+    table(["Model","How","Good","Bad"],[
+      ["Adjacency list","Each row stores its parent id","Simple, easy to insert","A deep tree needs one query per level or a recursive query"],
+      ["Materialized path","Each row stores its path, such as 1/5/9","A subtree is a prefix scan","Moving a branch rewrites many rows; long paths"],
+      ["Closure table","One row for every ancestor and descendant pair","Fast subtree and ancestor queries","Many more rows"],
+      ["Two levels","Root id plus parent id; replies are flattened under the root","One query per thread; easy paging","Deep nesting is shown flat, with an at-mention"]
+    ])+'<p>Most big products use two levels: top-level comments and replies. It keeps each page one range read and makes the page easy to read on a phone.</p>'],
+  ["Numbers",
+    table(["Item","Math","Result"],[
+      ["Storage a day","100 M comments &times; 500 B","50 GB a day, about 18 TB a year"],
+      ["Writes","100 M &divide; 86,400 s","about 1,160 a second on average"],
+      ["Reads","100 reads for each write","about 116,000 page reads a second"],
+      ["Likes","1 B a day &divide; 86,400 s","about 11,600 a second"],
+      ["Like rows","1 B &times; 16 B","16 GB a day"],
+      ["Page","20 comments","a few KB per page, plus a cursor"]
+    ])+'<p>These are example figures, not measurements of any real product. The message: reads dominate, likes outnumber comments ten to one, and a viral post is a thousand times the average.</p>'],
+  ["Sort orders and ranking",
+    table(["Order","How","Weakness"],[
+      ["Newest","By id, newest first","Good comments sink under the latest ones"],
+      ["Net votes","Up minus down","Old comments win; 400 up and 200 down beats 45 up and 2 down"],
+      ["Percent up","Up over total","One lone like gives 100% and tops everything"],
+      ["Wilson lower bound","How sure we are about the share of up votes","Slow to promote a new comment until votes arrive"],
+      ["Hot","Votes on a log scale minus age","The best old comment also sinks"]
+    ])+'<p>Wilson lower bound = (p + z&sup2;/2n &minus; z&middot;&radic;(p(1&minus;p)/n + z&sup2;/4n&sup2;)) / (1 + z&sup2;/n), where p is the share of up votes, n is the number of votes and z is 1.96 for 95% confidence. With 1 up and 0 down it is about 0.21; with 90 up and 10 down it is about 0.83. Try it in <a href="#lab-ranklab">the ranking lab</a>.</p><p>Give new comments a few reserved slots so they can earn their first votes, and demote reported or low-trust comments before they reach the top.</p>'],
+  ["Pagination: why cursors",
+    table(["","Offset","Cursor"],[
+      ["Request","?offset=15&amp;limit=5","?after=26&amp;limit=5"],
+      ["New comment arrives","Everything shifts down: repeats a comment","No effect"],
+      ["A read comment is deleted","Everything shifts up: skips a comment","No effect"],
+      ["Cost of page N","The database counts past all skipped rows","An index seek: the same cost every page"],
+      ["Top order","Order can change between requests","Cursor carries the score, the id and a snapshot id"]
+    ])+'<p>Cursor means a pointer to the last item seen, not a page number. Ask for what is newer than the first id separately, so new comments never disturb the scroll. Try both in <a href="#lab-pagelab">the paging lab</a>.</p>'],
+  ["Counters",
+    ul([
+      "<b>The set is the truth.</b> A (comment, user) pair is stored once, so one person counts once and unlike works.",
+      "<b>The count is a cache.</b> It is derived from the set, may lag by seconds, and a reconcile job corrects drift.",
+      "<b>Batch it.</b> An aggregator adds up each comment's likes for a second and writes one update: 1,000 likes a second becomes one write.",
+      "<b>Split the hot ones.</b> A viral comment's counter is split into, say, 16 sub-counters; an update picks one at random and a read sums them.",
+      "<b>Round for display.</b> Counts above a few thousand are shown rounded (1.2K), which hides the lag."
+    ])+'<p>Never let a counter block a comment from being posted or shown.</p>'],
+  ["Moderation layers",
+    table(["Layer","Cost","Catches"],[
+      ["Fast rules","Microseconds","Block lists, link floods, repeated text"],
+      ["Classifier","Milliseconds","Spam, abuse, scams, hate"],
+      ["User reports","Free, slow","What the others missed; also trains the model"],
+      ["Human review","Minutes","The doubtful and the new kinds of abuse"],
+      ["Appeals","Hours","Mistakes of all the layers above"]
+    ])+'<p>Order the layers by cost so each settles as much as it safely can. A held comment is shown to its author only, so a spammer gets no quick feedback on what passes.</p>'],
+  ["Hard cases",
+    table(["Case","What goes wrong","Answer"],[
+      ["Viral post","One shard takes all the traffic","Cache pages hard; split its key range; give it its own shard"],
+      ["Deleted parent","Replies would lose their place","Tombstone: keep the row, remove the body"],
+      ["Edit","Notifications and search already used the old text","Edited label; send an update event"],
+      ["Live chat","Polling is too slow and costly","WebSocket or server-sent events, with the same moderation path"],
+      ["Brigading","A crowd votes or reports together","Weight by trust; rate limit; spot bursts"],
+      ["Link spam","Comments used to boost another site","Hold links for new accounts; add rel nofollow"],
+      ["Creator tools","Pin, heart, hold all, disable comments","Flags on the post, checked at write and at read"],
+      ["Privacy erasure","A user asks to be forgotten","Soft delete at once, real erasure by a later job"],
+      ["Read your writes","The poster refreshes and the comment is missing","Return the new comment; read from the primary for a few seconds"],
+      ["Script in a comment","Stored XSS runs on every viewer","Escape on output; never insert the body as HTML"],
+      ["Duplicate post","A retry posts it twice","Idempotency key from the client"]
+    ])],
+  ["Scale and reliability",
+    ul([
+      "<b>Shard by post.</b> A page, a thread and a count of one post are answered by one shard.",
+      "<b>Cache the first pages.</b> Sorted ids of busy posts live in memory for seconds; most reads never reach the database.",
+      "<b>Write once, fan out later.</b> The write is one insert and one event; counters, notifications and search come from the log.",
+      "<b>Degrade, don't fail.</b> If the profile or counter store is slow, show a default avatar or an older count.",
+      "<b>Safe to repeat.</b> An idempotency key on posting and a unique set for likes make retries harmless.",
+      "<b>Replicas for reads, primary for writes,</b> and the poster's own reads can use the primary for a few seconds."
+    ])+'<p>Comments are not money: a few seconds of lag in a count is acceptable; losing a comment someone typed is not.</p>'],
+  ["Pieces of a comment system",
+    table(["Piece","Job","How it is built"],[
+      ["Comments API","Validate, rate limit, write, reply","Stateless; idempotency key; outbox for the event"],
+      ["Moderation","Rules, classifier, hold queue, review","Layered by cost; thresholds adjustable"],
+      ["Comments database","Rows by post and id","Sharded by post; indexes for new and top; replicas"],
+      ["Read service","Build a page","Page cache, batch hydration, cursor"],
+      ["Ranker","Order comments","Wilson or hot score; order cache with a snapshot id"],
+      ["Event log","Carry writes and likes to consumers","Kafka; partitioned by comment id"],
+      ["Counters","Likes and replies","Aggregated in batches; split for hot comments; reconciled"],
+      ["Notifications and search","Tell people; find comments","Consumers of the event log"]
+    ])+'<p>Avatars and images are served by a <a href="#sd-v-cdn">CDN</a>. Reply and mention alerts reuse <a href="#sd-notify">push notifications</a>.</p>'],
+  ["Metrics to watch",
+    table(["Metric","Tells you","Healthy","Alert when"],[
+      ["Post latency p99","Time to accept a comment","A few hundred milliseconds","Climbing"],
+      ["Page load p95","Time to return a page","Under a few hundred milliseconds","Climbing"],
+      ["Cache hit rate","Pages from memory","High for busy posts","Falling"],
+      ["Shard load skew","Busiest shard against the average","Close to 1","One shard far above"],
+      ["Counter lag","Like to shown count","Seconds","Minutes"],
+      ["Spam caught before view","Spam held or removed","High, steady","Falling"],
+      ["False removal rate","Appeals that restore a comment","Low","Rising"],
+      ["Reports per 1,000 comments","How often viewers flag","Low, steady","A jump"],
+      ["Write failures","Posts that end in an error","Near zero","Any rise"]
+    ])+'<p>Also watch engagement with the top comments: if people stop replying to and liking what the ranker shows first, the order has stopped surfacing good comments.</p>'],
+  ["Say it",
+    '<p class="lsay">Comments are read far more than written, so build for the read. A viewer opens a post and a read service returns a page of about 20: sorted ids from a cache, bodies, authors, counts and the viewer&rsquo;s own votes fetched in batches, and a cursor for the next page. Posting goes through an API that checks the user, text, rate limit and parent, makes a time-sortable id, writes the row to the post&rsquo;s shard with an event in the same transaction, and replies at once. Moderation runs cheap rules, then a classifier, and holds the doubtful for people. Events drive counters, notifications and search. Likes are stored once per user, counted in batches, and a viral comment&rsquo;s counter is split. Threads are root id plus parent id. Sort Top by the Wilson lower bound, not raw likes, and page with cursors, not offsets. Counts are approximate; comments are never lost.</p>']
 ]],
 ["sd-net","Protocols & multiplexing","HTTP/1.1 vs 2 vs 3, gRPC, WebSocket, SSE, polling","mux",[
   ["Animation: multiplexing",vis("mux")],
@@ -9237,7 +9358,7 @@ var DGROUPS=[
   ["Reliability & operations",["sd-reliability","sd-retry","sd-v-fault","sd-v-region","sd-v-bg","sd-v-eks","sd-arch","sd-v-qps"]],
   ["Service boundaries",["sd-modular","sd-split","sd-micro"]],
   ["Walkthroughs",["sd-w-url","sd-w-feed","sd-w-chat","sd-w-notify","sd-w-crawler","sd-w-drive","sd-w-ride","sd-w-pay","sd-w-ticket","sd-w-kv"]],
-  ["Product deep-dives",["sd-geo","sd-ride","sd-notify","sd-video","sd-v-codec","sd-upload"]]
+  ["Product deep-dives",["sd-geo","sd-ride","sd-notify","sd-comments","sd-video","sd-v-codec","sd-upload"]]
 ];
 var LGROUPS=[
   ["Start here",["sd-l-approach","sd-l-solid"]],
@@ -9249,6 +9370,7 @@ var XGROUPS=[
   ["Scale & data",["lab-estimate","lab-ring","lab-quorum","lab-raft","lab-lru","lab-lfu","lab-lb"]],
   ["Maps & location",["lab-maps","lab-routelab","lab-tilemath","lab-zoomlab","lab-ride","lab-dispatch"]],
   ["Messaging & notifications",["lab-push","lab-pushlab"]],
+  ["Comments & community",["lab-comments","lab-ranklab","lab-pagelab"]],
   ["Search & discovery",["lab-search","lab-invidx","lab-shardtail"]],
   ["Video & media",["lab-stream","lab-cdn","lab-abrsim","lab-codec","lab-gop","lab-dct"]],
   ["Reliability & traffic",["lab-rate","lab-breaker","lab-retry","lab-pc"]],
@@ -9354,6 +9476,7 @@ var GIST={
 "sd-v-eks":["Pod, Deployment, Service, Ingress, HPA","HPA adds pods, Karpenter adds nodes","Lambda, Fargate or EKS: pick by ops effort"],
 "sd-arch":["Services, release strategy, monitoring, security","Observability: logs, metrics, traces","Pick the simplest architecture that fits"],
 "sd-v-qps":["Average QPS = requests a day \u00f7 86,400","Watch latency, traffic, errors, saturation","SLO and error budget drive alerts"],
+"sd-comments":["Reads dominate: cache the first pages and fetch bodies, counts and your votes in batches","Rank Top by a confidence score (Wilson), never raw likes, and page by cursor, never by offset","Counts are approximate and batched; the comment text is never lost"],
 "sd-notify":["Your server hands the message to APNs or FCM, which deliver over the phone's shared line","A token is the address of one app on one phone: refresh it at each launch, delete it on a dead-token answer","Push is best effort and may be replaced or lost: the app fetches the truth when it opens"],
 "sd-ride":["Driver pings go to an in-memory geo index with an expiry; a request reads the rider's cell and its ring","Rank candidates by road time, not the straight line, and offer to one driver at a time behind a lock","Trips are a state machine with conditional updates; watch location freshness and stuck trips"],
 "sd-geo":["Tiles by z/x/y from a CDN; zoom stretches the level below by 2^fraction; place search is a search engine with a distance signal","Routing searches a graph with travel-time edges; CH precomputes shortcuts so queries touch hundreds of nodes","Live traffic comes from phone pings; watch ETA error and data age, since maps fail by being wrong"],
@@ -10379,6 +10502,136 @@ VIS.push=function(){
   return FR(F,3,224,"Push notifications: the path to the phone, registering a token, sending through APNs and FCM, the shared connection, an offline phone, app states, dead tokens and a large send");
 };
 
+/* ---- Comments animation: page, write, read, thread rows, shards, paging, ranking, counters, moderation ---- */
+VIS.comments=function(){
+  var cap=[
+    "A comment page is a list of top-level comments, each with a collapsed reply thread.",
+    "Posting: check fast, store once, then tell everyone else through an event.",
+    "Reading: avatars come from the CDN and the first page often comes from a cache.",
+    "Rows, not nesting: each comment points to its root and to the comment it answers.",
+    "All comments of one post live together, so a page is one lookup; a viral post is hot.",
+    "Offset paging repeats or skips comments when new ones arrive. A cursor does not.",
+    "Percent-up puts a lone like on top; a confidence score asks how sure we are.",
+    "Likes are batched and counted on shards, so one viral comment never locks one row.",
+    "Cheap checks run first, costly ones later, and people only see the doubtful cases."
+  ];
+  function cm(x,y,w,txt){return '<rect class="nd" x="'+x+'" y="'+y+'" width="'+w+'" height="24" rx="5"/>'+T(x+8,y+16,txt,"s")}
+  function chip(x,y,id,cls){return '<rect class="nd '+(cls||"")+'" x="'+x+'" y="'+y+'" width="34" height="24" rx="5"/>'+T(x+17,y+16,String(id),"s","middle")}
+  var F=[],i;
+
+  /* 1: a page of comments */
+  F.push([
+    T(10,16,"2,418 comments","b")
+    +cm(10,26,400,"mira  Great explainer, the cache part clicked")
+    +cm(40,56,370,"dev  Same here, replay it at 1.5x")
+    +cm(40,86,370,"sam  Which cache is that?")
+    +T(40,122,"View 12 more replies &#9662;","s")
+    +cm(10,134,400,"jo  Minute 4:10 is the best part")
+    +T(10,176,"Show more comments &#9662;","s")
+    +L("M412 38 H426","d")+T(430,42,"top-level: root = itself","s")
+    +L("M412 68 H426","d")+T(430,72,"reply: root = that comment","s")
+    +L("M412 122 H426","d")+T(430,126,"collapsed: loads on click","s")
+    +L("M200 172 H426","d")+T(430,176,"next page: by cursor","s")
+    +T(10,194,"Most viewers read the first page only; replies and later pages load on demand.","s"),cap[0]]);
+
+  /* 2: write path */
+  F.push([
+    B(10,40,96,50,"Viewer","app")+B(140,40,100,50,"API","validate")+B(274,40,100,50,"Spam check","fast rules")+B(408,40,104,50,"Comments DB","by post id","acc")
+    +AR(108,65,138,65)+AR(242,65,272,65)+AR(376,65,406,65)
+    +B(408,128,104,50,"Event log","Kafka")+AR(460,92,460,126)
+    +T(540,134,"counters","s")+T(540,152,"notifications","s")+T(540,170,"search index","s")
+    +AR(514,153,538,150)
+    +T(10,124,"1  check who posted and the text","s")
+    +T(10,144,"2  reject spam, hold the doubtful","s")
+    +T(10,164,"3  write once, with a time-sortable id","s")
+    +T(10,184,"4  send an event; reply 201 right away","s"),cap[1]]);
+
+  /* 3: read path */
+  F.push([
+    B(10,40,90,50,"Viewer","app")+B(126,40,96,50,"CDN","avatars, JS")+B(248,40,104,50,"Read service","stateless")+B(378,40,100,50,"Page cache","Redis","acc")+B(504,40,116,50,"Comments DB","read replica")
+    +AR(102,65,124,65)+AR(224,65,246,65)+AR(354,65,376,65)+AR(480,65,502,65,"d")
+    +T(491,32,"miss","s","middle")
+    +T(10,124,"avatars and scripts: from the CDN edge, close to the viewer","s")
+    +T(10,144,"page of ids: from the cache; on a miss, from a replica, then fill the cache","s")
+    +T(10,164,"then batch-fetch bodies, profiles, counts and your own votes","s")
+    +T(10,184,"a logged-out first page can sit at the CDN for a few seconds","s"),cap[2]]);
+
+  /* 4: thread rows */
+  var rows=[[1,1,"-"],[2,1,1],[3,1,1],[4,1,2],[5,5,"-"]],r="";
+  r+=T(312,16,"id","s")+T(362,16,"root","s")+T(420,16,"parent","s");
+  for(i=0;i<5;i++){
+    r+='<rect class="nd" x="300" y="'+(26+i*32)+'" width="170" height="24" rx="4"/>'
+      +T(312,42+i*32,String(rows[i][0]),"s")+T(366,42+i*32,String(rows[i][1]),"s")+T(424,42+i*32,String(rows[i][2]),"s");
+  }
+  F.push([
+    CL(10,26,56,24,"#1")+CL(50,58,56,24,"#2")+CL(50,90,56,24,"#3")+CL(90,122,56,24,"#4")+CL(10,154,56,24,"#5")
+    +L("M22 52 V70 H48","d")+L("M22 52 V102 H48","d")+L("M62 84 V134 H88","d")
+    +T(178,92,"stored as rows","s")+AR(176,100,296,100)
+    +r
+    +T(490,70,"root: which thread","s")+T(490,102,"parent: replied to","s")
+    +T(490,150,"one query by root","s")+T(490,168,"gets a whole thread","s")
+    +T(10,194,"Replies to replies are flattened under the root and carry an @mention.","s"),cap[3]]);
+
+  /* 5: shards */
+  F.push([
+    B(20,60,170,50,"Shard 1","posts 3, 17, 40")+B(235,60,170,50,"Shard 2","posts 5, 8, 21")+B(450,60,170,50,"Shard 3","viral post 9","bad")
+    +AR(105,24,105,58)+AR(320,24,320,58)
+    +AR(480,24,480,58,"bad")+AR(535,24,535,58,"bad")+AR(590,24,590,58,"bad")
+    +T(535,16,"most of the load","s","middle")
+    +T(10,142,"Comments of one post share a shard: a page is one lookup.","s")
+    +T(10,164,"Cost: a viral post sends all its traffic to one shard.","s")
+    +T(10,186,"Fix: cache its pages, split its key range, or give it its own shard.","s"),cap[4]]);
+
+  /* 6: offset vs cursor */
+  var oc="",cc="";
+  [12,11,10,9,8].forEach(function(v,k){oc+=chip(10+k*40,50,v);cc+=chip(340+k*40,50,v)});
+  [9,8,7,6,5].forEach(function(v,k){oc+=chip(10+k*40,126,v,k<2?"bad":"ok")});
+  [7,6,5,4,3].forEach(function(v,k){cc+=chip(340+k*40,126,v,"ok")});
+  F.push([
+    T(10,18,"Offset: skip 5, take 5","b")+T(340,18,"Cursor: older than id 8","b")
+    +T(10,44,"page 1","s")+T(340,44,"page 1","s")
+    +oc+cc
+    +T(10,96,"2 new comments arrive: everything shifts","s")+T(340,96,"new comments do not move the cursor","s")
+    +T(10,120,"page 2","s")+T(340,120,"page 2","s")
+    +T(10,176,"9 and 8 appear twice","b")+T(340,176,"nothing repeats, nothing is missed","b")
+    +T(10,194,"Deleting a comment you already read makes offset skip one instead.","s"),cap[5]]);
+
+  /* 7: percent vs confidence */
+  F.push([
+    T(10,18,"Share of up votes","b")+T(330,18,"Confidence (Wilson)","b")
+    +T(10,44,"A: 1 up, 0 down","s")+'<rect class="az" x="10" y="50" width="280" height="14"/><rect x="10" y="50" width="280" height="14" style="fill:var(--accent);fill-opacity:.7"/>'
+    +T(10,92,"B: 90 up, 10 down","s")+'<rect class="az" x="10" y="98" width="280" height="14"/><rect x="10" y="98" width="252" height="14" style="fill:var(--accent);fill-opacity:.7"/>'
+    +T(10,136,"A is first: it looks perfect","b")
+    +T(330,44,"A: 1 up, 0 down","s")+'<rect class="az" x="330" y="50" width="280" height="14"/><rect x="330" y="50" width="58" height="14" style="fill:var(--accent);fill-opacity:.7"/>'
+    +T(330,92,"B: 90 up, 10 down","s")+'<rect class="az" x="330" y="98" width="280" height="14"/><rect x="330" y="98" width="231" height="14" style="fill:var(--accent);fill-opacity:.7"/>'
+    +T(330,136,"B is first: more evidence","b")
+    +T(10,164,"Wilson asks: how low could the true share of up votes be, 95% sure?","s")
+    +T(10,184,"One vote tells almost nothing; a hundred votes tell a lot.","s"),cap[6]]);
+
+  /* 8: counters */
+  F.push([
+    B(10,40,92,56,"Like clicks","1,000 a sec")+B(136,40,100,56,"Event log","Kafka")+B(270,40,110,56,"Aggregate","1 add a second","acc")
+    +AR(104,68,134,68)+AR(238,68,268,68)
+    +CL(440,34,54,24,"c1")+CL(440,66,54,24,"c2")+CL(440,98,54,24,"c3")
+    +AR(382,60,438,46)+AR(382,68,438,78)+AR(382,76,438,108)
+    +T(510,50,"shards,","s")+T(510,68,"summed","s")+T(510,86,"on read","s")
+    +T(10,148,"1,000 likes a second would lock one row; batching makes it one add.","s")
+    +T(10,168,"A hot comment splits its counter into shards and sums them on read.","s")
+    +T(10,188,"The screen shows 1.2K, so a few seconds of lag are invisible.","s"),cap[7]]);
+
+  /* 9: moderation funnel */
+  function bar(y,w,t){return '<rect class="nd" x="'+(320-w/2)+'" y="'+y+'" width="'+w+'" height="26" rx="6"/>'+T(320,y+17,t,"s","middle")}
+  F.push([
+    bar(14,560,"every new comment")+AR(320,42,320,51)
+    +bar(54,420,"fast rules: links, repeats, block lists")+AR(320,82,320,91)
+    +bar(94,280,"classifier: spam and abuse score")+AR(320,122,320,131)
+    +bar(134,150,"human review")
+    +T(10,176,"Cheap checks first, costly ones later; people see only the doubtful.","s")
+    +T(10,194,"A wrong removal needs an appeal path, and every action is logged.","s"),cap[8]]);
+
+  return FR(F,3,224,"Comments: a page of threads, the write path, the read path, thread rows, shards, offset and cursor paging, ranking, counters and moderation");
+};
+
 function lab(n){return '<div class="lab" data-lab="'+n+'"></div>'}
 var LABINFO={
   estimate:["Back-of-envelope estimator","Pick a preset or type your own numbers. Every result shows its math, so you can say it out loud."],
@@ -10413,6 +10666,9 @@ var LABINFO={
   dispatch:["Dispatch lab: straight line, road time, batch","Match riders to drivers in a small city with a river and two bridges. Compare picking the nearest by straight line, the nearest by road time, and a batch that minimizes the total wait."],
   push:["Inside a push notification system","Start with the whole system, then open the notify API, the queues and workers, device tokens, APNs, FCM or the phone itself. Each level steps through what happens and lists the metrics to watch."],
   pushlab:["Delivery lab: a phone that is off","Send one message a minute while the phone is off, and choose when it comes back. See what iPhone (APNs) and Android (FCM) keep, replace or lose, and how time to live and a collapse key change it."],
+  comments:["Inside a comment system","Start with the whole system, then open the comments API, moderation, the comments database, the ranker, the read service or the counters. Each level steps through what happens and lists the metrics to watch."],
+  ranklab:["Ranking lab: why raw likes fail","Six comments, five ways to order them: newest, net votes, percent up, Wilson score and hot. Add votes and watch which method puts a single lone like on top."],
+  pagelab:["Paging lab: offset vs cursor","Load comments five at a time, then let new comments arrive or delete one already read. Offset paging repeats and skips comments; cursor paging does not."],
   zoomlab:["Map zoom lab","Slide the zoom and see which tile level is used, how much the tile is stretched, how many tiles cover the screen, and what a stretched parent looks like while a new level loads."],
   tilemath:["Map tile math","Pick a place and a zoom level and see its tile name, its quadkey, how big a pixel is, and how many tiles cover the world."],
   search:["Inside a search engine","Start with the whole engine, then open ingest, the indexer, the index shards, the query service or the ranker. Go one level deeper into text analysis, a postings list or a single shard. Every level steps through what happens and lists the metrics to watch."],
@@ -10432,8 +10688,8 @@ var LAB_AT={"sd-numbers":["estimate"],"sd-v-qps":["estimate"],"sd-structures":["
   "sd-al-heap":["topk"],"sd-al-topo":["topo"],"sd-al-grid":["grid"],"sd-al-mono":["mono"],"sd-al-mst":["mst"],"sd-conpar":["race","deadlock"],"sd-l-concurrency":["race","deadlock"],
   "sd-v-queue":["pc"],"sd-async":["pc"],"sd-reliability":["breaker"],"sd-v-fault":["breaker"],"sd-retry":["retry"],
   "sd-ds-hash":["hashmap","bloom"],"sd-w-crawler":["bloom"],
-  "sd-v-codec":["codec","gop","dct"],"sd-video":["stream","abrsim"],"sd-v-cdn":["cdn"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"],"sd-ride":["ride","dispatch"],"sd-notify":["push","pushlab"]};
-var DRL={codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1};
+  "sd-v-codec":["codec","gop","dct"],"sd-video":["stream","abrsim"],"sd-v-cdn":["cdn"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"],"sd-ride":["ride","dispatch"],"sd-notify":["push","pushlab"],"sd-comments":["comments","ranklab","pagelab"]};
+var DRL={codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1};
 function labBlock(n,pre){return [(DRL[n]?"Explore: ":(pre||""))+LABINFO[n][0],'<p>'+LABINFO[n][1]+'</p>'+lab(n)]}
 DOCS.forEach(function(d){
   var L=LAB_AT[d[0]];if(!L)return;
@@ -10441,7 +10697,7 @@ DOCS.forEach(function(d){
   var at=1;bl.forEach(function(b,i){if(/^Animation/.test(b[0])) at=i+1});
   L.slice().reverse().forEach(function(n){bl.splice(at,0,labBlock(n,"Try it: "))});
 });
-var LABTAG={maps:"open tiles, search, routing, traffic and data",routelab:"Dijkstra vs A* vs bidirectional vs CH on a road map",zoomlab:"zoom to tile level, stretch and tiles per screen",ride:"open locations, matching, trips and surge",push:"open API, queues, tokens, APNs, FCM and the phone",pushlab:"what a phone that is off gets: iPhone vs Android",dispatch:"straight line vs road time vs batch matching",tilemath:"place and zoom to tile name, quadkey and scale",search:"open ingest, index, shards, query and ranker",invidx:"type a query, see postings, AND/OR and BM25",shardtail:"why more shards means more slow queries",stream:"open the transcoder, CDN and player, level by level",cdn:"edge, regional cache, shield and origin",abrsim:"network, player rule, buffer and stalls",estimate:"QPS, storage and bandwidth with the math shown",ring:"add and remove nodes, count the keys that move",quorum:"N, R, W and stale reads",rate:"token bucket vs fixed window",lru:"LRU vs FIFO vs LFU on the same accesses",lfu:"scans, popularity shifts and loops: who wins",raft:"elections, replication, partitions and quorum loss",codec:"open the encoder and decoder, level by level",gop:"keyframes, B-frames, seek and delay",dct:"DCT, quantization and quality on a block",lb:"round robin vs least connections",heap:"push, pop, sift up and down",sort:"compares and swaps, step by step",bsearch:"halve the range; lower bound",window:"two pointers and sliding windows",dp:"edit distance table",topk:"size-k heap and running median",topo:"Kahn vs DFS, cycle detection",grid:"draw walls, BFS vs DFS",mono:"next greater, largest rectangle",mst:"Kruskal vs Prim",dijkstra:"priority queue, nearest first",queens:"N-Queens backtracking",race:"lost updates, locks and async",deadlock:"lock order, waiting cycles, try-lock",pc:"backpressure vs dropping vs unbounded",breaker:"closed, open, half-open",retry:"backoff, jitter and retry storms",bloom:"bits, hashes and false positives",hashmap:"chaining vs probing, load factor and resize"};
+var LABTAG={maps:"open tiles, search, routing, traffic and data",routelab:"Dijkstra vs A* vs bidirectional vs CH on a road map",zoomlab:"zoom to tile level, stretch and tiles per screen",ride:"open locations, matching, trips and surge",push:"open API, queues, tokens, APNs, FCM and the phone",comments:"open API, moderation, database, ranker, read path and counters",ranklab:"newest, net, percent, Wilson and hot ordering",pagelab:"offset paging repeats and skips; cursor paging does not",pushlab:"what a phone that is off gets: iPhone vs Android",dispatch:"straight line vs road time vs batch matching",tilemath:"place and zoom to tile name, quadkey and scale",search:"open ingest, index, shards, query and ranker",invidx:"type a query, see postings, AND/OR and BM25",shardtail:"why more shards means more slow queries",stream:"open the transcoder, CDN and player, level by level",cdn:"edge, regional cache, shield and origin",abrsim:"network, player rule, buffer and stalls",estimate:"QPS, storage and bandwidth with the math shown",ring:"add and remove nodes, count the keys that move",quorum:"N, R, W and stale reads",rate:"token bucket vs fixed window",lru:"LRU vs FIFO vs LFU on the same accesses",lfu:"scans, popularity shifts and loops: who wins",raft:"elections, replication, partitions and quorum loss",codec:"open the encoder and decoder, level by level",gop:"keyframes, B-frames, seek and delay",dct:"DCT, quantization and quality on a block",lb:"round robin vs least connections",heap:"push, pop, sift up and down",sort:"compares and swaps, step by step",bsearch:"halve the range; lower bound",window:"two pointers and sliding windows",dp:"edit distance table",topk:"size-k heap and running median",topo:"Kahn vs DFS, cycle detection",grid:"draw walls, BFS vs DFS",mono:"next greater, largest rectangle",mst:"Kruskal vs Prim",dijkstra:"priority queue, nearest first",queens:"N-Queens backtracking",race:"lost updates, locks and async",deadlock:"lock order, waiting cycles, try-lock",pc:"backpressure vs dropping vs unbounded",breaker:"closed, open, half-open",retry:"backoff, jitter and retry storms",bloom:"bits, hashes and false positives",hashmap:"chaining vs probing, load factor and resize"};
 var LAB_HOME={};
 Object.keys(LAB_AT).forEach(function(t){LAB_AT[t].forEach(function(n){(LAB_HOME[n]=LAB_HOME[n]||[]).push(t)})});
 (function(){
@@ -15280,6 +15536,486 @@ LABS.pushlab=function(el){
     if(b.hasAttribute("data-col")){st.col=st.col?0:1;b.setAttribute("aria-pressed",String(!!st.col));draw()}
   });
   el.__api={sim:sim,st:st,draw:draw};
+  draw();
+};
+
+/* ---- Comments drill-down ---- */
+DRILL.comments={
+  crumb:"Comments",h:252,label:"A comment system: viewer, CDN, comments API, moderation, comments database, event log, counters, read service, page cache and ranker",
+  summary:"A viewer posts through the API, which checks the text and stores it; an event updates counters and notifications. Reading goes through the CDN to a read service, which uses a cache, the database and a ranker. Click any box with an arrow to open it.",
+  nodes:[
+    {id:"user",x:8,y:22,w:112,h:46,t:"Viewer",sub:"app, browser",note:"Reads far more than it writes: for every comment posted, many people open the page. The app loads the first page of comments, then asks for more as the viewer scrolls or opens a reply thread."},
+    {id:"cdn",x:134,y:22,w:112,h:46,t:"CDN",sub:"avatars, page 1",cls:"acc",note:"Serves avatars, scripts and pictures from a server near the viewer. For a logged-out viewer the first page of a busy post can also be cached here for a few seconds. See <a href='#sd-v-cdn'>how a CDN works</a>."},
+    {id:"api",x:260,y:22,w:112,h:46,t:"Comments API",sub:"post, validate",cls:"acc",go:"api",note:"The write path: who is posting, is the text valid, is the user under the rate limit, does the parent exist. It stores the comment once and replies at once. Open it to see the steps."},
+    {id:"mod",x:386,y:22,w:112,h:46,t:"Moderation",sub:"spam, abuse",cls:"acc",go:"mod",note:"Fast rules and a classifier run before or just after publishing, and users can report. Doubtful comments are held for people to review. Open it to see the layers."},
+    {id:"events",x:512,y:22,w:112,h:46,t:"Event log",sub:"Kafka",cls:"acc",go:"counts",note:"Every stored comment and every like is written as an event. Separate consumers update counters, notify the person being answered and feed the search index, without slowing the write. Open it to see them."},
+    {id:"read",x:134,y:98,w:112,h:50,t:"Read service",sub:"page, hydrate",cls:"acc",go:"read",note:"Builds a page: finds the ids to show, fetches the bodies, authors, counts and your own votes in batches, and returns the page with a cursor for the next one. Open it to see how."},
+    {id:"cache",x:260,y:98,w:112,h:50,t:"Page cache",sub:"hot first page",cls:"acc",go:"read",note:"Memory holds the sorted ids of the first pages of busy posts, so most views never touch the database. A short lifetime (seconds) keeps it fresh. See the read service."},
+    {id:"store",x:386,y:98,w:112,h:50,t:"Comments DB",sub:"by post id",cls:"acc",go:"store",note:"Rows keyed by post and comment id, sharded by post so one page is one lookup. Holds the root and parent of each comment so a thread is one query. Open it to see the layout."},
+    {id:"cnt",x:512,y:98,w:112,h:50,t:"Counters",sub:"likes, replies",cls:"acc",go:"counts",note:"Like and reply counts live apart from the comment text and are updated in batches, so a viral comment does not lock one row. They may lag a few seconds. Open it to see how."},
+    {id:"rank",x:260,y:174,w:112,h:46,t:"Ranker",sub:"top, newest",cls:"acc",go:"rank",note:"Puts comments in order. Newest is just the id order. Top uses a confidence score, not the raw like count, so a lone like does not beat a well-liked comment. Open it to see the score."}
+  ],
+  edges:[["user","cdn"],["cdn","api"],["api","mod"],["mod","store"],["store","events"],["events","cnt"],["cdn","read"],["read","cache"],["cache","store"],["read","rank"],["rank","store"]],
+  notes:[[8,244,"Comments are read far more than written: build for the read.","b"]],
+  steps:[
+    {on:["user","cdn"],msg:"A viewer opens a post. Avatars and scripts come from the CDN; comment requests pass through it."},
+    {on:["cdn","api"],msg:"Posting: the API checks who is posting, the text and the rate limit."},
+    {on:["api","mod"],msg:"Spam rules and a classifier check the text. The doubtful are held for review."},
+    {on:["mod","store"],msg:"The comment is written once, with a time-sortable id, to its post's shard."},
+    {on:["store","events"],msg:"A write event goes to the log, and the poster gets an answer right away."},
+    {on:["events","cnt"],msg:"Consumers update reply counts, notify the parent's author and refresh the search index."},
+    {on:["cdn","read"],msg:"Reading: the request reaches the read service, which builds a page."},
+    {on:["read","cache"],msg:"The sorted ids of a busy post's first page are usually already in the cache."},
+    {on:["cache","store"],msg:"On a miss the database is read once, by post id, and the cache is filled."},
+    {on:["read","rank"],msg:"The ranker orders them by Top or Newest, and the page returns with a cursor."}
+  ],
+  metrics:[
+    ["Post latency p99","Time to accept and store a comment","A few hundred milliseconds","Climbing: slow spam check, database or queue"],
+    ["Page load p95","Time to return a page of comments","Under a few hundred milliseconds","Climbing: cache misses or a hot shard"],
+    ["Cache hit rate","Pages answered from memory","High for busy posts","Falling: a cache problem, or too short a lifetime"],
+    ["Shard load skew","Busiest shard against the average","Close to 1","One shard far above the rest: a viral post"],
+    ["Counter lag","Delay from a like to the shown count","Seconds","Minutes: the event log or aggregator is behind"],
+    ["Spam caught before view","Share of spam held or removed before anyone sees it","High and steady","Falling: attackers adapted or the model is stale"],
+    ["Reports per 1,000 comments","How often people flag comments","Low and steady","A jump: a raid, a bad ranking change or a bad classifier"],
+    ["False removal rate","Appeals that restore a comment","Low","Rising: the rules are too strict"],
+    ["Write failures","Posts that end in an error","Near zero","Any rise: people lose what they typed"]
+  ],
+  fail:"A comment system can be wrong without being down. Counts lag, a viral post makes one shard hot, a spam wave floods the page, or the same comment shows twice when paging by offset. Keep reads cheap and cached, keep writes simple and safe to repeat, and treat counts as approximate.",
+  parts:{
+    api:{
+      name:"Comments API",h:206,label:"Inside the comments API: auth, validate, rate limit, spam check, parent check, id, write, outbox, reply and edit or delete",
+      summary:"Decide fast whether the comment is acceptable, store it once, and hand the rest to events.",
+      nodes:[
+        {id:"auth",x:8,y:34,w:112,h:48,t:"Auth",sub:"who is posting",note:"The session says who the author is, and whether the account is allowed to comment (not banned, email confirmed, old enough). The author id comes from the session, never from the request body."},
+        {id:"valid",x:134,y:34,w:112,h:48,t:"Validate",sub:"length, format",cls:"acc",note:"Checks the text is not empty and is under the length limit, and trims odd characters. The text is stored as typed and escaped when shown, so a comment can never run as a script."},
+        {id:"rate",x:260,y:34,w:112,h:48,t:"Rate limit",sub:"per user, IP",cls:"acc",note:"A person cannot post 100 comments a minute. Limits per user, per device and per network stop floods. New accounts get a lower limit."},
+        {id:"spam",x:386,y:34,w:112,h:48,t:"Spam check",sub:"to moderation",cls:"acc",go:"mod",note:"Calls the moderation layers: cheap rules inline, a classifier, and a hold for the doubtful. Open moderation to see them."},
+        {id:"parent",x:512,y:34,w:112,h:48,t:"Parent check",sub:"exists, open?",note:"A reply needs a parent that exists, belongs to the same post, is not removed and is not locked. A reply to a reply is attached to the same root and carries an at-mention of who it answers."},
+        {id:"id",x:512,y:130,w:112,h:48,t:"Make ID",sub:"time-sortable",cls:"acc",note:"A 64-bit number that starts with the time, then a shard and a counter. Sorting by id is sorting by time, which makes newest-first an index scan and gives paging a ready-made cursor."},
+        {id:"save",x:386,y:130,w:112,h:48,t:"Write",sub:"to the shard",cls:"acc",note:"One insert into the post's shard. The poster's own comment is also returned to the app so it can show it at once, before other replicas catch up."},
+        {id:"outbox",x:260,y:130,w:112,h:48,t:"Outbox",sub:"event, no loss",note:"The event is written in the same transaction as the comment, then a relay publishes it. So an event is never lost if the service dies right after the write, and never sent for a comment that was not saved."},
+        {id:"ack",x:134,y:130,w:112,h:48,t:"Reply",sub:"201 + comment",cls:"acc",note:"The poster gets the stored comment back with its id and time. Everything else (counters, notifications, search) happens afterwards."},
+        {id:"edit",x:8,y:130,w:112,h:48,t:"Edit, delete",sub:"same checks",note:"Edits and deletes pass the same front door. The author or a moderator may change a comment. Deleting is a soft delete: the row stays marked, so replies under it keep their place."}
+      ],
+      edges:[["auth","valid"],["valid","rate"],["rate","spam"],["spam","parent"],["parent","id"],["id","save"],["save","outbox"],["outbox","ack"],["edit","auth"]],
+      facts:[
+        "A client sends an idempotency key with each post, so a double tap or a retry after a timeout does not post the comment twice.",
+        "The API never waits for counters, notifications or search. Those hang off the event, so the write stays fast."
+      ],
+      steps:[
+        {on:["auth","valid"],msg:"The session proves who is posting; the text is checked."},
+        {on:["valid","rate"],msg:"The rate limit decides whether this user may post now."},
+        {on:["rate","spam"],msg:"Spam and abuse checks run; a bad comment stops here."},
+        {on:["spam","parent"],msg:"For a reply, the parent must exist and be open."},
+        {on:["parent","id"],msg:"A time-sortable id is made for the new comment."},
+        {on:["id","save"],msg:"The row is written to its post's shard."},
+        {on:["save","outbox"],msg:"An event is saved with it in the same transaction."},
+        {on:["outbox","ack"],msg:"The poster gets the stored comment back at once."}
+      ],
+      metrics:[
+        ["Write latency p99","Time to answer a post","A few hundred milliseconds","Climbing: spam check, shard or queue is slow"],
+        ["Rejected by validation","Posts refused for length or format","Small","A jump: a client bug or an attack"],
+        ["Rate-limited","Posts refused for going too fast","Small, concentrated in bots","Many real users hit it: the limit is too low"],
+        ["Duplicate posts dropped","Retries caught by the idempotency key","Low","Rising: clients are timing out and retrying"],
+        ["Outbox lag","Age of the oldest unpublished event","Seconds at most","Growing: the relay is stuck"]
+      ],
+      fail:"If the spam checker is down, choose per case: let comments through and review them later (good for most posts), or hold them (good for a post under attack). Never lose the text the user typed: keep it in the app and let them retry."
+    },
+    mod:{
+      name:"Moderation",h:206,label:"Inside moderation: trust score, fast rules, classifier, decision, publish, reports, hold queue, human review, action and appeal",
+      summary:"Stop the obvious cheaply, score the rest, and send only the doubtful to people.",
+      nodes:[
+        {id:"trust",x:8,y:34,w:112,h:48,t:"Trust score",sub:"age, history",note:"A new account that posts links is riskier than a five-year-old account with a clean record. The trust score sets how strict the next checks are."},
+        {id:"rules",x:134,y:34,w:112,h:48,t:"Fast rules",sub:"links, repeats",cls:"acc",note:"Cheap checks on the text: block lists of words and domains, too many links, the same text posted many times, a flood of capitals. They cost almost nothing and catch the obvious."},
+        {id:"model",x:260,y:34,w:112,h:48,t:"Classifier",sub:"spam, abuse",cls:"acc",note:"A model that returns a score for spam, abuse, hate or scams. It costs more than rules, so it runs only on what the rules did not settle. It needs regular retraining, because spammers adapt."},
+        {id:"dec",x:386,y:34,w:112,h:48,t:"Decide",sub:"publish or hold",cls:"acc",note:"Low risk is published, high risk is rejected, and the middle is held. The thresholds depend on the trust score and the post: a post under attack gets a stricter line."},
+        {id:"pub",x:512,y:34,w:112,h:48,t:"Publish",sub:"visible to all",note:"Most comments take this path. Some checks may still run just after publishing, and a comment found bad later is removed, so the common case stays fast."},
+        {id:"report",x:512,y:130,w:112,h:48,t:"Reports",sub:"users flag",note:"Any viewer can report a comment. Reports are weighted by how reliable the reporter has been, and many reports on one comment raise its priority. They also teach the classifier."},
+        {id:"hold",x:386,y:130,w:112,h:48,t:"Hold",sub:"author sees it",cls:"acc",note:"A held comment is shown to its author only, who may not know. It waits in a queue for review, so spammers get no quick feedback on what passes."},
+        {id:"rev",x:260,y:130,w:112,h:48,t:"Human review",sub:"queue, tools",cls:"acc",note:"People see the comment, the thread and the author's history, and choose: approve, remove, or remove and act on the account. Queues are ordered by risk and reach."},
+        {id:"act",x:134,y:130,w:112,h:48,t:"Action",sub:"remove, limit",note:"Remove the comment, limit the account, ban it, or let a repeat offender's comments go straight to hold. Legal takedown requests go through the same queue."},
+        {id:"appeal",x:8,y:130,w:112,h:48,t:"Appeal",sub:"second look",note:"Everyone gets wrong answers sometimes. An appeal sends the case to another reviewer, and restored comments feed back to the rules and the model as mistakes."}
+      ],
+      edges:[["trust","rules"],["rules","model"],["model","dec"],["dec","pub"],["dec","hold"],["report","hold"],["hold","rev"],["rev","act"],["act","appeal"]],
+      facts:[
+        "Order the layers by cost: rules cost microseconds, a model costs milliseconds, a person costs minutes. Each layer should settle as much as it safely can.",
+        "Every action is logged with who, when and why, so mistakes can be traced and appeals can be fair."
+      ],
+      steps:[
+        {on:["trust","rules"],msg:"The author's trust score sets how strict the checks are."},
+        {on:["rules","model"],msg:"Cheap rules run first; what they do not settle goes to the classifier."},
+        {on:["model","dec"],msg:"The score is turned into a decision."},
+        {on:["dec","pub"],msg:"Low risk: the comment is published."},
+        {on:["dec","hold"],msg:"Middle risk: the comment is held, visible only to its author."},
+        {on:["report","hold"],msg:"Reports from viewers add comments to the same queue."},
+        {on:["hold","rev"],msg:"A reviewer opens the comment with its thread and the author's history."},
+        {on:["rev","act"],msg:"They approve it, remove it or act on the account."},
+        {on:["act","appeal"],msg:"The author can appeal; another reviewer decides."}
+      ],
+      metrics:[
+        ["Spam caught before view","Spam held or removed before anyone sees it","High and steady","Falling: spammers adapted or the model is stale"],
+        ["False removal rate","Appeals that restore a comment","Low","Rising: the rules or thresholds are too strict"],
+        ["Hold queue age","Age of the oldest comment waiting for review","Minutes to hours, by priority","Growing: not enough reviewers, or a raid"],
+        ["Review time","From held to decided","Meets the target for each priority","Climbing: the queue order or the tools are poor"],
+        ["Reports per 1,000 comments","How often viewers flag comments","Low and steady","A jump: a raid or a gap in the rules"]
+      ],
+      fail:"Moderation is a trade between letting bad comments through and removing good ones, and attackers change tactics. Watch both mistakes, keep an appeal path, and keep the thresholds adjustable, because a post under attack needs a stricter line than a quiet one."
+    },
+    store:{
+      name:"Comments DB",h:206,label:"Inside the comments database: row key, shard, top-level comments, replies, indexes, archive, hot posts, counts, tombstones and replicas",
+      summary:"Keep all comments of a post together, and make both a page and a whole thread a single lookup.",
+      code:"comments(\n  post_id, comment_id,      -- primary key\n  root_id, parent_id,       -- thread\n  author_id, body,\n  created_at, edited_at,\n  status,                   -- visible, held, removed, deleted\n  like_count, reply_count\n)\nINDEX (post_id, root_id, comment_id)\nINDEX (post_id, score, comment_id)    -- for Top",
+      nodes:[
+        {id:"key",x:8,y:34,w:112,h:48,t:"Row key",sub:"post, id",note:"The primary key is (post id, comment id). Comments of one post sit next to each other on disk, ordered by id, which is also the time order."},
+        {id:"shard",x:134,y:34,w:112,h:48,t:"Shard",sub:"by post id",cls:"acc",note:"The post id picks the shard. A page, a thread and a count of one post are all answered by one shard, with no scatter-gather across the cluster."},
+        {id:"top",x:260,y:34,w:112,h:48,t:"Top-level",sub:"root is itself",note:"A top-level comment has no parent, and its root id is its own id. Pages of top-level comments are range reads on the index."},
+        {id:"reply",x:386,y:34,w:112,h:48,t:"Replies",sub:"root, parent",cls:"acc",note:"A reply stores its root (the top-level comment) and its parent (the comment it answers). One query by root returns the whole thread, and the parent is kept for the at-mention and notifications."},
+        {id:"idx",x:512,y:34,w:112,h:48,t:"Indexes",sub:"new, top",note:"Newest-first needs only the primary key order. Top needs an index on a stored score. Each extra index makes writes dearer, so keep few."},
+        {id:"arch",x:8,y:130,w:112,h:48,t:"Archive",sub:"old, cold",note:"Comments on old posts are rarely read. Moving old key ranges to cheaper storage keeps the hot database small, at the cost of a slower first read of an old post."},
+        {id:"hot",x:134,y:130,w:112,h:48,t:"Hot posts",sub:"split, cache",cls:"acc",note:"A viral post sends all its traffic to one shard. Cache its pages hard, split its key range over several shards, or give it a shard of its own."},
+        {id:"count",x:260,y:130,w:112,h:48,t:"Counts",sub:"on the parent",note:"Each top-level comment keeps a reply count, so the page can say View 12 replies without counting. It is updated from events, so it may lag."},
+        {id:"tomb",x:386,y:130,w:112,h:48,t:"Tombstone",sub:"soft delete",note:"A deleted comment stays as a marker, with the body removed. Replies under it keep their place, and the page shows a placeholder. Real erasure runs later, for example for a privacy request."},
+        {id:"repl",x:512,y:130,w:112,h:48,t:"Replicas",sub:"read copies",cls:"acc",note:"Reads go to copies of the shard. A copy can be a moment behind, so the poster's own new comment is added by the app straight away, and the poster's reads can go to the primary for a few seconds."}
+      ],
+      edges:[["key","shard"],["shard","top"],["top","reply"],["reply","idx"],["shard","hot"],["top","count"],["reply","tomb"],["idx","repl"],["key","arch"]],
+      facts:[
+        "A thread is stored as rows, not nesting. Four ways to model a tree: an adjacency list (parent id only: simple, but deep trees need recursive queries), a materialized path (a path such as 1/5/9: a subtree is a prefix scan, but moving a branch is costly), a closure table (every ancestor pair: fast both ways, many more rows) and two levels (root id plus parent id: one query per thread, replies flattened).",
+        "Most products choose two levels, because it makes paging simple and the page easy to read."
+      ],
+      steps:[
+        {on:["key","shard"],msg:"A comment's key starts with its post id."},
+        {on:["shard","top"],msg:"The post id picks one shard; top-level comments are range reads there."},
+        {on:["top","reply"],msg:"Replies point to their root, so a whole thread is one query."},
+        {on:["reply","idx"],msg:"Indexes serve newest-first and, with a stored score, top."},
+        {on:["top","count"],msg:"The reply count is kept on the top-level comment."},
+        {on:["reply","tomb"],msg:"Deleting leaves a tombstone so replies keep their place."},
+        {on:["idx","repl"],msg:"Reads are served by replicas of the shard."},
+        {on:["shard","hot"],msg:"A viral post is cached, split or moved to its own shard."},
+        {on:["key","arch"],msg:"Old key ranges move to cold storage."}
+      ],
+      metrics:[
+        ["Shard load skew","Busiest shard against the average","Close to 1","One shard far above the rest: a viral post"],
+        ["Query latency p95","A page or a thread read","Milliseconds","Climbing: a missing index or a hot shard"],
+        ["Replica lag","How far a copy is behind","Under a second","Seconds: reads show old data"],
+        ["Storage growth","Gigabytes a day","Matches the posting rate","A jump: spam or a bug writing extra rows"],
+        ["Tombstone share","Deleted rows over all rows","Small","Large: erasure jobs are behind"]
+      ],
+      fail:"The shard key decides what is cheap and what is hot. Sharding by post makes pages cheap and viral posts hot; sharding by comment id would spread the load but make every page touch every shard. Choose the first and handle hot posts with cache and splitting."
+    },
+    rank:{
+      name:"Ranker",h:206,label:"Inside the ranker: candidates, signals, score, personalization, pinning, demotion, order cache, paging, sort mode and new comments",
+      summary:"Order the comments so that good ones rise, without letting early or lone votes decide everything.",
+      nodes:[
+        {id:"cand",x:8,y:34,w:112,h:48,t:"Candidates",sub:"load a window",note:"Rank a window such as the newest few thousand and the top-scoring few hundred, not every comment of a huge post."},
+        {id:"sig",x:134,y:34,w:112,h:48,t:"Signals",sub:"votes, age, you",cls:"acc",note:"Up and down votes, replies, the age of the comment, whether the creator replied, and sometimes what the viewer follows. Counts come from the counters, so they can lag a little."},
+        {id:"score",x:260,y:34,w:112,h:48,t:"Score",sub:"Wilson, hot",cls:"acc",note:"The classic fix for raw likes: the lower bound of a confidence interval on the share of up votes (Wilson). A comment with 1 up and 0 down scores low; one with 90 up and 10 down scores high. Open the ranking lab to try it."},
+        {id:"pers",x:386,y:34,w:112,h:48,t:"Personalize",sub:"who you follow",note:"Real products often blend in what is relevant to the viewer: people they follow, their language. It makes the order differ per viewer, so it is applied late and the base order is cached."},
+        {id:"pin",x:512,y:34,w:112,h:48,t:"Pin, boost",sub:"creator pick",note:"The creator can pin or heart a comment. Pinned comments go first regardless of score."},
+        {id:"dem",x:512,y:130,w:112,h:48,t:"Demote",sub:"reported, spam",note:"Held, heavily reported or low-trust comments are pushed down or collapsed, before they reach the top and get shown to everyone."},
+        {id:"cache",x:386,y:130,w:112,h:48,t:"Order cache",sub:"refresh in secs",cls:"acc",note:"The ordered ids are cached for a short time under a snapshot id. Re-ranking on every page request would be slow, and a changing order would repeat or skip comments between pages."},
+        {id:"page",x:260,y:130,w:112,h:48,t:"Cut a page",sub:"cursor, size",note:"Takes the next few comments after the cursor. For Top the cursor is the pair (score, id) plus the snapshot id; for Newest it is just the id."},
+        {id:"sort",x:134,y:130,w:112,h:48,t:"Sort mode",sub:"top or newest",note:"The viewer picks Top or Newest. Newest skips scoring and reads the id order straight from the index, which is the cheapest path."},
+        {id:"cold",x:8,y:130,w:112,h:48,t:"New comment",sub:"gets a chance",note:"A brand-new comment has no votes, so any score puts it last. Some systems reserve a few slots for fresh comments, so good new ones can be found and collect their first votes."}
+      ],
+      edges:[["cand","sig"],["sig","score"],["score","pers"],["pers","pin"],["pin","dem"],["dem","cache"],["cache","page"],["sort","score"],["cold","sig"]],
+      facts:[
+        "Net votes (up minus down) favour old comments, which had more time to collect votes. Percent up favours a comment with one lone like. Wilson lower bound asks how sure we are, and fixes both. A hot score adds time decay so fresh comments get seen.",
+        "Wilson lower bound = (p + z&sup2;/2n &minus; z&middot;sqrt(p(1&minus;p)/n + z&sup2;/4n&sup2;)) / (1 + z&sup2;/n), where p is the share of up votes, n the number of votes and z is 1.96 for 95% confidence."
+      ],
+      steps:[
+        {on:["cand","sig"],msg:"A window of candidate comments is loaded with their signals."},
+        {on:["sig","score"],msg:"Each comment gets a score from its votes and age."},
+        {on:["score","pers"],msg:"The order may be adjusted for what is relevant to this viewer."},
+        {on:["pers","pin"],msg:"Comments pinned by the creator go first."},
+        {on:["pin","dem"],msg:"Reported or low-trust comments are pushed down."},
+        {on:["dem","cache"],msg:"The ordered ids are cached for a short time under a snapshot id."},
+        {on:["cache","page"],msg:"The next page is cut after the viewer's cursor."},
+        {on:["sort","score"],msg:"Newest skips scoring; Top uses the score."},
+        {on:["cold","sig"],msg:"Fresh comments get a few slots so they can earn their first votes."}
+      ],
+      metrics:[
+        ["Rank compute time","Time to order a window","Milliseconds","Climbing: windows too big, or no order cache"],
+        ["Order cache hit rate","Pages cut from a cached order","High","Falling: lifetime too short or too many posts"],
+        ["Top comment engagement","Replies and likes on the top comments shown","Stable or rising","Falling: the order stopped surfacing good comments"],
+        ["Time to first vote","How long a new comment waits for a vote","Short","Long: fresh comments get no exposure"],
+        ["Sort mode split","Share of viewers using Top and Newest","Steady","A shift: viewers distrust the Top order"]
+      ],
+      fail:"A ranking can quietly reward the wrong things: early comments, loud ones or coordinated votes. Use confidence rather than raw counts, demote reported and low-trust comments before they rise, and watch whether the top comments still look good to people."
+    },
+    read:{
+      name:"Read service",h:206,label:"Inside the read path: request, edge cache, read service, page cache, id list, hydration, profiles, counts, viewer votes and response",
+      summary:"Find the ids, fetch what is needed for them in batches, and send one page back with a cursor.",
+      nodes:[
+        {id:"req",x:8,y:34,w:112,h:48,t:"Request",sub:"post, cursor",note:"What the app asks for: the post, the sort order, a page size and, after the first page, the cursor from the previous page. Opening a thread asks for the replies of one root."},
+        {id:"edge",x:134,y:34,w:112,h:48,t:"Edge",sub:"page 1, seconds",cls:"acc",note:"For logged-out viewers the first page of a very busy post can be cached at the CDN for a few seconds, so millions of views share one fetch. Pages with personal data (your votes) are separate requests. See <a href='#sd-v-cdn'>the CDN</a>."},
+        {id:"gw",x:260,y:34,w:112,h:48,t:"Read service",sub:"stateless",note:"A stateless service that any of many copies can answer. It owns the page logic, so the app stays simple."},
+        {id:"cache",x:386,y:34,w:112,h:48,t:"Page cache",sub:"Redis lists",cls:"acc",note:"Sorted ids for the first pages of popular posts, kept for seconds under a snapshot id. Most reads end here and never touch the database."},
+        {id:"ids",x:512,y:34,w:112,h:48,t:"Id list",sub:"sorted ids",cls:"acc",note:"A page is first a list of ids. On a cache miss the list is read from the database by cursor (an index seek, not a scan), and the cache is filled."},
+        {id:"hyd",x:512,y:130,w:112,h:48,t:"Hydrate",sub:"batch get",cls:"acc",note:"Turn ids into content with batch lookups: one call for 20 bodies, not 20 calls. Failures in one source should not fail the whole page."},
+        {id:"prof",x:386,y:130,w:112,h:48,t:"Profiles",sub:"name, avatar",note:"Author names and avatar links, from a profile cache. The avatar images themselves are served by a CDN, not by the comment service."},
+        {id:"cnt",x:260,y:130,w:112,h:48,t:"Counts",sub:"likes, replies",note:"Like counts and reply counts from the counter store. They may be a few seconds old, and that is fine."},
+        {id:"viewer",x:134,y:130,w:112,h:48,t:"Your votes",sub:"liked by you",note:"Which of these comments you have liked or disliked, so the heart can be filled. This part is personal, so it is never cached for everyone."},
+        {id:"resp",x:8,y:130,w:112,h:48,t:"Response",sub:"page + cursor",cls:"acc",note:"The page of comments, plus a cursor naming where the next page starts, or none when it was the last page. The app keeps the cursor and sends it back to load more."}
+      ],
+      edges:[["req","edge"],["edge","gw"],["gw","cache"],["cache","ids"],["ids","hyd"],["hyd","prof"],["prof","cnt"],["cnt","viewer"],["viewer","resp"]],
+      facts:[
+        "Reading is the hot path: example figures of 100 reads for each write mean about 116,000 page reads a second for 100 million comments a day. A cache and a CDN are what make that cheap.",
+        "Return fewer comments sooner: a page of 20 plus a cursor beats one huge response."
+      ],
+      steps:[
+        {on:["req","edge"],msg:"The request goes through the CDN, which may answer a logged-out first page."},
+        {on:["edge","gw"],msg:"Otherwise it reaches any copy of the read service."},
+        {on:["gw","cache"],msg:"The service asks the page cache for the sorted ids."},
+        {on:["cache","ids"],msg:"A hit gives the ids at once; a miss reads them from the database by cursor."},
+        {on:["ids","hyd"],msg:"The ids are hydrated with batch lookups."},
+        {on:["hyd","prof"],msg:"Author names and avatar links are added."},
+        {on:["prof","cnt"],msg:"Like and reply counts are added."},
+        {on:["cnt","viewer"],msg:"The viewer's own votes are added; this part is not shared."},
+        {on:["viewer","resp"],msg:"The page returns with a cursor for the next one."}
+      ],
+      metrics:[
+        ["Page load p95","Time to return a page","Under a few hundred milliseconds","Climbing: cache misses or a slow source in hydration"],
+        ["Cache hit rate","Pages answered from memory","High for busy posts","Falling: lifetime too short, or the cache is evicting"],
+        ["CDN hit rate","Requests answered at the edge","High for static; some for page 1","Low: caching rules are wrong"],
+        ["Hydration fan-out","Backend calls per page","A handful of batch calls","Many calls: something is fetched one by one"],
+        ["Partial pages","Pages returned with a missing part","Rare","Rising: a dependency is failing"]
+      ],
+      fail:"If a helper such as the profile cache or the counter store is slow, do not fail the page: show the comments with a default avatar or an old count. A page with some stale numbers is far better than no page."
+    },
+    counts:{
+      name:"Counters and events",h:206,label:"Inside the counters: like click, one per user, event log, aggregate, counter store, hot comment, display, reconcile, notify and search index",
+      summary:"Count likes and replies without letting a viral comment turn one row into a bottleneck.",
+      nodes:[
+        {id:"like",x:8,y:34,w:112,h:48,t:"Like click",sub:"user action",note:"A person likes, unlikes or dislikes a comment. The app updates the heart straight away and tells the server in the background."},
+        {id:"dedupe",x:134,y:34,w:112,h:48,t:"One per user",sub:"unique set",cls:"acc",note:"A set of (comment id, user id) pairs makes sure one person counts once, and lets unlike work. This set is the source of truth; the counts are derived from it."},
+        {id:"ev",x:260,y:34,w:112,h:48,t:"Event log",sub:"Kafka",cls:"acc",note:"Each change is appended to a durable log, partitioned by comment id. Consumers read it at their own pace, and a slow consumer never slows the click."},
+        {id:"agg",x:386,y:34,w:112,h:48,t:"Aggregate",sub:"batch per id",cls:"acc",note:"A consumer adds up the likes of each comment for a second or so and writes one update. 1,000 likes a second on one comment becomes one write a second."},
+        {id:"store",x:512,y:34,w:112,h:48,t:"Counters",sub:"sharded",cls:"acc",note:"A fast key-value store of counts. They are eventually consistent: a count may be a few seconds behind the set of likes."},
+        {id:"hot",x:512,y:130,w:112,h:48,t:"Hot comment",sub:"split counter",cls:"acc",note:"A viral comment's counter is split into, say, 16 sub-counters. Each update picks one at random, and a read sums them. That spreads the writes over several rows."},
+        {id:"disp",x:386,y:130,w:112,h:48,t:"Display",sub:"1.2K, rounded",note:"Large counts are shown rounded, so a few seconds of lag are invisible. Exact numbers matter only for small counts, where lag is rare."},
+        {id:"notify",x:260,y:130,w:112,h:48,t:"Notify",sub:"reply, mention",note:"A consumer tells the author of the comment being answered, and anyone mentioned, using <a href='#sd-notify'>push notifications</a>. It batches many likes into one message (&ldquo;12 people liked your comment&rdquo;)."},
+        {id:"idx",x:134,y:130,w:112,h:48,t:"Search",sub:"text index",note:"Another consumer adds new comments to a search index, so a creator can search their comments or moderators can find all comments with a phrase."},
+        {id:"recon",x:8,y:130,w:112,h:48,t:"Reconcile",sub:"recount, fix",note:"A background job recounts from the set of likes and corrects any counter that drifted, for example after a lost event or a restart."}
+      ],
+      edges:[["like","dedupe"],["dedupe","ev"],["ev","agg"],["agg","store"],["store","hot"],["hot","disp"],["ev","notify"],["ev","idx"],["recon","dedupe"]],
+      facts:[
+        "Likes are far more frequent than comments: with example figures of 1 billion likes a day that is about 11,600 a second, and far more at a peak or on one viral comment.",
+        "The set of who liked is exact; the count is a cache of it. If they disagree, the set wins."
+      ],
+      steps:[
+        {on:["like","dedupe"],msg:"The like is recorded once per user in the set."},
+        {on:["dedupe","ev"],msg:"A like event is appended to the log."},
+        {on:["ev","agg"],msg:"The aggregator adds up each comment's likes for a second."},
+        {on:["agg","store"],msg:"One batched update is written to the counter."},
+        {on:["store","hot"],msg:"A viral comment's counter is split into sub-counters."},
+        {on:["hot","disp"],msg:"The page shows the sum, rounded."},
+        {on:["ev","notify"],msg:"The author is told about the replies and likes."},
+        {on:["ev","idx"],msg:"New comments are added to the search index."},
+        {on:["recon","dedupe"],msg:"A job recounts from the set and corrects drift."}
+      ],
+      metrics:[
+        ["Counter lag","Delay from a like to the shown count","Seconds","Minutes: the log or aggregator is behind"],
+        ["Event log lag","Oldest unread event per consumer","Seconds","Growing: a consumer is slow or stuck"],
+        ["Hot counter writes","Writes per second on the busiest counter","Within one shard's limit","Near the limit: split the counter further"],
+        ["Drift found by reconcile","Counters corrected per run","Rare, tiny","Many: events are being lost"],
+        ["Duplicate likes rejected","Repeat likes stopped by the set","Low","A jump: a bot or a client bug"]
+      ],
+      fail:"Counts are approximate by design. If the event log lags, likes show up late but are not lost, because the set is exact. If a counter drifts, the reconcile job fixes it. Never let a counter block a comment from being posted or shown."
+    }
+  }
+};
+
+/* ---- Comments labs: the drill-down, the ranking lab, the paging lab ---- */
+LABS.comments=function(el){lxDrill(el,DRILL.comments)};
+
+/* Ranking lab: six comments, five ways to order them */
+LABS.ranklab=function(el){
+  var BASE=[
+    {id:"A",up:1,down:0,age:1},{id:"B",up:90,down:10,age:30},{id:"C",up:3,down:40,age:5},
+    {id:"D",up:45,down:2,age:12},{id:"E",up:400,down:200,age:48},{id:"F",up:8,down:0,age:0.5}
+  ];
+  var M={new:"Newest",net:"Net votes",pct:"Percent up",wil:"Wilson (best)",hot:"Hot"};
+  var MK=Object.keys(M);
+  var st={m:"wil",cs:BASE.map(function(c){return {id:c.id,up:c.up,down:c.down,age:c.age}})};
+  el.innerHTML='<div class="lbtns" role="group" aria-label="Ranking method">'
+    +MK.map(function(k){return '<button type="button" data-m="'+k+'" aria-pressed="'+(k===st.m)+'">'+M[k]+'</button>'}).join("")+'</div>'
+    +'<div class="lbtns" role="group" aria-label="Add votes">'
+    +st.cs.map(function(c){return '<button type="button" data-c="'+c.id+'" data-d="up" aria-label="Add 5 up votes to comment '+c.id+'">'+c.id+' +5 up</button><button type="button" data-c="'+c.id+'" data-d="down" aria-label="Add 5 down votes to comment '+c.id+'">'+c.id+' +5 down</button>'}).join("")
+    +'<button type="button" data-reset="1">Reset votes</button></div>'
+    +'<div class="lscroll"><div class="ltl"></div></div><p class="lk"></p>'
+    +'<ul class="lstat"></ul><div class="lcmp"></div><p class="lsay"></p>';
+  function wilson(up,down){
+    var n=up+down;if(n===0) return 0;
+    var z=1.96,p=up/n,z2=z*z;
+    return (p+z2/(2*n)-z*Math.sqrt(p*(1-p)/n+z2/(4*n*n)))/(1+z2/n);
+  }
+  function score(m,c){
+    var net=c.up-c.down,n=c.up+c.down;
+    if(m==="new") return -c.age;
+    if(m==="net") return net;
+    if(m==="pct") return n?c.up/n:0;
+    if(m==="wil") return wilson(c.up,c.down);
+    return (net>0?1:(net<0?-1:0))*Math.log10(Math.max(Math.abs(net),1))-c.age/12.5;
+  }
+  /* best first: score high, then newer, then id */
+  function order(m,cs){
+    return cs.slice().sort(function(a,b){
+      var d=score(m,b)-score(m,a);
+      if(Math.abs(d)>1e-12) return d;
+      if(a.age!==b.age) return a.age-b.age;
+      return a.id<b.id?-1:1;
+    });
+  }
+  function fmt(m,c){
+    var s=score(m,c);
+    if(m==="new") return c.age+" h old";
+    if(m==="net") return (s>0?"+":"")+s;
+    if(m==="pct") return Math.round(s*100)+"%";
+    return (Math.round(s*1000)/1000).toFixed(3);
+  }
+  function draw(){
+    var ord=order(st.m,st.cs),i,s="";
+    var sc=ord.map(function(c){return score(st.m,c)}),mn=Math.min.apply(null,sc),mx=Math.max.apply(null,sc);
+    s+=T(10,14,"Order by: "+M[st.m]+" (best at the top)","b");
+    ord.forEach(function(c,i){
+      var y=26+i*26,w=mx===mn?260:20+(sc[i]-mn)/(mx-mn)*240;
+      s+=T(10,y+15,String(i+1),"b")+T(34,y+15,c.id,"b");
+      s+=T(60,y+15,c.up+" up, "+c.down+" down, "+c.age+" h","s");
+      s+='<rect x="250" y="'+(y+2)+'" width="'+w.toFixed(1)+'" height="16" rx="3" style="fill:var(--accent);fill-opacity:.7"/>';
+      s+=T(630,y+15,fmt(st.m,c),"s","end");
+    });
+    el.querySelector(".ltl").innerHTML='<svg viewBox="0 0 640 190" role="img" aria-label="Six comments ordered by '+M[st.m]+'">'+s+'</svg>';
+    el.querySelector(".lk").textContent="Each bar is the comment's score under the chosen method, longest is best. The +5 buttons add votes so you can watch the order change. Votes are examples, and the Hot score here is a simplified version.";
+    var top=ord[0],A=st.cs[0],W=wilson(A.up,A.down);
+    var li='<li>Top comment: <b>'+top.id+'</b> ('+top.up+' up, '+top.down+' down, '+top.age+' h old)</li>'
+      +'<li>Comment A has <b>'+A.up+'</b> up and <b>'+A.down+'</b> down: percent up <b>'+(A.up+A.down?Math.round(100*A.up/(A.up+A.down)):0)+'%</b>, Wilson score <b>'+(Math.round(W*1000)/1000).toFixed(3)+'</b></li>';
+    el.querySelector(".lstat").innerHTML=li;
+    var tb='<div class="lscroll"><table class="ltab"><thead><tr><th>Comment</th>'+MK.map(function(k){return '<th>'+M[k]+'</th>'}).join("")+'</tr></thead><tbody>';
+    var rk={};MK.forEach(function(k){rk[k]=order(k,st.cs).map(function(c){return c.id})});
+    st.cs.forEach(function(c){
+      tb+='<tr'+(c.id===top.id?' class="on"':'')+'><td>'+c.id+' ('+c.up+'/'+c.down+', '+c.age+' h)</td>'+MK.map(function(k){return '<td class="v">'+(rk[k].indexOf(c.id)+1)+'</td>'}).join("")+'</tr>';
+    });
+    el.querySelector(".lcmp").innerHTML=tb+'</tbody></table></div>';
+    var say={
+      new:"Newest ignores the votes entirely. It is cheap, because it is just the id order, and fair to new comments, but a great comment sinks under the latest joke or spam as soon as people keep posting.",
+      net:"Net votes (up minus down) favour old comments, which had longer to collect votes, and a comment with many votes both ways looks the same as one nobody has voted on. Comment E has 400 up and 200 down and still beats D, which is 45 up and 2 down.",
+      pct:"Percent up looks fair but puts a comment with a single like (A, 1 up and 0 down) at the very top, ahead of B with 90 up and 10 down. With few votes the percentage tells you almost nothing.",
+      wil:"The Wilson score asks how sure we are about the share of up votes. A has 1 vote, so the lower bound is low; D (45 up, 2 down) and B (90 up, 10 down) rise because many votes back them. Click +5 up on A to watch its score climb slowly as the evidence grows.",
+      hot:"Hot adds time decay: the score is the size of the net votes on a log scale, minus the age divided by 12.5 hours. Fresh comments get their moment and old ones fade, but the best old comment also sinks, so it suits a feed more than a long discussion."
+    }[st.m];
+    el.querySelector(".lsay").textContent=say+" Real systems add more signals, such as replies, reports and the creator's reaction.";
+  }
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b||!el.contains(b)) return;
+    if(b.hasAttribute("data-m")){st.m=b.getAttribute("data-m");lxPress(el,"[data-m]",b);draw();return}
+    if(b.hasAttribute("data-reset")){st.cs=BASE.map(function(c){return {id:c.id,up:c.up,down:c.down,age:c.age}});draw();return}
+    if(b.hasAttribute("data-c")){
+      var id=b.getAttribute("data-c"),d=b.getAttribute("data-d");
+      st.cs.forEach(function(c){if(c.id===id){if(d==="up") c.up+=5;else c.down+=5}});
+      draw();
+    }
+  });
+  el.__api={score:score,order:order,st:st,draw:draw,wilson:wilson};
+  draw();
+};
+
+/* Paging lab: offset pages drift when the list changes, cursor pages do not */
+LABS.pagelab=function(el){
+  var PS=5,TOP0=40;
+  var MODES={offset:"Offset paging",cursor:"Cursor paging"};
+  var st;
+  function fresh(mode){
+    var l=[],i;for(i=TOP0;i>=1;i--) l.push(i);
+    return {mode:mode,list:l,seen:[],off:0,cur:null,top:TOP0,lastReq:"",log:"Press Load more to read the first page."};
+  }
+  st=fresh("offset");
+  el.innerHTML='<div class="lbtns" role="group" aria-label="Paging method">'
+    +Object.keys(MODES).map(function(k){return '<button type="button" data-mode="'+k+'" aria-pressed="'+(k===st.mode)+'">'+MODES[k]+'</button>'}).join("")+'</div>'
+    +'<div class="lbtns" role="group" aria-label="Actions">'
+    +'<button type="button" data-act="more">Load more</button>'
+    +'<button type="button" data-act="new">+3 new comments arrive</button>'
+    +'<button type="button" data-act="del">Delete one already read</button>'
+    +'<button type="button" data-act="reset">Reset</button></div>'
+    +'<div class="lscroll"><div class="ltl"></div></div><p class="lk"></p>'
+    +'<ul class="lstat"></ul><p class="lsay"></p>';
+  function more(){
+    var page,r;
+    if(st.mode==="offset"){
+      r="GET /comments?offset="+st.off+"&limit="+PS;
+      page=st.list.slice(st.off,st.off+PS);
+      st.off+=page.length;
+    }else{
+      r="GET /comments?after="+(st.cur===null?"none":st.cur)+"&limit="+PS;
+      page=st.list.filter(function(id){return st.cur===null||id<st.cur}).slice(0,PS);
+      if(page.length) st.cur=page[page.length-1];
+    }
+    st.lastReq=r;
+    if(!page.length){st.log="No more comments: the end of the list.";return}
+    page.forEach(function(id){st.seen.push(id)});
+    st.log="Loaded "+page.length+" comments.";
+  }
+  function newc(){
+    var k;for(k=0;k<3;k++){st.top++;st.list.unshift(st.top)}
+    st.log="3 new comments arrived at the top (ids "+(st.top-2)+" to "+st.top+").";
+  }
+  function del(){
+    /* delete the most recently read comment that still exists */
+    var i,id=null;
+    for(i=st.seen.length-1;i>=0;i--){if(st.list.indexOf(st.seen[i])>=0){id=st.seen[i];break}}
+    if(id===null){st.log="Nothing read yet, so nothing to delete.";return}
+    st.list.splice(st.list.indexOf(id),1);
+    st.log="Comment "+id+" was deleted after being read.";
+  }
+  function stats(){
+    var seenSet={},dups=0,i;
+    st.seen.forEach(function(id){if(seenSet[id]) dups++;else seenSet[id]=1});
+    var minSeen=st.seen.length?Math.min.apply(null,st.seen):null,missed=[];
+    if(minSeen!==null) st.list.forEach(function(id){if(id<=TOP0&&id>=minSeen&&!seenSet[id]) missed.push(id)});
+    missed.sort(function(a,b){return b-a});
+    return {dups:dups,missed:missed,shown:st.seen.length};
+  }
+  function draw(){
+    var S=stats(),s="",i,per=20,pitch=30,rows=Math.max(1,Math.ceil(st.seen.length/per)),seenSet={};
+    s+=T(10,14,"Shown to the reader, in order (newest ids are largest)","b");
+    st.seen.forEach(function(id,k){
+      var dup=!!seenSet[id];seenSet[id]=1;
+      var x=10+(k%per)*pitch,y=24+Math.floor(k/per)*28;
+      s+='<rect class="nd'+(dup?' bad':' ok')+'" x="'+x+'" y="'+y+'" width="28" height="22" rx="4"/>'+T(x+14,y+15,String(id),"s","middle");
+    });
+    var y2=24+rows*28+14;
+    if(!st.seen.length) s+=T(10,40,"nothing loaded yet","s");
+    if(S.missed.length){
+      s+=T(10,y2,"Skipped: never shown, but now sitting above the next page","b");
+      S.missed.slice(0,per).forEach(function(id,k){
+        s+='<rect class="nd bad az" x="'+(10+k*pitch)+'" y="'+(y2+8)+'" width="28" height="22" rx="4"/>'+T(10+k*pitch+14,y2+23,String(id),"s","middle");
+      });
+      y2+=44;
+    }
+    var H=Math.max(70,y2+8);
+    el.querySelector(".ltl").innerHTML='<svg viewBox="0 0 640 '+H+'" role="img" aria-label="Comment ids shown so far, with duplicates and skipped comments highlighted">'+s+'</svg>';
+    el.querySelector(".lk").textContent="Green boxes are comments shown once, red boxes are repeats. Dashed red boxes are comments that were never shown. A page holds "+PS+" comments; the list starts with 40 comments, newest first.";
+    var li='<li>Method: <b>'+MODES[st.mode]+'</b>'+(st.lastReq?'; last request <b>'+st.lastReq+'</b>':'')+'</li>'
+      +'<li>Shown: <b>'+S.shown+'</b>; repeated: <b>'+S.dups+'</b>; skipped: <b>'+S.missed.length+'</b></li>'
+      +'<li>'+st.log+'</li>';
+    el.querySelector(".lstat").innerHTML=li;
+    var say;
+    if(st.mode==="offset") say="Offset paging says skip this many and give me the next five. If three new comments arrive, everything moves down by three, so the next page repeats three comments the reader already saw. If a comment already read is deleted, everything moves up, and the next page skips one. The database also has to count past all the skipped rows, so deep pages get slower.";
+    else say="Cursor paging says give me the five after this id. The id never moves when comments are added or deleted, so there are no repeats and nothing is skipped, and the database seeks straight to the id using an index, so every page costs the same. New comments are fetched separately by asking for those newer than the first id. Real cursors also carry the sort key, and for Top order a snapshot id as well.";
+    el.querySelector(".lsay").textContent=say;
+  }
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b||!el.contains(b)) return;
+    if(b.hasAttribute("data-mode")){
+      var m=b.getAttribute("data-mode");st=fresh(m);lxPress(el,"[data-mode]",b);api.st=st;draw();return;
+    }
+    var a=b.getAttribute("data-act");
+    if(a==="more") more();else if(a==="new") newc();else if(a==="del") del();else if(a==="reset") {st=fresh(st.mode);api.st=st}
+    draw();
+  });
+  var api={st:st,more:more,newc:newc,del:del,stats:stats,draw:draw};
+  api.reset=function(m){st=fresh(m||st.mode);api.st=st;draw()};
+  el.__api=api;
+  api.more=function(){more();draw()};api.newc=function(){newc();draw()};api.del=function(){del();draw()};
   draw();
 };
 
