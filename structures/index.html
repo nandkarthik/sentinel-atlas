@@ -180,9 +180,9 @@ td code{font-family:var(--font-mono);font-size:.85em;background:var(--code-bg);p
 .vctl[hidden]{display:none}
 .vctl input[type=range]{flex:1 1 140px;min-width:100px;accent-color:var(--accent)}
 .vctl .vstep{min-width:7.5em;font-variant-numeric:tabular-nums;text-align:right}
-.lab button,.vctl button{font-family:var(--font-mono);font-size:.76rem;line-height:1.2;border:1px solid var(--line);background:transparent;color:var(--ink);padding:.35rem .75rem;border-radius:99px;cursor:pointer;min-height:32px}
-.lab button:hover,.vctl button:hover{border-color:var(--accent)}
-.lab button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.lab button,.vctl button,.ltabs button{font-family:var(--font-mono);font-size:.76rem;line-height:1.2;border:1px solid var(--line);background:transparent;color:var(--ink);padding:.35rem .75rem;border-radius:99px;cursor:pointer;min-height:32px}
+.lab button:hover,.vctl button:hover,.ltabs button:hover{border-color:var(--accent)}
+.lab button[aria-pressed="true"],.ltabs button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .lab button:disabled{opacity:.45;cursor:not-allowed;border-color:var(--line)}
 .lab :focus-visible,.vctl :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* drill-down explorer */
@@ -207,7 +207,7 @@ td code{font-family:var(--font-mono);font-size:.85em;background:var(--code-bg);p
 .lab .tx.s{font-size:11px}
 .lab svg{display:block;width:100%;height:auto}
 .lbtns{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem}
-.ltabs{margin:.9rem 0 .6rem}
+.ltabs{margin:.9rem .85rem .6rem}
 .lpanel[hidden]{display:none}
 :where(#main) a{color:var(--accent);text-decoration-color:var(--accent-soft);text-underline-offset:2px}:where(#main) a:hover{text-decoration-color:var(--accent)}
 .lsep{width:1px;align-self:stretch;background:var(--line);margin:0 .3rem}
