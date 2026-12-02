@@ -4345,9 +4345,12 @@ var DOCS=[
     table(["Algorithm","How it picks","Notes"],[
       ["Round robin","Next server in turn","Simple; assumes equal servers and equal requests"],
       ["Weighted round robin","Bigger servers get more turns","Mixed server sizes"],
-      ["Least connections","Server with fewest open connections","Good when requests vary in length"],
-      ["IP / key hash","Hash of client IP or key","Same client hits the same server (sticky)"],
-      ["Consistent hashing","Hash ring (see Data structures)","Few keys move when servers change; used for caches and shards"]
+      ["Least connections","Server with fewest open connections","Good when requests vary in length (WebSockets, uploads)"],
+      ["Least response time","Fastest recent responder","Latency-sensitive services"],
+      ["Power of two choices","Pick two at random, send to the less loaded","Many balancers, no shared state; nearly as good as global least-loaded"],
+      ["IP / key hash","Hash of client IP or key","Same client hits the same server (sticky): session affinity or local caches"],
+      ["Consistent hashing","Hash ring (see Data structures)","Few keys move when servers change; used for caches and shards"],
+      ["Rendezvous (HRW) hashing","Pick the node with the highest hash(key, node)","Same goal as the ring, simpler, no virtual nodes"]
     ])],
   ["Where caching happens",
     ul([
@@ -4367,10 +4370,12 @@ var DOCS=[
   ["Eviction and expiry",
     table(["Policy","Evicts","Note"],[
       ["LRU","Least recently used","The usual default"],
-      ["LFU","Least frequently used","Keeps long-term popular items"],
+      ["LFU","Least frequently used","Keeps long-term popular items; slower to adapt"],
+      ["TinyLFU / W-TinyLFU","Frequency sketch + small LRU window","Best hit rates (Caffeine library)"],
       ["FIFO","Oldest inserted","Simple, rarely best"],
-      ["TTL","Anything older than a set time","Bounds staleness; combine with the others"]
-    ])],
+      ["TTL","Anything older than a set time","Bounds staleness; combine with the others"],
+      ["Random","Any entry","Cheap; Redis samples a few keys (approximated LRU)"]
+    ])+'<p>LRU is a hash map plus a doubly linked list, so every get and put is O(1). The <a href="#lab-lru">LRU vs LFU lab</a> runs both on the same sequence.</p>'],
   ["Common cache problems and fixes",
     table(["Problem","What happens","Fix"],[
       ["Stampede (thundering herd)","A hot key expires and thousands of requests hit the DB at once","Lock so one request refills it; refresh before expiry; add jitter to TTLs"],
@@ -4516,21 +4521,9 @@ var DOCS=[
       ["Use","Public APIs","Internal service-to-service","Many client types with varied needs"]
     ])],
   ["Getting updates to the client",
-    table(["Technique","How","Use"],[
-      ["Polling","Client asks every few seconds","Simplest; wasteful"],
-      ["Long polling","Server holds the request until data exists","Near-real-time without special support"],
-      ["Server-Sent Events (SSE)","One-way server → client stream over HTTP","Live feeds, notifications"],
-      ["WebSocket","Two-way persistent connection","Chat, games, collaboration"],
-      ["Push notification","APNs / FCM wakes a closed app","Mobile alerts"]
-    ])+'<p>WebSocket servers hold open connections, so they are stateful. Use a load balancer that supports them and a pub/sub layer (Redis, Kafka) so any server can reach any user.</p>'],
+    '<p>Polling, long polling, SSE, WebSocket, WebRTC and push are compared on <a href="#sd-net">Protocols &amp; multiplexing</a>. WebSocket servers are stateful, so they need a pub/sub layer (Redis, Kafka) behind them.</p>'],
   ["Authentication and authorization",
-    table(["Method","Idea","Trade-off"],[
-      ["Session cookie","Server stores the session; browser holds an ID","Easy to revoke; needs a shared session store"],
-      ["JWT","Signed token the client sends; server needs no lookup","Stateless; hard to revoke before it expires; keep it short-lived"],
-      ["OAuth 2.0","Delegated access: &ldquo;let this app act for me&rdquo;","Authorization, not login by itself"],
-      ["OpenID Connect","Login layer on top of OAuth 2.0","The &ldquo;Sign in with Google&rdquo; style"],
-      ["API keys","Static secret per client","Simple; rotate and rate-limit them"]
-    ])+'<p>Authentication proves who you are. Authorization decides what you may do.</p>'],
+    '<p>Authentication proves who you are; authorization decides what you may do. Session cookies vs JWT, OAuth 2.0, OpenID Connect, passkeys and API keys are on <a href="#sd-auth">Authentication &amp; JWT</a>, with an animation of a login.</p>'],
   ["Pagination",
     table(["Style","How","Note"],[
       ["Offset / limit","<code>?offset=100&amp;limit=20</code>","Simple; slow on deep pages; duplicates or skips when data changes"],
@@ -4559,16 +4552,14 @@ var DOCS=[
     table(["Pattern","What it does"],[
       ["Circuit breaker","After repeated failures, stop calling the dependency (open), then probe (half-open) before closing again"],
       ["Bulkhead","Separate resource pools per dependency, so one slow service cannot use up every thread"],
-      ["Load shedding","Reject low-priority requests when overloaded, to keep the important ones working"],
+      ["Load shedding","Drop the lowest-priority requests first when overloaded, to keep the important ones working"],
+      ["Backpressure","Slow or stop producers when consumers fall behind"],
+      ["Request hedging","Send a second request if the first is slow; take the first answer (reads only)"],
       ["Graceful degradation","Serve a simpler result (cached or default) when a part is down"],
       ["Health checks","The load balancer removes servers that fail a probe"]
     ])],
   ["Redundancy and failover",
-    table(["Setup","Meaning","Trade-off"],[
-      ["Multi-AZ","Copies in several data centers of one region","Survives a data-center failure; low added latency"],
-      ["Active&ndash;passive","A standby takes over on failure","Simple; the standby sits idle; failover takes time"],
-      ["Active&ndash;active","Several regions all serve traffic","Best availability and latency; hardest on data consistency"]
-    ])+'<p>Remove single points of failure: a lone load balancer, a lone database, a lone region.</p>'],
+    '<p>Multi-AZ, multi-region, active&ndash;passive and active&ndash;active, with an animation of a zone failing, are on <a href="#sd-v-fault">Fault tolerance</a> and <a href="#sd-v-region">Multi-region</a>. Remove single points of failure: a lone load balancer, a lone database, a lone region.</p>'],
   ["Backups and disaster recovery",
     table(["Term","Meaning"],[
       ["RPO (recovery point objective)","How much data you can afford to lose, as time (RPO 5 min = last 5 minutes may be lost)"],
@@ -4615,18 +4606,12 @@ var DOCS=[
       ["Event-driven","Services publish events and react to others&rsquo; events through a broker"],
       ["CQRS","Separate models for writing and for reading, so each can scale and be shaped for its job"],
       ["Event sourcing","Store the sequence of changes, not just the current state; rebuild state by replaying"],
-      ["Serverless","Functions run on demand and scale to zero (Lambda, Cloud Functions); watch cold starts and limits"],
-      ["Service mesh","A sidecar proxy per service handles retries, TLS and metrics (Istio, Linkerd)"]
-    ])],
+      ["Serverless","Functions run on demand and scale to zero (Lambda, Cloud Functions); watch cold starts and limits"]
+    ])+'<p>Gateways, service discovery and the service mesh are on <a href="#sd-micro">Microservices plumbing</a>.</p>'],
   ["Containers and orchestration",
     '<p><b>Docker</b> packages an app and its dependencies into an image that runs the same everywhere. <b>Kubernetes</b> runs many containers across machines: it schedules them, restarts failures, scales replicas, and routes traffic through Services. A <b>Pod</b> is the smallest unit, a <b>Deployment</b> keeps N pods running, and an <b>Ingress</b> exposes HTTP to the outside.</p>'],
   ["Release strategies",
-    table(["Strategy","How","Trade-off"],[
-      ["Rolling","Replace instances a few at a time","No extra capacity; old and new run together briefly"],
-      ["Blue&ndash;green","Run a full new copy, then switch traffic","Instant rollback; double the capacity during the switch"],
-      ["Canary","Send a small share of traffic to the new version first","Catches problems with limited impact; needs good metrics"],
-      ["Feature flags","Ship code turned off, enable per user or percent","Decouples deploy from release; flags need cleanup"]
-    ])+'<p>A CI/CD pipeline builds, tests and deploys every change automatically. Make database changes backward-compatible so old and new code can run together.</p>'],
+    '<p>Rolling, blue&ndash;green, canary and feature flags, and the database trap, are on <a href="#sd-v-bg">Blue-green &amp; canary</a>. A CI/CD pipeline builds, tests and deploys every change automatically.</p>'],
   ["Observability",
     table(["Pillar","What it shows","Tools"],[
       ["Metrics","Numbers over time: request rate, errors, latency, CPU","Prometheus, Grafana, Datadog"],
@@ -4638,14 +4623,7 @@ var DOCS=[
       "Alert on symptoms users feel (errors, latency), not on every internal cause."
     ])],
   ["Security basics",
-    ul([
-      "Encrypt in transit (TLS everywhere) and at rest (disk or database encryption).",
-      "Authenticate every request; authorize with least privilege. Never trust the client.",
-      "Keep secrets in a secrets manager, not in code or images.",
-      "Validate input and use parameterized queries (stops SQL injection). Escape output (stops XSS).",
-      "Put a WAF and DDoS protection at the edge; rate-limit abusive clients.",
-      "Log security events and keep an audit trail."
-    ])]
+    '<p>Encryption, secrets, input validation, least privilege, WAF and audit logs are on <a href="#sd-security">Security basics</a>.</p>']
 ]],
 
 ["sd-classics","Classic designs at a glance","the core idea behind each common question",[
@@ -4819,16 +4797,7 @@ DOCS.unshift(
 
 ["sd-algos","Request-handling algorithms","one table: problem, algorithm, how it works",[
   ["Choosing where a request goes",
-    table(["Algorithm","How it works","Pick it when"],[
-      ["Round robin","Next server in turn","Equal servers, similar requests"],
-      ["Weighted round robin","Bigger servers get more turns","Mixed server sizes"],
-      ["Least connections","Server with fewest open connections","Requests vary in duration (WebSockets, uploads)"],
-      ["Least response time","Fastest recent responder","Latency-sensitive services"],
-      ["Power of two choices","Pick two at random, send to the less loaded","Many balancers, no shared state; nearly as good as global least-loaded"],
-      ["IP / header hash (sticky)","hash(client) picks the server","Session affinity or local caches"],
-      ["Consistent hashing","Ring of nodes; key goes to next node clockwise","Caches and shards where servers come and go"],
-      ["Rendezvous (HRW) hashing","Pick the node with the highest hash(key, node)","Same goal as the ring, simpler, no virtual nodes"]
-    ])],
+    '<p>Round robin, weighted, least connections, least response time, power of two choices, hashing and consistent hashing are in one table on <a href="#sd-traffic">Load balancing &amp; caching</a>, with an animation and a lab on <a href="#sd-v-lb">Load balancing</a>.</p>'],
   ["Limiting how many get in",
     '<p>Token bucket, leaky bucket, fixed window, sliding log, two windows and the concurrency cap are compared on <a href="#sd-v-rate">Rate limiting</a>, with a lab that runs all six on the same traffic.</p>'],
   ["Ordering and scheduling work",
@@ -4840,33 +4809,18 @@ DOCS.unshift(
       ["Delay queue / scheduled","Job becomes visible at a time","Retries, reminders"]
     ])],
   ["Staying alive under load",
-    table(["Technique","How it works"],[
-      ["Timeout","Give up after a set time so threads are freed"],
-      ["Retry with exponential backoff + jitter","Wait 1, 2, 4&hellip; seconds plus randomness; cap attempts"],
-      ["Circuit breaker","Closed &rarr; open after failures &rarr; half-open probe &rarr; closed"],
-      ["Bulkhead","Separate pools so one dependency cannot starve the rest"],
-      ["Load shedding","Drop the lowest-priority requests first when saturated"],
-      ["Backpressure","Slow or stop producers when consumers fall behind"],
-      ["Request hedging","Send a second request if the first is slow; take the first answer (reads only)"]
-    ])],
+    '<p>Timeout, retry with backoff and jitter, circuit breaker, bulkhead, load shedding, backpressure and hedging are on <a href="#sd-reliability">Reliability &amp; resilience</a>.</p>'],
   ["Keeping data and nodes in agreement",
     table(["Algorithm","Used for"],[
       ["Raft / Paxos","Agree on a value or leader with a majority (etcd, Consul, Spanner)"],
       ["Quorum (R + W &gt; N)","Leaderless reads and writes (Cassandra, DynamoDB)"],
       ["Gossip","Spread membership and state without a central node"],
       ["Vector clocks / CRDTs","Detect or merge concurrent updates"],
-      ["Two-phase commit / Saga","Multi-service transactions"],
-      ["Merkle trees","Find which data differs between replicas"],
-      ["Bloom filter","Skip lookups for keys that definitely do not exist"]
-    ])],
+      ["Two-phase commit / Saga","Multi-service transactions"]
+    ])+'<p>Merkle trees (find which data differs between replicas) and Bloom filters (skip lookups for keys that do not exist) are in <a href="#sd-structures">Structures behind the designs</a>.</p>'],
   ["Cache eviction",
-    table(["Policy","Evicts","Note"],[
-      ["LRU","Least recently used","Default choice; hash map + doubly linked list, O(1)"],
-      ["LFU","Least frequently used","Keeps long-term popular items; slower to adapt"],
-      ["TinyLFU / W-TinyLFU","Frequency sketch + small LRU window","Best hit rates (Caffeine library)"],
-      ["TTL","Oldest by age","Bounds staleness"],
-      ["Random","Any entry","Cheap; Redis samples a few keys (approximated LRU)"]
-    ])]
+    '<p>LRU, LFU, TinyLFU, FIFO, TTL and random are in one table on <a href="#sd-traffic">Load balancing &amp; caching</a>.</p>']
+
 ]]
 );
 
@@ -5772,7 +5726,7 @@ DOCS.push(
     table(["Strategy","Pick it when","Catch"],[
       ["Blue&ndash;green","You want an instant switch and instant rollback","Double capacity during the switch; databases must work for both versions"],
       ["Canary","You want real traffic to test first (1&ndash;5% then more)","Needs good metrics and automatic rollback"],
-      ["Rolling","Cost matters and old and new can coexist","Slower rollback; mixed versions for a while"],
+      ["Rolling","Cost matters and old and new can coexist (replace a few instances at a time, no extra capacity)","Slower rollback; mixed versions for a while"],
       ["Feature flag","You want to release code and feature separately","Flags need cleanup"]
     ])],
   ["Steps and the database trap",
@@ -6728,7 +6682,8 @@ DOCS.push(
       ["Long polling","Server holds the request until news","Older clients; fallback"],
       ["Server-Sent Events (SSE)","Server &rarr; client only","Feeds, notifications, progress; auto-reconnect"],
       ["WebSocket","Both ways","Chat, games, collaboration; many open connections to manage"],
-      ["WebRTC","Peer to peer, UDP","Video and voice calls, lowest latency"]
+      ["WebRTC","Peer to peer, UDP","Video and voice calls, lowest latency"],
+      ["Push notification","APNs / FCM wakes a closed app","Mobile alerts (see <a href='#sd-notify'>Push notifications</a>)"]
     ])+ul([
       "WebSocket servers are stateful: keep a map of user to server (Redis) and use a pub/sub to reach the right one.",
       "TCP: reliable and ordered. UDP: no guarantees but lower delay; pick it for voice, video and games.",
