@@ -345,6 +345,22 @@ footer.foot{margin-top:2rem;font-family:var(--font-mono);font-size:.74rem;color:
 .short .docb>ul,.short .docb>ol{padding-left:1.2rem}
 .short .docb .tw table{min-width:0;width:100%}
 .short .ltabs{margin-left:0}
+.vcap,.vctl button[data-v="zoom"]{display:none}
+@media (max-width:640px){
+  .vis{padding:.5rem .35rem}
+  .vis svg{min-width:0}
+  .vis text.cap{visibility:hidden}
+  .vcap{display:block;min-height:4.8em;padding:.3rem .45rem 0;font-family:var(--font-mono);font-size:.76rem;line-height:1.5;color:var(--ink-soft)}
+  .vcap p{margin:0 0 .15rem}
+  .vcap .bad{color:var(--bad)}.vcap .ok{color:var(--ok)}
+  .vis.zoom svg{min-width:640px}
+  .vis.zoom text.cap{visibility:visible}
+  .vis.zoom .vcap{display:none}
+  .vctl button[data-v="zoom"]{display:inline-block}
+  .vctl input[type=range]{flex-basis:100%;order:1}
+  .vctl button[data-v="speed"],.vctl button[data-v="zoom"],.vctl .vstep{order:2}
+  .vctl .vstep{margin-left:auto}
+}
 .short .docb pre{margin:.4rem 0 0;background:var(--code-bg);border:1px solid var(--line);border-radius:6px;padding:.8rem 1rem;overflow-x:auto}
 .short .docb pre code{display:block;width:max-content;background:none;padding:0;font-family:var(--font-mono);font-size:.82rem;line-height:1.55;white-space:pre;color:var(--ink)}
 </style>
@@ -4258,10 +4274,10 @@ VIS.fault=function(){
     }
   });
   b+=gt('<rect class="nd bad ov" x="300" y="95" width="320" height="70" rx="6"/>'+T(460,134,"✕ AZ-b is down","b bad","middle"),35,80,10);
-  b+=gt(T(40,250,"Healthy: the LB spreads traffic over three zones.","s"),0,35,10);
-  b+=gt(T(40,250,"AZ-b fails: health checks drop it and AZ-a and AZ-c absorb its share.","s"),35,80,10);
-  b+=gt(T(40,250,"AZ-b recovers: traffic spreads over three zones again.","s"),80,100,10);
-  b+=T(40,268,"Plan for it: run each zone below about 66% so two zones can carry the full load.","s");
+  b+=gt(T(40,250,"Healthy: the LB spreads traffic over three zones.","s cap"),0,35,10);
+  b+=gt(T(40,250,"AZ-b fails: health checks drop it and AZ-a and AZ-c absorb its share.","s cap"),35,80,10);
+  b+=gt(T(40,250,"AZ-b recovers: traffic spreads over three zones again.","s cap"),80,100,10);
+  b+=T(40,268,"Plan for it: run each zone below about 66% so two zones can carry the full load.","s cap");
   return SV(282,"Three availability zones behind a load balancer: when one zone fails the other two take over its traffic",b);
 };
 
@@ -4278,9 +4294,9 @@ VIS.bluegreen=function(){
   b+=pk(pg,1.5,0,"ok",[55,100],12)+pk(pg,1.5,0.5,"ok",[55,100],12)+pk(pg,1.5,1,"ok",[55,100],12);
   b+=gt('<rect class="nd acc ov" x="300" y="15" width="300" height="105" rx="6"/>',0,55,12);
   b+=gt('<rect class="nd ok ov" x="300" y="150" width="300" height="105" rx="6"/>',55,100,12);
-  b+=gt(T(30,278,"1  Blue serves 100% of traffic.","s"),0,30,12);
-  b+=gt(T(30,278,"2  Canary: about 10% goes to Green while you watch errors and latency.","s"),30,55,12);
-  b+=gt(T(30,278,"3  Switch: Green serves 100%. Blue sits idle, so rollback is one switch back.","s"),55,100,12);
+  b+=gt(T(30,278,"1  Blue serves 100% of traffic.","s cap"),0,30,12);
+  b+=gt(T(30,278,"2  Canary: about 10% goes to Green while you watch errors and latency.","s cap"),30,55,12);
+  b+=gt(T(30,278,"3  Switch: Green serves 100%. Blue sits idle, so rollback is one switch back.","s cap"),55,100,12);
   return SV(296,"Blue-green deployment: traffic moves from the live blue version to the new green version, with a canary step first",b);
 };
 
@@ -4484,7 +4500,7 @@ function FR(fr,sec,h,label){
   var n=fr.length,P=n*sec,b="";
   fr.forEach(function(f,i){
     var a=Math.floor(i*100/n),z=Math.floor((i+1)*100/n);
-    b+=gt(f[0]+T(20,h-12,f[1],"s"),a,z,P);
+    b+=gt(f[0]+T(20,h-12,f[1],"s cap"),a,z,P);
   });
   return SV(h,label,b).replace("<svg ",'<svg data-fr="'+n+'" data-p="'+P+'" ');
 }
@@ -4980,14 +4996,14 @@ VIS.mux=function(){
   b+='<rect class="pipe" x="60" y="48" width="520" height="20" rx="10"/>'+T(20,62,"Client","s")+T(590,62,"Server","s");
   var p1="M70 58 L570 58";
   b+=seg(p1,2,50,10,"acc")+seg(p1,50,62,10,"ok")+seg(p1,62,74,10,"bad");
-  b+=gt(T(60,92,"A (big file) is sending. B and C wait in line.","s"),2,50,10);
-  b+=gt(T(60,92,"B finishes, then C. Small files waited for the big one.","s"),50,100,10);
+  b+='<g data-pre="HTTP/1.1">'+gt(T(60,92,"A (big file) is sending. B and C wait in line.","s cap"),2,50,10)+'</g>';
+  b+='<g data-pre="HTTP/1.1">'+gt(T(60,92,"B finishes, then C. Small files waited for the big one.","s cap"),50,100,10)+'</g>';
   b+=T(20,140,"HTTP/2: many streams share one connection","b");
   b+='<rect class="pipe" x="60" y="156" width="520" height="52" rx="10"/>'+T(20,186,"Client","s")+T(590,186,"Server","s");
   b+=seg("M70 168 L570 168",2,50,10,"acc")+seg("M70 182 L570 182",2,14,10,"ok")+seg("M70 196 L570 196",2,26,10,"bad");
-  b+=gt(T(60,232,"A, B and C are sent in interleaved frames at the same time.","s"),2,30,10);
-  b+=gt(T(60,232,"B and C are already done. A did not block them.","s"),30,100,10);
-  b+=T(60,256,"Caveat: HTTP/2 runs on TCP, so one lost packet still stalls every stream.","s")+T(60,272,"HTTP/3 (QUIC) fixes that.","s");
+  b+='<g data-pre="HTTP/2">'+gt(T(60,232,"A, B and C are sent in interleaved frames at the same time.","s cap"),2,30,10)+'</g>';
+  b+='<g data-pre="HTTP/2">'+gt(T(60,232,"B and C are already done. A did not block them.","s cap"),30,100,10)+'</g>';
+  b+='<g data-pre="HTTP/2">'+T(60,256,"Caveat: HTTP/2 runs on TCP, so one lost packet still stalls every stream.","s cap")+T(60,272,"HTTP/3 (QUIC) fixes that.","s cap")+'</g>';
   return SV(288,"HTTP/1.1 sends requests one after another on a connection so small files wait behind a big one; HTTP/2 multiplexes them in parallel",b);
 };
 
@@ -9746,6 +9762,7 @@ var VCTL_HTML='<button type="button" data-v="prev" aria-label="Step back">&lsaqu
   +'<button type="button" data-v="next" aria-label="Step forward">Next &rsaquo;</button>'
   +'<input type="range" min="0" max="1000" step="1" value="0" aria-label="Animation position">'
   +'<button type="button" data-v="speed" aria-label="Playback speed">1&times;</button>'
+  +'<button type="button" data-v="zoom" aria-pressed="false">Zoom</button>'
   +'<span class="vstep"></span>';
 function vInfo(v){
   var s=v&&v.querySelector("svg");
@@ -9767,7 +9784,30 @@ function vNow(I){var t=(+I.ref.currentTime||0)%I.P;return t<0?t+I.P:t}
 function vSeek(I,t){I.a.forEach(function(x){x.currentTime=t})}
 function vPause(I){I.a.forEach(function(x){x.pause()})}
 function vPlay(I){I.a.forEach(function(x){x.play()})}
+/* On a phone the whole diagram is shrunk to fit, so its captions are repeated underneath at reading size. */
+var PHONE=window.matchMedia("(max-width:640px)");
+function capSync(v){
+  if(!PHONE.matches||!v) return;
+  var s=v.querySelector("svg");if(!s) return;
+  var out=v.querySelector(".vcap");
+  if(!out){
+    var h=+(s.getAttribute("viewBox")||"0 0 640 240").split(" ")[3];
+    s.querySelectorAll('text.tx.s[x="20"]:not(.b)').forEach(function(t){if(+t.getAttribute("y")>h*0.69&&t.textContent.length>=20) t.classList.add("cap")});
+    out=document.createElement("div");out.className="vcap";v.appendChild(out);
+  }
+  var html="";
+  s.querySelectorAll("text.cap").forEach(function(t){
+    for(var e=t;e&&e!==s;e=e.parentNode){
+      var c=getComputedStyle(e);
+      if(+c.opacity<0.5||(e!==t&&c.visibility==="hidden")) return;
+    }
+    var g=t.closest("[data-pre]");
+    html+='<p'+(t.classList.contains("bad")?' class="bad"':t.classList.contains("ok")?' class="ok"':'')+'>'+(g?'<strong>'+esc(g.getAttribute("data-pre"))+':</strong> ':'')+esc(t.textContent)+'</p>';
+  });
+  if(out.getAttribute("data-h")!==html){out.setAttribute("data-h",html);out.innerHTML=html}
+}
 function vctlSync(ctl,I){
+  capSync(ctl.previousElementSibling);
   I=I||vInfo(ctl.previousElementSibling);
   if(!I){ctl.hidden=true;return}
   ctl.hidden=false;
@@ -9780,7 +9820,12 @@ function vctlSync(ctl,I){
     : (t/1000).toFixed(1)+" / "+(I.P/1000).toFixed(1)+" s";
 }
 function vCtl(btn){
-  var ctl=btn.closest(".vctl"),I=vInfo(ctl.previousElementSibling);
+  var ctl=btn.closest(".vctl");
+  if(btn.getAttribute("data-v")==="zoom"){
+    var big=ctl.previousElementSibling.classList.toggle("zoom");
+    btn.textContent=big?"Fit":"Zoom";btn.setAttribute("aria-pressed",big?"true":"false");return;
+  }
+  var I=vInfo(ctl.previousElementSibling);
   if(!I) return;
   var k=btn.getAttribute("data-v"),t=vNow(I);
   if(k==="play"){if(I.ref.playState==="running") vPause(I); else vPlay(I)}
