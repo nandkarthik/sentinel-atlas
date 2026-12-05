@@ -366,6 +366,50 @@ footer.foot{margin-top:2rem;font-family:var(--font-mono);font-size:.74rem;color:
   .vctl button[data-v="speed"],.vctl button[data-v="zoom"],.vctl .vstep{order:2}
   .vctl .vstep{margin-left:auto}
 }
+/* Terms page */
+.short.wide{max-width:860px}
+.terms{scroll-margin-top:8rem}
+.terms .tq{margin:0 0 .7rem;font-size:1rem;padding:.65rem .9rem}
+.tchips{display:flex;flex-wrap:wrap;gap:.35rem}
+.tchips button,.tnext,.tnone button{display:inline-flex;align-items:center;gap:.4rem;font-family:var(--font-mono);font-size:.74rem;line-height:1.2;border:1px solid var(--line);background:var(--card);color:var(--ink-soft);padding:.35rem .7rem;border-radius:99px;cursor:pointer;min-height:32px}
+.tchips button span{color:var(--ink-faint)}
+.tchips button:hover,.tnext:hover,.tnone button:hover{border-color:var(--accent);color:var(--ink)}
+.tchips button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.tchips button[aria-pressed="true"] span{color:inherit}
+.tchips i,.tm .tcat i{width:.55rem;height:.55rem;border-radius:50%;background:var(--tc);flex:none}
+.tsel{display:none}
+.tcount{font-family:var(--font-mono);font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-faint);margin:1rem 0 .55rem}
+.tgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row dense;gap:.65rem}
+.tm{display:flex;flex-direction:column;gap:.3rem;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:.8rem .95rem;scroll-margin-top:8rem}
+.tm .tcat{display:none;align-items:center;gap:.4rem;margin:0;font-family:var(--font-mono);font-size:.64rem;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-faint)}
+.tmixed .tm .tcat,.res .tm .tcat{display:flex}
+.tm h4{font-family:var(--font-display);font-weight:400;font-size:1.18rem;line-height:1.25;margin:0;color:var(--ink)}
+.tm .aka{margin:-.15rem 0 0;font-family:var(--font-mono);font-size:.68rem;color:var(--ink-faint)}
+.tm .def{margin:0;font-size:1rem;line-height:1.5;color:var(--ink-soft)}
+.tm .tmf{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .9rem;margin-top:auto;padding-top:.45rem;font-family:var(--font-mono);font-size:.72rem;line-height:1.3}
+.tm .tmf a{color:var(--accent);text-decoration:none;padding:.2rem 0}
+.tm .tmf a:hover{text-decoration:underline}
+.tm .tsee{font:inherit;border:1px solid var(--accent);background:transparent;color:var(--accent);padding:.3rem .75rem;border-radius:99px;cursor:pointer;min-height:30px}
+.tm .tsee:hover,.tm .tsee[aria-expanded="true"]{background:var(--accent);color:var(--accent-ink)}
+.tm .tsee2{font:inherit;border:0;background:none;color:var(--ink-faint);padding:.2rem 0;cursor:pointer;text-align:left}
+.tm .tsee2:hover{color:var(--accent)}
+.tm.open{border-color:var(--accent)}
+.tm.hit{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.tpanel{grid-column:1/-1;min-width:0;background:var(--card);border:1px solid var(--accent);border-radius:8px;overflow:hidden;scroll-margin:8rem 0 1rem}
+.tph{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.6rem .9rem 0}
+.tph b{font-family:var(--font-display);font-weight:400;font-size:1.1rem}
+.tclose{font-family:var(--font-mono);font-size:.72rem;border:1px solid var(--line);background:transparent;color:var(--ink-soft);padding:.3rem .75rem;border-radius:99px;cursor:pointer;min-height:30px}
+.tnext{margin:1rem 0 0}
+.tnext[hidden]{display:none}
+.tnone{grid-column:1/-1;margin:0;color:var(--ink-soft)}
+.res .tgrid{margin:0 0 .6rem}
+.toall{font-family:var(--font-mono);font-size:.74rem;border:0;background:none;color:var(--accent);padding:0;margin:0 0 1.4rem;cursor:pointer}
+@media (max-width:640px){
+  .tgrid{grid-template-columns:minmax(0,1fr)}
+  .tchips{display:none}
+  .tsel{display:block;width:100%;font-family:var(--font-mono);font-size:.85rem;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:.55rem .7rem}
+  .terms,.tm,.tpanel{scroll-margin-top:1rem}
+}
 .short .docb pre{margin:.4rem 0 0;background:var(--code-bg);border:1px solid var(--line);border-radius:6px;padding:.8rem 1rem;overflow-x:auto}
 .short .docb pre code{display:block;width:max-content;background:none;padding:0;font-family:var(--font-mono);font-size:.82rem;line-height:1.55;white-space:pre;color:var(--ink)}
 </style>
@@ -4990,6 +5034,148 @@ VIS.logs=function(){
   return SV(266,"Logger: filter by level, then send each line to every handler",b);
 };
 
+/* ---- animations for the Terms page ---- */
+VIS.polyglot=function(){
+  var rows=[["Orders and money","PostgreSQL","transactions, joins"],["Login sessions","Redis","fast lookup by key"],["Product search","OpenSearch","search by words"],["Photos","S3","large files, cheap"]];
+  function scene(on,extra){
+    var s=B(30,112,130,56,"Shop app","one app","acc");
+    rows.forEach(function(r,i){
+      var y=18+i*62,hot=on===i||on===9;
+      s+=L("M160 140 L400 "+(y+24),hot?"acc":"d")+B(400,y,210,48,r[1],r[2],hot?"ok":"")+(on===i?T(395,y+6,r[0],"s ok","end"):"");
+    });
+    return s+(extra||"");
+  }
+  return FR([
+    [scene(-1),"One app, several kinds of data. One database is rarely best at all of them."],
+    [scene(0),"Orders need all-or-nothing changes: a relational database."],
+    [scene(1),"Sessions are read on every request: a key-value store in memory."],
+    [scene(2),"Searching by words needs an inverted index: a search engine."],
+    [scene(3),"Photos are large and rarely change: object storage."],
+    [scene(9,T(30,200,"4 systems to run","b bad")+T(30,218,"copies to keep in step","s bad")),"That is polyglot persistence. Add a store only when it earns its cost."]
+  ],3,296,"Polyglot persistence: one app keeps orders, sessions, search and photos in four different stores");
+};
+VIS.splitbrain=function(){
+  function node(x,name,role,c){return B(x,70,120,56,name,role,c)}
+  function store(txt,c){return B(260,200,120,44,"Storage",txt,c)}
+  function cut(){return L("M215 40 L215 170","bad d")+T(215,32,"network cut","s bad","middle")}
+  var a=60,b=280,c=470;
+  function links(){return L("M180 98 L280 98")+L("M400 98 L470 98")}
+  return FR([
+    [links()+node(a,"Node A","leader","ok")+node(b,"Node B","follower")+node(c,"Node C","follower")+store("token 1")+AR(120,126,260,215,"ok"),"A is the leader. Only A writes."],
+    [cut()+L("M400 98 L470 98")+node(a,"Node A","leader","ok")+node(b,"Node B","hears nothing")+node(c,"Node C","hears nothing")+store("token 1"),"The network splits. B and C cannot hear A, so they think it died."],
+    [cut()+L("M400 98 L470 98")+node(a,"Node A","leader","bad")+node(b,"Node B","leader","bad")+node(c,"Node C","follower")+store("?","bad")+AR(120,126,260,215,"bad")+AR(340,126,325,200,"bad"),"Split brain: two leaders, both writing. The data now conflicts."],
+    [cut()+L("M400 98 L470 98")+node(a,"Node A","1 of 3: stop")+node(b,"Node B","leader","ok")+node(c,"Node C","follower")+store("token 2","ok")+AR(340,126,325,200,"ok"),"Fix 1: a leader needs a majority. A has only itself, so it must step down."],
+    [cut()+L("M400 98 L470 98")+node(a,"Node A","token 1","bad")+node(b,"Node B","token 2","ok")+node(c,"Node C","follower")+store("token 2","ok")+AR(120,126,260,215,"bad")+T(120,190,"rejected: 1 < 2","b bad","middle"),"Fix 2, fencing: A wakes late and writes. Storage refuses the older token."]
+  ],3.4,282,"Split brain and fencing tokens: a network cut creates two leaders; a majority rule and fencing tokens stop the old one");
+};
+VIS.cqrs=function(){
+  function scene(h,extra){
+    return B(20,115,90,50,"Client","",h.c)
+      +B(180,40,130,50,"Write side","commands",h.w)+B(430,40,180,50,"Write database","normalized",h.wd)
+      +B(180,200,130,50,"Read side","queries",h.r)+B(430,200,180,50,"Read view","ready to show",h.rv)
+      +L("M110 125 L180 70",h.l1)+L("M310 65 L430 65",h.l2)+L("M520 90 L520 200",h.l3||"d")+L("M430 225 L310 225",h.l4)+L("M180 215 L110 155",h.l5)
+      +T(528,148,"events","s")+(extra||"");
+  }
+  return FR([
+    [scene({}),"CQRS: writing and reading go through separate models."],
+    [scene({c:"acc",w:"acc",l1:"acc"},T(66,86,"place order","s")),"A command says what to do. The write side checks the rules."],
+    [scene({w:"acc",wd:"ok",l2:"ok"}),"It saves to the write database, shaped for safe changes."],
+    [scene({wd:"ok",rv:"bad",l3:"acc"},T(520,272,"old for a moment","s bad","middle")),"An event travels to the read view. Until it arrives, reads are a little stale."],
+    [scene({rv:"ok",l3:"ok"},T(520,272,"order added","s ok","middle")),"The view is updated, already joined and sorted for the screen."],
+    [scene({c:"acc",r:"ok",rv:"ok",l4:"ok",l5:"ok"}),"A query reads the view directly: no joins. Cost: two models to keep in step."]
+  ],3,300,"CQRS: commands change the write database, an event updates a separate read view, and queries read the view");
+};
+VIS.eventsrc=function(){
+  var ev=["+100 deposit","−30 withdraw","+50 deposit","+30 refund"];
+  function scene(n,bal,extra,hi){
+    var s=T(20,28,"Event log (only appended, never edited)","b");
+    for(var i=0;i<4;i++){
+      var x=20+i*152;
+      s+=i<n?B(x,45,140,46,ev[i],"event "+(i+1),hi===i||hi===9?"ok":""):'<rect class="nd" x="'+x+'" y="45" width="140" height="46" rx="6" style="stroke-dasharray:4 3;fill:none"/>';
+    }
+    s+=B(240,150,160,56,"Balance: "+bal,"current state","acc");
+    return s+(extra||"");
+  }
+  return FR([
+    [scene(1,"100","",0),"Do not store only the balance. Store what happened."],
+    [scene(2,"70","",1),"Each change is a new event at the end of the log."],
+    [scene(3,"120","",2),"The balance is worked out from the events."],
+    [scene(3,"120",AR(320,95,320,148,"ok")+T(330,126,"replay: 100 − 30 + 50","s ok"),9),"Lost the state? Replay the log and you get it back, with full history."],
+    [scene(4,"150","",3),"A mistake is fixed by adding a new event, not by editing an old one."],
+    [scene(4,"150",B(450,150,170,56,"Snapshot","150 after event 4","ok"),-1),"Long logs get snapshots, so replay starts from the latest one."]
+  ],3,250,"Event sourcing: events are appended to a log and the balance is rebuilt by replaying them");
+};
+VIS.isolation=function(){
+  function scene(title,steps,n,extra){
+    var s=T(20,26,title,"b")+T(110,54,"Transaction 1","s","middle")+T(530,54,"Transaction 2","s","middle")+L("M110 64 L110 222","d")+L("M530 64 L530 222","d");
+    for(var i=0;i<n;i++){
+      var st=steps[i],y=70+i*52,left=st[0]===1;
+      s+='<rect x="'+(left?20:440)+'" y="'+y+'" width="180" height="40" rx="6" style="fill:var(--card)"/>'+B(left?20:440,y,180,40,st[1],"",st[2]||"");
+    }
+    return s+(extra||"");
+  }
+  var d=[[2,"write 50, not saved"],[1,"read 50","bad"],[2,"undo (rollback)"]];
+  var r=[[1,"read balance: 100"],[2,"write 50, commit"],[1,"read balance: 50","bad"]];
+  var w=[[1,"2 on call, so I leave","acc"],[2,"2 on call, so I leave","acc"],[1,"both commit","bad"]];
+  var ph=[[1,"count orders: 2"],[2,"add an order, commit"],[1,"count again: 3","bad"]];
+  function mid(a,b,c){return B(250,112,140,52,a,b,c)}
+  return FR([
+    [scene("Dirty read",d,2,mid("Row","50, uncommitted","bad")),"Transaction 1 reads a value that was never saved."],
+    [scene("Dirty read",d,3,mid("Row","back to 100","ok")),"The writer undoes it, so 1 acted on data that never existed. Fix: read committed."],
+    [scene("Non-repeatable read",r,3,mid("Row","50, saved")),"The same row, read twice, gives two answers. Fix: repeatable read or snapshot."],
+    [scene("Phantom read",ph,3,mid("Orders","3 rows now")),"The same search finds a new row. Fix: serializable (some databases: repeatable read)."],
+    [scene("Write skew",w,2,mid("Doctors on call","Ana, Ben")),"Rule: one doctor must stay on call. Each one checks, and sees that two are."],
+    [scene("Write skew",w,3,mid("Doctors on call","nobody","bad")),"Different rows changed, rule broken. Fix: serializable, or lock what you read."]
+  ],3.4,262,"Isolation problems: dirty read, non-repeatable read, phantom read and write skew between two transactions");
+};
+VIS.wal=function(){
+  function scene(h,mem,log,data,extra){
+    return B(20,100,90,50,"Client","",h.c)
+      +B(220,30,190,56,"Memory",mem,h.m)+B(220,180,190,56,"Log on disk",log,h.l)+B(460,100,160,56,"Data files",data,h.d)
+      +(extra||"");
+  }
+  return FR([
+    [scene({c:"acc"},"x = 1","empty","x = 1",AR(110,135,218,200,"acc")+T(110,196,"set x = 2","s")),"A write arrives. Changing the data files in place now would be slow and risky."],
+    [scene({l:"ok"},"x = 1","1: set x = 2","x = 1"),"First, append it to the log on disk. Appending is fast."],
+    [scene({m:"ok",c:"ok"},"x = 2","1: set x = 2","x = 1",AR(218,60,112,112,"ok")+T(150,70,"OK","b ok")),"Then change memory and answer OK. The data files are still old."],
+    [scene({m:"bad"},"lost","1: set x = 2","x = 1",T(315,108,"power cut","b bad","middle")),"Crash: everything in memory is gone."],
+    [scene({m:"ok",l:"ok"},"x = 2","1: set x = 2","x = 1",AR(315,180,315,88,"ok")+T(325,138,"replay","s ok")),"On restart, replay the log. Nothing that was answered OK is lost."],
+    [scene({d:"ok"},"x = 2","can be trimmed","x = 2",AR(412,60,520,98,"ok")),"Later the data files are updated, and the old part of the log can be removed."]
+  ],3,278,"Write-ahead log: append to the log first, update memory, recover by replaying the log after a crash");
+};
+VIS.cgroups=function(){
+  function scene(cons,assign,extra){
+    var s=T(70,28,"Topic","b","middle")+T(520,28,"Consumer group","b","middle");
+    for(var i=0;i<3;i++) s+=B(20,45+i*62,130,44,"Partition "+(i+1),"",["acc","ok",""][i]);
+    cons.forEach(function(c,i){s+=B(450,40+i*54,140,42,c[0],c[1]||"",c[2]||"")});
+    assign.forEach(function(a){s+=AR(152,67+a[0]*62,448,61+a[1]*54,["acc","ok",""][a[0]])});
+    return s+(extra||"");
+  }
+  return FR([
+    [scene([["Worker A"]],[[0,0],[1,0],[2,0]]),"One consumer in the group reads all three partitions."],
+    [scene([["Worker A"],["Worker B"]],[[0,0],[1,0],[2,1]]),"Add a second: the partitions are shared out. Each has exactly one reader."],
+    [scene([["Worker A"],["Worker B"],["Worker C"]],[[0,0],[1,1],[2,2]]),"Three consumers, one partition each: as parallel as this topic can be."],
+    [scene([["Worker A"],["Worker B"],["Worker C"],["Worker D","idle","bad"]],[[0,0],[1,1],[2,2]]),"A fourth has nothing to do. Partitions set the limit."],
+    [scene([["Worker A"],["Worker B","died","bad"],["Worker C"]],[[0,0],[1,0],[2,2]]),"A consumer dies: its partition moves to another, from the last saved offset."]
+  ],3,278,"Consumer groups: partitions of a topic are shared among consumers and reassigned when one fails");
+};
+VIS.coldstart=function(){
+  function scene(req,inst,extra){
+    return B(20,90,100,56,"Request",req,"acc")+(inst?B(420,90,190,56,"Instance",inst[0],inst[1]):'<rect class="nd" x="420" y="90" width="190" height="56" rx="6" style="stroke-dasharray:4 3;fill:none"/>'+T(515,122,"no instance","s","middle"))+L("M120 118 L420 118","d")+(extra||"");
+  }
+  function bar(w1,w2,note){
+    return (w1?'<rect class="nd bad" x="120" y="180" width="'+w1+'" height="26" rx="3"/>'+T(120+w1/2,197,"start up","s","middle"):"")
+      +'<rect class="nd ok" x="'+(120+w1)+'" y="180" width="'+w2+'" height="26" rx="3"/>'+T(120+w1+w2/2,197,"work","s","middle")+T(130+w1+w2,197,note,"s");
+  }
+  return FR([
+    [scene("first",null),"Serverless: when nothing is happening, nothing is running."],
+    [scene("first",["starting…","bad"],bar(280,70,"slow")),"Cold start: load the code and start the runtime before doing any work."],
+    [scene("second",["warm","ok"],bar(0,70,"fast")),"The next request finds a warm instance and is quick."],
+    [scene("burst of 100",["many start","bad"],bar(280,70,"slow again")),"A sudden burst needs new instances, so some requests are cold again."],
+    [scene("later",null),"Idle instances are removed. Keep some warm if the delay matters (it costs money)."]
+  ],3,250,"Cold start: the first request waits for an instance to start, later requests reuse it");
+};
+
 function vis(n){return '<div class="vis" data-vis="'+n+'"></div>'}
 function expandVis(h){return h.replace(/<div class="vis" data-vis="(\w+)"><\/div>/g,function(m,n){return '<div class="vis">'+VIS[n]()+'</div><div class="vctl"></div>'})}
 
@@ -5541,7 +5727,7 @@ var AGROUPS=[
   ["Graphs",["sd-ds-graph","sd-al-dijkstra","sd-al-mst"]]
 ];
 var DGROUPS=[
-  ["Start here",["sd-approach","sd-pick"]],
+  ["Start here",["sd-approach","sd-pick","sd-terms"]],
   ["Building blocks",["sd-v-lb","sd-v-cache","sd-v-rate","sd-data","sd-consistency","sd-v-queue","sd-api","sd-security","sd-reliability","sd-arch","sd-micro"]],
   ["Designs",["sd-w-url","sd-w-feed","sd-w-chat","sd-notify","sd-ride","sd-geo","sd-search","sd-video","sd-upload","sd-comments","sd-reviews","sd-ads","sd-w-crawler","sd-w-pay","sd-w-ticket","sd-w-kv"]]
 ];
@@ -5560,6 +5746,7 @@ var TABINTRO={
 var GIST={
   "sd-approach":["Clarify, estimate, define, draw, go deep","Questions to ask first","Numbers worth knowing"],
   "sd-pick":["Which database, queue and compute","L7, L4, DNS, CDN or gateway","Add a box only when needed"],
+  "sd-terms":["Polyglot, split brain, CQRS","One plain line each","Watch the tricky ones"],
   "sd-v-lb":["Round robin or least connections","L4 or L7","Up or out, with health checks"],
   "sd-v-cache":["Cache-aside with a TTL","CDN and Cache-Control","Stampedes and hot keys"],
   "sd-v-rate":["Six algorithms compared","Shared counters in Redis","429 with Retry-After"],
@@ -9456,6 +9643,285 @@ class Logger:
 ])
 );
 
+/* ---- Terms: every term in one plain line ---- */
+var TCATS=[["scale","Scaling and speed","#3f78a8"],["cache","Caching","#3a9893"],["data","Databases","#9a62b3"],["cons","Consistency","#b9566e"],
+  ["msg","Messaging","#b38f2e"],["api","APIs and network","#4d8a5c"],["conc","Concurrency","#a8689a"],["sec","Security","#a23b2a"],["rel","Reliability","#c0703a"],
+  ["arch","Architecture","#6a6fb8"],["ops","Delivery and monitoring","#7d8436"],["struct","Structures and IDs","#877f63"]];
+/* [name, plain meaning, {p: deeper page, v: animation, lab: lab, aka: other names, see: related term}] */
+var TERMS={
+scale:[
+["Vertical scaling","Make one machine bigger. Simple, but there is a ceiling and it is still one machine.",{aka:"scale up",p:"sd-v-lb",v:"scale"}],
+["Horizontal scaling","Add more machines and share the work between them.",{aka:"scale out",p:"sd-v-lb",v:"scale"}],
+["Stateless service","A server keeps nothing about you between requests, so any server can take the next one.",{p:"sd-approach"}],
+["Sticky session","The load balancer sends the same user to the same server each time. Handy, but that server's loss loses the session.",{aka:"session affinity",see:"Stateless service"}],
+["Load balancer","Spreads requests across several servers and skips the unhealthy ones.",{p:"sd-v-lb",v:"rr",lab:"lb"}],
+["Health check","A small regular test that says whether a server should get traffic.",{p:"sd-v-lb",v:"health"}],
+["Reverse proxy","A server in front of your servers. It receives requests and passes them on, often adding TLS, caching or routing.",{}],
+["Autoscaling","Adds or removes servers on its own as load rises and falls.",{p:"sd-v-lb",v:"auto"}],
+["Service discovery","How services find each other's current addresses as machines come and go.",{p:"sd-micro"}],
+["Connection pool","A set of open connections that requests borrow and return, so each one does not pay to connect.",{}],
+["Latency","How long one request takes.",{p:"sd-approach",see:"Throughput"}],
+["Throughput","How much work gets done in a unit of time, such as requests per second.",{p:"sd-approach",see:"Latency"}],
+["QPS","Queries per second: the usual measure of load.",{aka:"requests per second, RPS",p:"sd-approach",lab:"estimate"}],
+["p99","The time that 99 out of 100 requests beat. It shows what your unlucky users feel.",{aka:"percentile latency",p:"sd-approach",v:"qps"}],
+["Tail latency","The slowest few requests. A request that calls many servers is only as fast as the slowest of them.",{p:"sd-search",v:"shardq",lab:"shardtail"}],
+["Hedged request","If a reply is slow, send a second copy elsewhere and use whichever answers first.",{p:"sd-search",lab:"shardtail"}],
+["Bottleneck","The one part that limits the whole system. Speeding up anything else does not help.",{}],
+["Back-of-envelope estimate","A quick rough calculation of load, storage and bandwidth to guide the design.",{p:"sd-approach",lab:"estimate"}],
+["Backpressure","A slow part tells the fast part to slow down, so work does not pile up without limit.",{p:"sd-l-concurrency",lab:"pc"}],
+["Load shedding","Refuse some low-value work on purpose so the important work still succeeds.",{p:"sd-reliability"}],
+["Rate limiting","Cap how many requests a caller may make in a given time.",{aka:"throttling",p:"sd-v-rate",v:"rate",lab:"ratelab"}]
+],
+cache:[
+["Cache","A fast copy of data kept close by so you do not fetch or compute it again.",{p:"sd-v-cache",v:"cache"}],
+["Cache-aside","The app looks in the cache; on a miss it reads the database and fills the cache.",{aka:"lazy loading",p:"sd-v-cache",v:"cache"}],
+["Read-through cache","The app asks only the cache, and the cache itself loads from the database on a miss.",{see:"Cache-aside"}],
+["Write-through","Each write goes to the cache and the database before it counts as done.",{p:"sd-v-cache"}],
+["Write-back","Write to the cache first and save to the database later. Fast, but a crash can lose writes.",{aka:"write-behind",p:"sd-v-cache"}],
+["TTL","Time to live: how long a cached copy is trusted before it expires.",{p:"sd-v-cache"}],
+["Eviction","Removing entries to make room when the cache is full.",{p:"sd-v-cache",lab:"lru"}],
+["LRU","Evict the entry that has gone unused the longest.",{aka:"least recently used",p:"sd-v-cache",lab:"lru"}],
+["LFU","Evict the entry that is used least often.",{aka:"least frequently used",p:"sd-v-cache",lab:"lfu"}],
+["Cache invalidation","Removing or updating a cached copy when the real data changes. Famously easy to get wrong.",{p:"sd-v-cache"}],
+["CDN","Servers around the world that keep copies of files near users.",{aka:"content delivery network",p:"sd-v-cache",v:"cdn",lab:"cdn"}],
+["Cache stampede","A popular entry expires and many requests hit the database at the same moment.",{aka:"dogpile",p:"sd-v-cache",see:"Thundering herd"}],
+["Thundering herd","Many clients or processes wake or retry at the same moment and swamp one resource.",{see:"Jitter"}],
+["Request coalescing","Many requests for the same missing item wait for one fetch instead of each making their own.",{aka:"request collapsing",p:"sd-v-cache",v:"cdnpath"}],
+["Hot key","One key that gets far more traffic than the rest and overloads whatever holds it.",{p:"sd-v-cache"}]
+],
+data:[
+["Polyglot persistence","Use different databases for different jobs, such as one for orders, one for sessions and one for search.",{p:"sd-pick",v:"polyglot"}],
+["Relational database","Data in tables with a fixed shape, joined with SQL, with transactions. The usual default.",{aka:"SQL",p:"sd-data"}],
+["NoSQL","A family of non-relational stores, usually built to scale out for known access patterns.",{p:"sd-data"}],
+["Key-value store","Looks up a value by its key, very fast. Little else.",{p:"sd-w-kv"}],
+["Document database","Stores whole records, often as JSON, that can differ in shape.",{p:"sd-data"}],
+["Wide-column store","Rows grouped by a partition key and sorted inside it, built for very heavy writes.",{aka:"Cassandra style",p:"sd-data"}],
+["Graph database","Stores things and the links between them, for questions that follow many links.",{p:"sd-data"}],
+["Time-series database","Built for values stamped with time, such as metrics.",{p:"sd-data"}],
+["Vector database","Finds items whose number lists (embeddings) are closest, used to search by meaning.",{aka:"similarity search"}],
+["Object storage","Holds large files by name, cheaply and durably, such as S3.",{aka:"blob storage",p:"sd-upload"}],
+["Index","An extra sorted structure that finds rows without reading the whole table. It makes writes cost more.",{p:"sd-data"}],
+["Secondary index","An index on something other than the primary key.",{p:"sd-ds-btree"}],
+["Composite index","One index over several columns. It helps queries that use the leftmost columns.",{}],
+["Normalization","Store each fact once and join when reading.",{see:"Denormalization"}],
+["Denormalization","Keep extra copies of data so reads need no joins. Writes must update every copy.",{see:"Normalization"}],
+["Materialized view","A saved query result that is refreshed, so reading it is cheap.",{see:"Denormalization"}],
+["Transaction","A group of changes that all happen or none do.",{p:"sd-data"}],
+["ACID","Atomic (all or nothing), Consistent (rules hold), Isolated (no half-done views), Durable (saved for good).",{see:"BASE"}],
+["BASE","Basically available, soft state, eventually consistent: the relaxed opposite of ACID.",{see:"ACID"}],
+["Isolation level","How much one running transaction can see of another. Stricter is safer and slower.",{v:"isolation",see:"Write skew"}],
+["Dirty read","Reading a change that another transaction has not committed and may still undo.",{v:"isolation"}],
+["Non-repeatable read","Reading the same row twice in one transaction and getting two answers.",{v:"isolation"}],
+["Phantom read","Running the same search twice and finding new rows the second time.",{v:"isolation"}],
+["Write skew","Two transactions read the same facts, change different rows, and together break a rule.",{v:"isolation"}],
+["MVCC","Keep several versions of a row so readers do not block writers.",{aka:"multi-version concurrency control"}],
+["Optimistic locking","Do not lock. On save, check that the version has not changed, and retry if it has.",{aka:"version check",see:"Pessimistic locking"}],
+["Pessimistic locking","Lock the row before changing it, so others must wait.",{aka:"SELECT FOR UPDATE",see:"Optimistic locking"}],
+["Write-ahead log","Write each change to an append-only log on disk before changing the data, so a crash can be replayed.",{aka:"WAL, commit log",v:"wal"}],
+["B-tree","A wide, shallow sorted tree that most relational indexes use. Good at reads and ranges.",{aka:"B+ tree",p:"sd-ds-btree",v:"dsbtree"}],
+["LSM tree","Buffer writes in memory, flush sorted files and merge them later. Very good at writes.",{aka:"log-structured merge tree",p:"sd-w-kv"}],
+["Compaction","Merging data files in the background to drop old versions and keep reads fast.",{p:"sd-w-kv"}],
+["Sharding","Split data across several databases, each holding part of it.",{aka:"horizontal partitioning",p:"sd-data",v:"dynamo"}],
+["Partition key","The value that decides which shard a row goes to. Choose it to spread load evenly.",{p:"sd-data",v:"dynamo"}],
+["Hot partition","A shard that gets much more traffic than the others, usually from a poor key.",{p:"sd-data"}],
+["Consistent hashing","Place keys and servers on a ring so adding a server moves only a few keys.",{p:"sd-data",lab:"ring"}],
+["Replication","Keep copies of the data on several machines.",{p:"sd-data"}],
+["Leader-follower replication","One copy takes the writes and sends them to the others, which can serve reads.",{aka:"primary-replica",p:"sd-data"}],
+["Multi-leader replication","Several copies accept writes, so conflicting changes must be resolved.",{see:"Last write wins"}],
+["Leaderless replication","Any copy accepts reads and writes; quorums keep them in step.",{see:"Quorum"}],
+["Read replica","A copy used only for reading, to take load off the leader.",{p:"sd-data"}],
+["Replication lag","The delay before a change on the leader appears on a copy.",{see:"Eventual consistency"}],
+["OLTP","Many small reads and writes that run the app, such as placing an order.",{see:"OLAP"}],
+["OLAP","Large queries over lots of data for reports and analysis.",{see:"OLTP"}],
+["Data warehouse","A separate database shaped for reports, filled from the live systems.",{p:"sd-data"}],
+["Data lake","Cheap storage for raw data of any shape, processed when needed.",{see:"Data warehouse"}],
+["ETL","Extract data, transform it, load it somewhere else. ELT loads first and transforms inside the destination.",{aka:"ELT"}],
+["Columnar storage","Store each column together, so a report reads only the columns it needs.",{see:"OLAP"}]
+],
+cons:[
+["CAP theorem","When the network splits, a distributed store must choose between consistent answers and staying available.",{p:"sd-consistency",v:"cap"}],
+["PACELC","CAP plus the normal case: even with no split, you trade latency against consistency.",{p:"sd-consistency"}],
+["Strong consistency","Every read sees the latest finished write.",{p:"sd-consistency"}],
+["Linearizability","Each operation seems to happen at one instant, so the system behaves like a single copy.",{see:"Strong consistency"}],
+["Serializability","Transactions give the same result as running them one at a time in some order.",{see:"Isolation level"}],
+["Eventual consistency","Copies may differ for a while, but agree once writes stop.",{p:"sd-consistency"}],
+["Read-your-writes","You always see your own changes, even if others do not yet.",{p:"sd-consistency"}],
+["Causal consistency","Causes are seen before effects: a reply never appears before its question.",{p:"sd-consistency"}],
+["Quorum","Wait for enough copies to agree. With N copies, W + R > N means a read meets the newest write.",{p:"sd-consistency",v:"kvw",lab:"quorum"}],
+["Consensus","Getting several machines to agree on a value or an order, even when some fail.",{p:"sd-consistency",lab:"raft"}],
+["Raft","A consensus method built to be understandable: elect a leader, then copy its log to a majority.",{p:"sd-consistency",lab:"raft"}],
+["Paxos","The older family of consensus methods. Same goal as Raft, harder to explain.",{see:"Raft"}],
+["Leader election","Machines choose one of themselves to be in charge, and choose again if it fails.",{p:"sd-consistency",lab:"raft"}],
+["Split brain","Two machines both believe they are the leader and accept conflicting writes.",{v:"splitbrain",see:"Fencing token"}],
+["Fencing token","A number that grows with each new leader, so storage can reject writes from an old one.",{v:"splitbrain"}],
+["Heartbeat","A regular \"I am alive\" message. Silence for too long means trouble.",{p:"sd-w-kv"}],
+["Gossip protocol","Each machine tells a few others what it knows, until everyone knows.",{p:"sd-w-kv"}],
+["Vector clock","A set of counters, one per machine, that shows whether one change came before another or they happened at the same time.",{}],
+["Last write wins","Settle a conflict by keeping the change with the latest timestamp. The other change is silently lost.",{see:"CRDT"}],
+["CRDT","A data type whose copies can change separately and always merge to the same result.",{aka:"conflict-free replicated data type"}],
+["Hinted handoff","Another machine holds a write for one that is down and passes it on later.",{p:"sd-w-kv",v:"kvw"}],
+["Read repair","Fix a stale copy when a read notices it.",{p:"sd-w-kv"}],
+["Anti-entropy","A background job that compares copies and fixes the differences.",{p:"sd-w-kv"}],
+["Merkle tree","A tree of hashes that finds which parts of two copies differ without comparing everything.",{aka:"hash tree",p:"sd-w-kv"}],
+["Distributed lock","A lock shared across machines. Give it an expiry and a fencing token.",{see:"Fencing token"}],
+["Two-phase commit","A coordinator asks everyone to prepare, then to commit. Strict, but stuck if the coordinator dies.",{aka:"2PC",p:"sd-consistency"}],
+["Saga","A chain of local transactions, each with an undo step that runs if a later one fails.",{p:"sd-consistency"}]
+],
+msg:[
+["Message queue","Holds jobs until a worker takes them, so a burst does not overwhelm anyone.",{p:"sd-v-queue",v:"queue",lab:"pc"}],
+["Publish/subscribe","A sender publishes an event once and every subscriber gets it.",{aka:"pub/sub",p:"sd-v-queue"}],
+["Event log","An ordered, kept record of events that readers can replay.",{aka:"Kafka style",p:"sd-v-queue"}],
+["Consumer group","Readers that share one stream's work, each partition read by only one of them.",{v:"cgroups"}],
+["Offset","A reader's position in a log.",{p:"sd-v-queue",v:"cgroups"}],
+["Consumer lag","How far readers are behind the newest message.",{p:"sd-v-queue"}],
+["Dead-letter queue","Where messages go after failing too many times, so they can be looked at.",{aka:"DLQ",p:"sd-v-queue"}],
+["At-most-once","A message arrives once or not at all. It can be lost.",{see:"At-least-once"}],
+["At-least-once","A message always arrives but may arrive twice.",{p:"sd-v-queue",see:"Idempotency"}],
+["Exactly-once","The effect happens once. In practice: at-least-once plus removing duplicates.",{p:"sd-v-queue"}],
+["Idempotency","Doing an operation twice has the same effect as doing it once, so retries are safe.",{aka:"idempotent",p:"sd-w-pay",v:"pay"}],
+["Fan-out","One event turned into many deliveries or many calls.",{p:"sd-w-feed",v:"feed"}],
+["Outbox pattern","Save the change and the event in one database transaction, then publish the event from that table.",{p:"sd-consistency"}],
+["Change data capture","Read the database's change log and send each change to other systems.",{aka:"CDC",p:"sd-search"}],
+["Event sourcing","Store every change as an event; the current state is what you get by replaying them.",{v:"eventsrc"}],
+["CQRS","One model for writes and a separate one for reads.",{aka:"command query responsibility segregation",v:"cqrs"}],
+["Batch processing","Work through a large pile of data at set times.",{see:"Stream processing"}],
+["Stream processing","Handle events continuously as they arrive.",{see:"Batch processing"}],
+["MapReduce","Process pieces of data in parallel (map), group by key, then combine (reduce).",{}]
+],
+api:[
+["REST","An API of resources and standard HTTP verbs.",{p:"sd-api"}],
+["gRPC","Fast typed calls between services, over HTTP/2.",{p:"sd-api"}],
+["GraphQL","The client asks for exactly the fields it needs in one request.",{p:"sd-api"}],
+["API gateway","One front door that handles sign-in checks, rate limits and routing for many services.",{p:"sd-pick"}],
+["Backend for frontend","A separate small backend for each kind of client, such as web and mobile.",{aka:"BFF",see:"API gateway"}],
+["Pagination","Return a long list in pages. A cursor is steadier than an offset when new items arrive.",{aka:"cursor paging",p:"sd-comments",lab:"pagelab"}],
+["Polling","The client asks again and again whether anything is new.",{p:"sd-api"}],
+["Long polling","The server holds the request open until there is something to say.",{p:"sd-api"}],
+["Server-sent events","The server pushes a one-way stream to the browser over HTTP.",{aka:"SSE",p:"sd-api"}],
+["WebSocket","A connection that stays open so both sides can send at any time.",{p:"sd-w-chat",v:"chat"}],
+["Webhook","Another service calls your address when something happens.",{p:"sd-w-pay"}],
+["DNS","Turns a name such as example.com into an address.",{p:"sd-pick"}],
+["Anycast","Many places share one IP address, and the network takes you to a near one.",{p:"sd-v-cache",lab:"cdn"}],
+["TCP","Reliable, ordered delivery. Lost data is sent again.",{p:"sd-api"}],
+["UDP","Send and do not wait. No ordering or resending, so it suits live audio and video.",{p:"sd-v-lb"}],
+["HTTP/2","Many requests share one connection at the same time.",{p:"sd-api",v:"mux"}],
+["QUIC","A transport over UDP used by HTTP/3, so one lost packet does not stall every stream.",{aka:"HTTP/3",p:"sd-api"}],
+["L4 and L7","L4 routes by address and port. L7 reads the request and can route by path or header.",{aka:"layer 4, layer 7",p:"sd-v-lb"}],
+["Serialization","Turning data into bytes to send or store, such as JSON or Protocol Buffers.",{aka:"Protobuf",p:"sd-api"}],
+["Multiplexing","Many independent streams share one connection at the same time, their pieces interleaved.",{p:"sd-api",v:"mux",see:"Head-of-line blocking"}],
+["Head-of-line blocking","One slow item at the front holds up everything behind it.",{p:"sd-api",v:"mux",see:"Multiplexing"}],
+["Keep-alive","Reuse one connection for several requests instead of opening a new one each time.",{aka:"persistent connection",see:"Connection pool"}],
+["Scatter-gather","Send a request to many servers at once and combine their answers.",{p:"sd-search",v:"shardq",lab:"shardtail",see:"Tail latency"}]
+],
+conc:[
+["Process","A running program with its own memory.",{p:"sd-conpar",v:"cmodels",see:"Thread"}],
+["Thread","A line of execution inside a process. Threads in one process share its memory.",{p:"sd-conpar",v:"cmodels",see:"Process"}],
+["Concurrency","Making progress on many tasks by taking turns, even on one core.",{p:"sd-conpar",v:"conpar",see:"Parallelism"}],
+["Parallelism","Running tasks at the same instant on several cores.",{p:"sd-conpar",v:"conpar",see:"Concurrency"}],
+["Asynchronous I/O","Start a slow read or write, and do other work until it finishes.",{aka:"async, await",p:"sd-conpar",v:"cmodels"}],
+["Blocking and non-blocking","A blocking call waits for the result. A non-blocking call returns at once.",{p:"sd-conpar",see:"Asynchronous I/O"}],
+["Event loop","One thread that runs ready tasks one at a time. A slow task stalls all the others.",{see:"I/O multiplexing"}],
+["I/O multiplexing","One thread watches many connections and handles whichever is ready.",{aka:"select, epoll, kqueue",see:"Multiplexing"}],
+["Thread pool","A fixed set of threads that take tasks from a queue.",{p:"sd-conpar",lab:"pc"}],
+["Context switch","The system pausing one thread to run another. Each switch costs a little.",{see:"Thread"}],
+["Mutex","A lock that only one thread can hold at a time.",{aka:"lock",p:"sd-l-concurrency",v:"threads"}],
+["Semaphore","A counter that lets at most N threads in at once.",{p:"sd-l-concurrency"}],
+["Atomic operation","Happens completely or not at all, and no one sees it half done.",{p:"sd-l-concurrency"}],
+["Race condition","The result depends on which thread gets there first.",{p:"sd-conpar",v:"crace",lab:"race"}],
+["Deadlock","Each side waits for a lock the other holds, so neither moves.",{p:"sd-conpar",lab:"deadlock"}]
+],
+sec:[
+["Authentication","Checking who you are.",{p:"sd-security",see:"Authorization"}],
+["Authorization","Checking what you are allowed to do.",{p:"sd-security",see:"Authentication"}],
+["Session","The server remembers you and gives the browser a random ID in a cookie.",{p:"sd-security"}],
+["JWT","A signed token carrying who you are, checked without a database lookup. Hard to cancel early.",{aka:"JSON Web Token",p:"sd-security",v:"auth"}],
+["OAuth","Lets an app act for you at another service without getting your password.",{p:"sd-security"}],
+["Single sign-on","Sign in once and use many apps.",{aka:"SSO",see:"OAuth"}],
+["Role-based access control","Give permissions to roles, and roles to people.",{aka:"RBAC"}],
+["TLS","Encrypts traffic and proves which server you are talking to.",{aka:"HTTPS",p:"sd-security",v:"tls"}],
+["mTLS","TLS where both sides show a certificate, common between services.",{aka:"mutual TLS",see:"TLS"}],
+["Zero trust","Trust no request because of where it comes from. Check every one.",{}],
+["Encryption at rest","Stored data is encrypted, so a stolen disk is unreadable.",{p:"sd-security"}],
+["Password hashing","Store a slow, salted hash, never the password.",{aka:"salting",p:"sd-security"}],
+["XSS","An attacker's script runs inside your page. Escape user text before showing it.",{aka:"cross-site scripting",p:"sd-security"}],
+["CSRF","Another site makes your browser send a request while you are signed in.",{aka:"cross-site request forgery",p:"sd-security"}],
+["SQL injection","Input that is run as part of a query. Use parameters.",{p:"sd-security"}],
+["CORS","The browser rule by which a server says which other sites may read its responses.",{aka:"cross-origin resource sharing"}],
+["DDoS","Flooding a service from many machines so real users cannot get in.",{}],
+["Presigned URL","A temporary link that lets a client upload or download one file directly.",{p:"sd-upload",v:"upload"}]
+],
+rel:[
+["Availability","The share of time the system works. 99.9% allows about 43 minutes down a month.",{p:"sd-arch"}],
+["Durability","Saved data stays saved.",{}],
+["Redundancy","Having spares, so one failure does not stop the service.",{p:"sd-reliability",v:"fault"}],
+["Single point of failure","One part whose loss stops everything.",{aka:"SPOF",p:"sd-reliability"}],
+["Failover","Switching to a standby when the main one fails.",{p:"sd-reliability",v:"region"}],
+["Availability zone","A separate data center site inside a region, with its own power and network.",{aka:"AZ",p:"sd-reliability",v:"fault"}],
+["Multi-region","Running in more than one part of the world.",{p:"sd-reliability",v:"region"}],
+["Active-active","Two or more sites all serving traffic at once.",{p:"sd-reliability",see:"Active-passive"}],
+["Active-passive","One site serves while another waits to take over.",{aka:"warm standby",p:"sd-reliability",see:"Active-active"}],
+["Timeout","Give up on a call after a set time instead of waiting forever.",{p:"sd-reliability"}],
+["Exponential backoff","Wait longer after each failed try.",{p:"sd-reliability",v:"retry",lab:"retry"}],
+["Jitter","Add randomness to waits so clients do not all retry together.",{p:"sd-reliability",v:"retry",lab:"retry"}],
+["Retry storm","Retries pile onto a struggling service and keep it down.",{p:"sd-reliability",lab:"retry"}],
+["Circuit breaker","After many failures, stop calling for a while, then test carefully.",{p:"sd-reliability",lab:"breaker"}],
+["Bulkhead","Separate pools of resources, so one slow part cannot use them all up.",{p:"sd-reliability"}],
+["Graceful degradation","Drop a nice-to-have feature instead of failing completely.",{}],
+["RTO","Recovery time objective: how long you may be down.",{p:"sd-reliability",see:"RPO"}],
+["RPO","Recovery point objective: how much recent data you may lose, measured in time.",{p:"sd-reliability",see:"RTO"}],
+["MTTR","Mean time to recovery: the average time to get working again.",{}],
+["Chaos engineering","Break things on purpose, carefully, to prove the system copes.",{}]
+],
+arch:[
+["Monolith","The whole app is built and released as one unit.",{p:"sd-micro"}],
+["Modular monolith","One unit to release, with strict walls between parts inside.",{p:"sd-micro",v:"modules"}],
+["Microservices","Small services that are built, released and scaled on their own, each owning its data.",{p:"sd-micro"}],
+["Strangler fig","Replace an old system piece by piece behind a proxy.",{p:"sd-micro",v:"strangler"}],
+["Event-driven architecture","Parts react to events instead of calling each other directly.",{see:"Publish/subscribe"}],
+["Hexagonal architecture","Core logic in the middle, with databases and APIs plugged in through interfaces.",{aka:"ports and adapters"}],
+["Polyglot programming","Different parts of a system written in different languages, each chosen for its job.",{see:"Polyglot persistence"}],
+["Serverless","You supply code; the provider runs and scales it and bills by use.",{aka:"functions as a service",p:"sd-pick",v:"coldstart"}],
+["Cold start","The extra delay when a new instance must start before it can answer.",{v:"coldstart"}],
+["Container","An app packaged with what it needs, so it runs the same anywhere.",{p:"sd-arch"}],
+["Kubernetes","Runs containers across machines, restarts failed ones and scales them.",{aka:"K8s",p:"sd-arch",v:"eks"}],
+["Sidecar","A helper process that runs beside a service and handles things such as logging or encryption.",{see:"Service mesh"}],
+["Service mesh","Sidecars that handle service-to-service retries, encryption and metrics.",{p:"sd-micro",see:"Sidecar"}],
+["Multi-tenancy","One system serving many customers while keeping their data apart.",{}],
+["Edge computing","Running code in locations close to users instead of only in a central region.",{see:"CDN"}]
+],
+ops:[
+["CI/CD","Every change is built and tested automatically, then released through a pipeline.",{aka:"continuous integration and delivery"}],
+["Infrastructure as code","Describe servers and networks in files that are reviewed and applied automatically.",{aka:"Terraform, CloudFormation"}],
+["Rolling update","Replace servers a few at a time.",{p:"sd-arch"}],
+["Blue-green deployment","Run old and new side by side and switch traffic over, ready to switch back.",{p:"sd-arch",v:"bluegreen"}],
+["Canary release","Send a small share of traffic to the new version first.",{p:"sd-arch",v:"bluegreen"}],
+["Feature flag","Turn a feature on or off without releasing new code.",{p:"sd-arch"}],
+["Observability","Being able to tell what a system is doing from what it reports.",{p:"sd-arch"}],
+["Metrics, logs and traces","Numbers over time, records of events, and the path of one request through services.",{aka:"distributed tracing",p:"sd-arch"}],
+["SLI","Service level indicator: the thing you measure.",{p:"sd-arch",see:"SLO"}],
+["SLO","Service level objective: the goal for that measure.",{p:"sd-arch",see:"Error budget"}],
+["SLA","Service level agreement: the promise to customers, with consequences.",{p:"sd-arch",see:"SLO"}],
+["Error budget","The amount of failure the SLO allows. Spend it on change; stop when it runs out.",{p:"sd-arch"}]
+],
+struct:[
+["Bloom filter","Small memory test that says \"definitely not\" or \"probably yes\".",{p:"sd-ds-hash",lab:"bloom"}],
+["Count-min sketch","Estimates how often each item appears in little memory. It can overcount, never undercount.",{}],
+["HyperLogLog","Estimates how many different items you have seen, using very little memory.",{p:"sd-data"}],
+["Inverted index","For each word, the list of documents that contain it.",{p:"sd-search",v:"invidx",lab:"invidx"}],
+["Trie","A tree with one letter per step, for prefix search and autocomplete.",{aka:"prefix tree",p:"sd-ds-trie",v:"dstrie"}],
+["Geohash","Turns a place into a short code so nearby places can be searched by cell.",{p:"sd-geo",v:"geo"}],
+["Quadtree","Split the map into four again and again, deeper where it is crowded.",{p:"sd-geo"}],
+["UUID","A 128-bit ID that machines can make on their own with almost no chance of a clash.",{p:"sd-data"}],
+["Snowflake ID","A 64-bit ID made from time, machine number and a counter, so it sorts roughly by time.",{p:"sd-data"}]
+]};
+
+DOCS.push(
+sp("sd-terms","Terms","every system design word in one plain line","polyglot",
+  "Find a word, read one plain line, and watch it where that helps.",[
+  ["Glossary",'<div class="terms"></div>'],
+  sayIt("When I use a term, I say what it buys and what it costs.")
+]));
+
 function lab(n){return '<div class="lab" data-lab="'+n+'"></div>'}
 var LABINFO={
   estimate:["Back-of-envelope estimator","Pick a preset or type your own numbers. Every result shows its math, so you can say it out loud."],
@@ -9709,9 +10175,9 @@ function renderTopic(id){
   var h='<h2 class="t">'+t.title+'</h2><p class="sub">'+cap(plain(t.tag))+'</p>';
   if(t.kind==="table") return h+t.html+pager(id);
   if(t.kind==="doc"){
-    var sh='<div class="short"><h2 class="t">'+t.title+'</h2><p class="lead">'+LEAD[id]+'</p>';
+    var sh='<div class="short'+(id==="sd-terms"?" wide":"")+'"><h2 class="t">'+t.title+'</h2><p class="lead">'+LEAD[id]+'</p>';
     DBLK.filter(function(b){return b.topic===id}).forEach(function(b){
-      var bare=/^(Animation|Try it(?! elsewhere))/.test(b.labelPlain);
+      var bare=/^(Animation|Glossary|Try it(?! elsewhere))/.test(b.labelPlain);
       sh+='<section id="b-'+id+'-'+b.idx+'">'+(bare?'':'<h3>'+b.label+'</h3>')+'<div class="docb">'+b.html+'</div></section>';
     });
     return sh+'</div>'+pager(id);
@@ -9734,7 +10200,7 @@ function renderResults(){
   }
   var res=[];
   blocksFor(lang).forEach(function(b){var s=score(b);if(s) res.push([s,b])});
-  DBLK.forEach(function(b){var s=score(b);if(s) res.push([s,b])});
+  DBLK.forEach(function(b){if(b.topic==="sd-terms") return;var s=score(b);if(s) res.push([s,b])});
   res.sort(function(a,b){return b[0]-a[0]});
   var tbls=TBL.filter(function(t){return terms.every(function(x){return t.head.indexOf(x)!==-1})});
   if(!res.length&&!tbls.length) tbls=TBL.filter(function(t){return terms.every(function(x){return t.text.indexOf(x)!==-1})});
@@ -9743,7 +10209,8 @@ function renderResults(){
     var n=0;blocksFor(l[0]).forEach(function(b){if(score(b))n++});
     return [l,n];
   }).filter(function(x){return x[1]>0});
-  var total=res.length+tbls.length;
+  var tm=termMatches(query),named=tm.first||[];
+  var total=res.length+tbls.length+named.length;
   if(!total){
     h+='<p class="no-results">Nothing matches &ldquo;'+esc(query)+'&rdquo;. Try fewer or simpler words, like <i>sort</i> or <i>map</i>.</p>';
   } else {
@@ -9751,6 +10218,11 @@ function renderResults(){
   }
   if(others.length){
     h+='<div class="others">Also matches in: '+others.map(function(x){return '<button type="button" data-lang="'+x[0][0]+'">'+x[0][1]+' ('+x[1]+')</button>'}).join("")+'</div>';
+  }
+  if(named.length){
+    var tq=parseTerms(query);
+    h+='<div class="res"><h3 class="grp">Terms</h3><div class="tgrid">'+named.slice(0,4).map(function(x){return termCard(x,tq)}).join("")+'</div>'
+      +'<button type="button" class="toall">'+(tm.list.length>Math.min(4,named.length)?'All '+tm.list.length+' matching terms':'Open Terms')+' &rarr;</button></div>';
   }
   h+='<div class="res">';
   res.slice(0,limit).forEach(function(r){h+=blockHtml(r[1],terms,true)});
@@ -9870,7 +10342,108 @@ function lxLoop(ts){
   }
   requestAnimationFrame(lxLoop);
 }
+/* ---- Terms page behavior ---- */
+function tslug(n){return n.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")}
+var TLIST=[],TBY={};
+TCATS.forEach(function(c){TERMS[c[0]].forEach(function(t){
+  var x={cat:c[0],catName:c[1],color:c[2],name:t[0],def:t[1],o:t[2]||{},slug:tslug(t[0])};
+  x.key=(x.name+" "+(x.o.aka||"")).toLowerCase();x.all=x.key+" "+x.def.toLowerCase();
+  TLIST.push(x);TBY[x.slug]=x;
+})});
+var tstate={cat:"scale",q:""},termPending="";
+function termCard(x,q){
+  var o=x.o,m=function(s){return q&&q.length?hiHtml(s,q):s};
+  var foot="";
+  if(o.v) foot+='<button type="button" class="tsee" data-v="'+o.v+'" aria-expanded="false">&#9654; See it</button>';
+  if(o.lab&&LAB_HOME[o.lab]) foot+='<a href="#'+LAB_HOME[o.lab]+'/lab-'+o.lab+'">Try the lab</a>';
+  if(o.p&&TOPICS[o.p]) foot+='<a href="#'+o.p+'">'+TOPICS[o.p].title+' &rarr;</a>';
+  if(o.see&&TBY[tslug(o.see)]) foot+='<button type="button" class="tsee2" data-term="'+tslug(o.see)+'">Compare: '+o.see+'</button>';
+  return '<article class="tm" data-slug="'+x.slug+'" style="--tc:'+x.color+'">'
+    +'<p class="tcat"><i></i>'+x.catName+'</p>'
+    +'<h4>'+m(esc(x.name))+'</h4>'
+    +(o.aka?'<p class="aka">also: '+m(esc(o.aka))+'</p>':'')
+    +'<p class="def">'+m(esc(x.def))+'</p>'
+    +(foot?'<div class="tmf">'+foot+'</div>':'')+'</article>';
+}
+function termMatches(q){
+  /* name and other names first, then the meaning */
+  var terms=parseTerms(q),first=[],then=[];
+  if(!terms.length) return {list:[],names:0};
+  TLIST.forEach(function(x){
+    if(q.replace(/[^a-z0-9]/gi,"").length>1&&terms.every(function(t){var w=t.replace(/[^a-z0-9]+/g," ").trim();return !!w&&(" "+x.key.replace(/[^a-z0-9]+/g," ")).indexOf(" "+w)>=0})) first.push(x);
+    else if(terms.every(function(t){return x.all.indexOf(t)>=0})) then.push(x);
+  });
+  return {list:first.concat(then),names:first.length,first:first};
+}
+function termsDraw(root){
+  var grid=root.querySelector(".tgrid"),q=tstate.q.trim(),list,head;
+  if(q){
+    list=termMatches(q).list;
+    head=list.length+(list.length===1?" term matches":" terms match")+" “"+esc(q)+"”";
+  } else if(tstate.cat==="all"){list=TLIST;head="All "+TLIST.length+" terms"}
+  else if(tstate.cat==="anim"){list=TLIST.filter(function(x){return x.o.v});head=list.length+" terms you can watch"}
+  else {list=TLIST.filter(function(x){return x.cat===tstate.cat});head=list[0].catName+" · "+list.length+" terms"}
+  root.classList.toggle("tmixed",!!q||tstate.cat==="all"||tstate.cat==="anim");
+  root.querySelector(".tcount").innerHTML=head;
+  grid.innerHTML=list.map(function(x){return termCard(x,q?parseTerms(q):null)}).join("")
+    ||'<p class="tnone">No term matches. <button type="button" class="tall">Search inside every page</button></p>';
+  root.querySelectorAll(".tchips button").forEach(function(b){b.setAttribute("aria-pressed",String(!q&&b.getAttribute("data-cat")===tstate.cat))});
+  root.querySelector("select").value=tstate.cat;
+  var i=TCATS.map(function(c){return c[0]}).indexOf(tstate.cat),nx=root.querySelector(".tnext");
+  nx.hidden=!!q||i<0||i===TCATS.length-1;
+  if(!nx.hidden){nx.setAttribute("data-cat",TCATS[i+1][0]);nx.textContent="Next: "+TCATS[i+1][1]+" →"}
+}
+function termsBuild(root){
+  var chips=TCATS.map(function(c){return [c[0],c[1],TERMS[c[0]].length,c[2]]});
+  chips.push(["anim","▶ With animation",TLIST.filter(function(x){return x.o.v}).length,""],["all","All",TLIST.length,""]);
+  root.innerHTML='<input type="search" class="search tq" placeholder="Find a term, e.g. idempotent" aria-label="Find a term" autocomplete="off">'
+    +'<div class="tchips" role="group" aria-label="Choose an area">'+chips.map(function(c){
+      return '<button type="button" data-cat="'+c[0]+'"'+(c[3]?' style="--tc:'+c[3]+'"':'')+'>'+(c[3]?'<i></i>':'')+c[1]+'<span>'+c[2]+'</span></button>'}).join("")+'</div>'
+    +'<select class="tsel" aria-label="Choose an area">'+chips.map(function(c){return '<option value="'+c[0]+'">'+c[1]+' ('+c[2]+')</option>'}).join("")+'</select>'
+    +'<p class="tcount" aria-live="polite"></p><div class="tgrid"></div><button type="button" class="tnext"></button>';
+  tstate={cat:"scale",q:""};
+  root.querySelector(".tq").addEventListener("input",function(){tstate.q=this.value;termsDraw(root)});
+  root.querySelector("select").addEventListener("change",function(){tstate={cat:this.value,q:""};root.querySelector(".tq").value="";termsDraw(root)});
+  if(termPending){tstate.q=root.querySelector(".tq").value=termPending;termPending=""}
+  termsDraw(root);
+}
+function termGo(hash){clearQuery();if(location.hash==="#"+hash) route(); else location.hash=hash}
+function termShow(slug){
+  var x=TBY[slug],root=document.querySelector("#main .terms");
+  if(!x||!root) return false;
+  tstate={cat:x.cat,q:""};root.querySelector(".tq").value="";termsDraw(root);
+  var card=root.querySelector('.tm[data-slug="'+slug+'"]');
+  card.classList.add("hit");card.scrollIntoView({block:"center"});
+  return true;
+}
+function termPanel(btn){
+  var card=btn.closest(".tm"),grid=card.parentNode,was=card.classList.contains("open");
+  grid.querySelectorAll(".tpanel").forEach(function(p){p.remove()});
+  grid.querySelectorAll(".tm.open").forEach(function(c){c.classList.remove("open");c.querySelector(".tsee").setAttribute("aria-expanded","false")});
+  if(was) return;
+  var x=TBY[card.getAttribute("data-slug")],p=document.createElement("div");
+  p.className="tpanel";
+  p.innerHTML='<div class="tph"><b>'+esc(x.name)+'</b><button type="button" class="tclose">Close</button></div>'+expandVis(vis(btn.getAttribute("data-v")));
+  card.after(p);card.classList.add("open");btn.setAttribute("aria-expanded","true");
+  ensureKF();initLive(p);
+  p.scrollIntoView({block:"nearest",behavior:"smooth"});
+}
+document.addEventListener("click",function(e){
+  var el=e.target.closest?e.target.closest(".tsee,.tclose,.tsee2,.tchips button,.tnext,.tall,.toall"):null;
+  if(!el) return;
+  var root=el.closest(".terms");
+  if(el.classList.contains("tsee")) termPanel(el);
+  else if(el.classList.contains("tclose")){var c=el.closest(".tpanel").previousElementSibling;termPanel(c.querySelector(".tsee"));c.querySelector(".tsee").focus()}
+  else if(el.classList.contains("tsee2")){var s=el.getAttribute("data-term");if(!termShow(s)) termGo("sd-terms/"+s)}
+  else if(el.classList.contains("toall")){termPending=query;termGo("sd-terms")}
+  else if(el.classList.contains("tall")) setQuery(tstate.q);
+  else {
+    tstate={cat:el.getAttribute("data-cat"),q:""};root.querySelector(".tq").value="";termsDraw(root);
+    if(el.classList.contains("tnext")) root.scrollIntoView();
+  }
+});
 function initLive(root){
+  var tr=root.querySelector(".terms");if(tr&&!tr.firstChild) termsBuild(tr);
   var cs=root.querySelectorAll(".vctl"),i;
   for(i=0;i<cs.length;i++) if(!cs[i].firstChild) cs[i].innerHTML=VCTL_HTML;
   var ls=root.querySelectorAll(".lab[data-lab]");
@@ -16270,6 +16843,7 @@ function route(){
       (bt?bt.parentNode:box.closest("details,section")||box).scrollIntoView({behavior:"instant"});return;
     }
   }
+  if(topic==="sd-terms"&&parts[1]&&termShow(parts[1])) return;
   if(parts[1]!==undefined&&topic){
     var el=document.getElementById("b-"+topic+"-"+parts[1]);
     if(el){if(el.tagName==="DETAILS")el.open=true;el.scrollIntoView();return}
