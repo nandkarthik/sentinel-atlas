@@ -5176,6 +5176,206 @@ VIS.coldstart=function(){
   ],3,250,"Cold start: the first request waits for an instance to start, later requests reuse it");
 };
 
+/* ---- Database animations ---- */
+function DASH(x,y,w,h,t){return '<rect class="nd" x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="6" style="stroke-dasharray:4 3;fill:none"/>'+(t?T(x+w/2,y+h/2+4,t,"s","middle"):"")}
+VIS.dbclustered=function(){
+  function scene(h){
+    var s=T(150,22,"Index on email","b","middle")+T(480,22,"Primary key tree (the table)","b","middle");
+    s+=B(100,36,100,36,"root","",h.r1)+L("M150 72 L80 112",h.l1)+L("M150 72 L225 112")
+      +B(20,112,120,52,"ann → 3","bo → 7",h.a)+B(165,112,120,52,"cy → 2","di → 9",h.b);
+    s+=B(430,36,100,36,"root","",h.r2)+L("M480 72 L400 112")+L("M480 72 L555 112",h.l2)
+      +B(340,112,120,52,"id 2: Cy…","id 3: Ann…",h.c)+B(495,112,125,52,"id 7: Bo…","id 9: Di…",h.d);
+    return s+(h.x||"");
+  }
+  return FR([
+    [scene({}),"MySQL InnoDB: the table itself is a B+ tree, sorted by primary key."],
+    [scene({r1:"acc",l1:"acc",x:T(20,200,"SELECT * FROM users WHERE email='bo'","s")}),"Search by email: start at the root of the email index."],
+    [scene({a:"ok",x:T(20,200,"found: bo → id 7","s ok")}),"The leaf does not hold the row. It holds the primary key, 7."],
+    [scene({r2:"acc",l2:"acc",x:T(20,200,"now look up id 7","s")}),"So there is a second walk, down the primary key tree."],
+    [scene({d:"ok",x:T(480,200,"whole row","s ok","middle")}),"Its leaf holds the whole row. Two tree walks in all."],
+    [scene({a:"ok",x:T(20,200,"SELECT id FROM users WHERE email='bo'","s ok")}),"Covering index: if the index already has every column asked for, stop here."]
+  ],3,236,"InnoDB secondary index lookup: find the primary key in the email index, then find the row in the primary key tree");
+};
+VIS.dbheap=function(){
+  function scene(h){
+    var s=T(110,22,"Index on email","b","middle")+T(450,22,"Table: a heap of blocks, in no order","b","middle");
+    s+=B(60,36,100,36,"root","",h.r)+L("M110 72 L110 108",h.l)+B(20,108,180,52,"bo → rowid","file 4, block 12, row 3",h.a);
+    var blocks=[["block 10","di, ann"],["block 11","cy"],["block 12","eve, bo"],["block 13","fay"]];
+    blocks.forEach(function(b,i){s+=B(270+i*92,108,84,52,b[0],b[1],i===2?h.hit:"")});
+    return s+(h.x||"");
+  }
+  return FR([
+    [scene({}),"Oracle (ordinary tables): rows sit in blocks wherever there is room."],
+    [scene({r:"acc",l:"acc"}),"Search by email: walk the B-tree index."],
+    [scene({a:"ok"}),"The leaf holds a rowid: the exact file, block and row slot."],
+    [scene({a:"ok",hit:"ok",x:L("M110 160 L110 186 L496 186","ok")+AR(496,186,496,162,"ok")}),"Jump straight to that block. One tree walk, then one block read."],
+    [scene({x:T(20,200,"Primary key index works the same way: key → rowid","s")}),"Every index, the primary key too, points into the same heap."]
+  ],3,236,"Heap table lookup: the index leaf holds a rowid that points directly at the block and row");
+};
+VIS.dblsm=function(){
+  function scene(h){
+    var s=B(20,40,150,52,"Commit log",h.log||"on disk",h.cl)+B(250,40,150,52,"Memtable",h.mem||"sorted, in memory",h.m);
+    s+=T(620,140,"SSTables on disk (never changed)","b","end");
+    var t=h.tables||[];
+    for(var i=0;i<4;i++) s+=t[i]?B(20+i*152,154,140,52,t[i][0],t[i][1],t[i][2]||""):DASH(20+i*152,154,140,52,"");
+    return s+(h.x||"");
+  }
+  var a=["SSTable 1","a, f, k"],b=["SSTable 2","c, f, m"],c=["SSTable 3","b, k, z"];
+  return FR([
+    [scene({cl:"ok",m:"ok",x:T(470,62,"write k = 5","b")+AR(462,66,402,66,"ok")}),"A write is appended to the log and put in the memtable. Done: very fast."],
+    [scene({mem:"flushed",m:"acc",tables:[["SSTable 1","a, f, k","ok"]],x:AR(325,92,90,152,"acc")}),"When the memtable is full, it is written out as one sorted file."],
+    [scene({tables:[a,b,c]}),"Files pile up. The same key can be in several of them."],
+    [scene({m:"acc",tables:[["SSTable 1","Bloom: yes","ok"],["SSTable 2","Bloom: no, skip"],["SSTable 3","Bloom: yes","ok"]],x:T(470,62,"read k","b")}),"Read: check memory, then files. A Bloom filter skips files without the key."],
+    [scene({tables:[["Merged file","a b c f k m z","ok"]],x:T(20,232,"newest value wins; old ones and deleted keys are dropped","s")}),"Compaction merges files in the background."],
+    [scene({m:"bad",mem:"k = deleted",tables:[a,b,c],x:T(470,62,"delete k","b bad")}),"A delete is a write too: a tombstone, removed later by compaction."]
+  ],3,262,"LSM tree: writes go to a log and memtable, flush to sorted files, reads use Bloom filters, compaction merges files");
+};
+VIS.dbhash=function(){
+  function scene(h){
+    var s=B(20,90,120,52,"Key","user:42",h.k)+B(180,90,110,52,"hash()","",h.h)+T(400,22,"Array of buckets","b","middle");
+    for(var i=0;i<5;i++) s+=B(340,34+i*40,120,34,"bucket "+i,"",h.b===i?"ok":"");
+    s+=B(500,114,120,34,"user:42","",h.e)+B(500,154,120,34,"cart:9","",h.o);
+    s+=L("M460 131 L500 131",h.b===2?"ok":"d")+L("M560 148 L560 154","d");
+    return s+(h.x||"");
+  }
+  return FR([
+    [scene({k:"acc"}),"A hash index answers one question fast: what is stored under this exact key?"],
+    [scene({k:"acc",h:"acc",x:L("M140 116 L180 116","acc")}),"Run the key through a hash function to get a number."],
+    [scene({h:"acc",b:2,x:AR(290,116,338,131,"ok")}),"The number picks a bucket. No searching through other keys."],
+    [scene({b:2,e:"ok"}),"Check the few entries in that bucket. About the same speed for 10 keys or 10 million."],
+    [scene({x:T(20,176,"user:1 to user:50?","s bad")+T(20,196,"cannot walk keys in order","s bad")}),"The price: no ranges and no sorting. Use a tree for those."]
+  ],3,262,"Hash index: the key is hashed to a bucket, giving constant time lookups but no ordering");
+};
+VIS.dbskip=function(){
+  var v=[5,12,23,31,47,60,78],lv=[3,1,2,1,2,1,3];
+  function X(i){return 110+i*76}
+  function scene(on,path,x){
+    var s=T(20,52,"level 3","s")+T(20,112,"level 2","s")+T(20,172,"level 1","s"),i,k;
+    for(k=0;k<3;k++){
+      var y=48+(2-k)*0; y=[168,108,48][k];
+      var prev=null;
+      for(i=0;i<v.length;i++) if(lv[i]>k){
+        if(prev!==null) s+=L("M"+(X(prev)+22)+" "+y+" L"+(X(i)-22)+" "+y,path.indexOf(k+":"+prev+"-"+i)>=0?"ok":"");
+        prev=i;
+      }
+      for(i=0;i<v.length;i++) if(lv[i]>k) s+=B(X(i)-22,y-16,44,32,String(v[i]),"",on.indexOf(k+":"+i)>=0?"ok":"");
+    }
+    return s+(x||"");
+  }
+  return FR([
+    [scene([],[]),"Redis sorted sets use a skip list: a sorted list with express lanes."],
+    [scene(["2:0"],[],T(20,214,"looking for 47","b")),"Find 47. Start on the top lane at 5."],
+    [scene(["2:0"],[],T(20,214,"next on top is 78: too far","s bad")),"The next stop, 78, is past 47. Go down a level."],
+    [scene(["1:0","1:2","1:4"],["1:0-2","1:2-4"],T(20,214,"5 → 23 → 47","s ok")),"On level 2, jump 5 to 23 to 47. Found, skipping half the entries."],
+    [scene(["0:4","0:5","0:6"],["0:4-5","0:5-6"],T(20,214,"range: 47, 60, 78","s ok")),"A range query then just walks the bottom lane in order."]
+  ],3,250,"Skip list: higher levels skip over many entries, so search and range queries are fast");
+};
+VIS.dbdynamo=function(){
+  function scene(h){
+    var s=B(10,100,90,50,"Client","",h.c)+B(150,100,120,50,"Router","auth, route",h.r)+B(150,200,120,44,"Partition map","",h.map)+L("M210 150 L210 200",h.lm);
+    s+=B(380,20,150,52,"Leader","zone A",h.a)+B(380,100,150,52,"Replica","zone B",h.b)+B(380,180,150,52,"Replica","zone C",h.d);
+    s+=L("M100 125 L150 125",h.l0)+L("M270 115 L380 50",h.l1)+L("M530 46 L565 46 L565 126 L530 126",h.l2)+L("M565 126 L565 206 L530 206",h.l3);
+    return s+(h.x||"");
+  }
+  return FR([
+    [scene({c:"acc",l0:"acc"}),"PutItem arrives at a request router. You never talk to a storage node."],
+    [scene({r:"acc",map:"ok",lm:"ok"}),"The router checks permission, hashes the partition key and finds the partition."],
+    [scene({r:"acc",l1:"ok",a:"ok"}),"The write goes to that partition's leader, which logs it."],
+    [scene({a:"ok",b:"ok",l2:"ok",d:"",x:T(600,126,"2 of 3","b ok","middle")}),"The leader sends the log record on. Once 2 of 3 zones have it, you get OK."],
+    [scene({r:"acc",b:"acc",x:L("M270 130 L380 130","acc")+T(20,262,"eventually consistent read: any replica, may be a moment old","s")}),"The default read may use any replica. Half the price of a strong read."],
+    [scene({r:"acc",l1:"ok",a:"ok",x:T(20,262,"ConsistentRead = true: ask the leader","s ok")}),"A strongly consistent read goes to the leader and sees the latest write."]
+  ],3,296,"DynamoDB: a request router sends writes to the partition leader, which replicates to three zones");
+};
+VIS.dbmongo=function(){
+  function shard(x,name,h,p,s1,s2){
+    return T(x<200?x:x+200,128,name,"b",x<200?"start":"end")+B(x,140,200,40,p||"Primary","",h)+B(x,188,96,36,s1||"Secondary","","")+B(x+104,188,96,36,s2||"Secondary","","");
+  }
+  function scene(o){
+    var s=B(20,30,90,48,"App","",o.app)+B(180,30,120,48,"mongos","router",o.m)+B(430,30,190,48,"Config servers","which shard has what",o.cf);
+    s+=L("M110 54 L180 54",o.l0)+L("M300 54 L430 54",o.lc)+L("M220 78 L140 140",o.l1)+L("M260 78 L460 140",o.l2);
+    s+=shard(40,"Shard 1",o.s1,o.p1,o.x1)+shard(360,"Shard 2",o.s2);
+    return s+(o.x||"");
+  }
+  return FR([
+    [scene({app:"acc",l0:"acc",m:"acc"}),"The app talks to mongos, which looks like one database."],
+    [scene({m:"acc",cf:"ok",lc:"ok"}),"mongos learns from the config servers which shard holds which key range."],
+    [scene({m:"acc",l1:"ok",s1:"ok"}),"Query with the shard key: it goes to one shard only."],
+    [scene({m:"bad",l1:"bad",l2:"bad",s1:"bad",s2:"bad"}),"Query without it: every shard is asked and the answers are merged."],
+    [scene({l1:"ok",s1:"ok",x:T(20,250,"w: majority = primary plus enough secondaries","s ok")}),"Writes go to the primary; secondaries copy its operation log (oplog)."],
+    [scene({s1:"ok",p1:"New primary",x1:"was primary",x:T(20,250,"election: usually seconds","s bad")}),"If a primary fails, the others elect a new one."]
+  ],3,284,"MongoDB sharded cluster: mongos routes queries to shards, each shard is a replica set with a primary");
+};
+VIS.dbcass=function(){
+  var P=[[320,34],[470,86],[470,186],[320,238],[170,186],[170,86]];
+  function scene(cls,lab,x){
+    var s="",i;
+    for(i=0;i<6;i++) s+=L("M"+P[i][0]+" "+P[i][1]+" L"+P[(i+1)%6][0]+" "+P[(i+1)%6][1],"d");
+    for(i=0;i<6;i++) s+='<rect x="'+(P[i][0]-44)+'" y="'+(P[i][1]-20)+'" width="88" height="40" rx="6" style="fill:var(--card)"/>'+B(P[i][0]-44,P[i][1]-20,88,40,"Node "+(i+1),lab[i]||"",cls[i]||"");
+    return s+B(10,116,80,40,"Client","","acc")+(x||"");
+  }
+  var cl=L("M90 136 L126 86","acc");
+  return FR([
+    [scene({},{}),"Cassandra: a ring of equal nodes. There is no leader."],
+    [scene({5:"acc"},{5:"coordinator"},cl),"Any node can take your request. It becomes the coordinator."],
+    [scene({5:"acc",0:"ok",1:"ok",2:"ok"},{5:"coordinator",0:"replica",1:"replica",2:"replica"},cl+AR(214,80,276,42,"ok")+AR(214,86,426,86,"ok")+AR(214,94,426,180,"ok")),"hash(partition key) picks the replicas: with a replication factor of 3, three."],
+    [scene({5:"acc",0:"ok",1:"ok",2:""},{5:"coordinator",0:"ack",1:"ack",2:"slow"},cl+T(560,136,"QUORUM = 2","b ok","middle")),"With QUORUM, two answers are enough to say OK."],
+    [scene({5:"acc",0:"ok",1:"ok",2:"bad"},{5:"keeps a hint",0:"replica",1:"replica",2:"down"},cl),"A replica is down: the coordinator keeps a hint and delivers it later."],
+    [scene({0:"ok",1:"ok"},{0:"newer",1:"older"},T(560,136,"newest wins","b","middle")),"Read with QUORUM: compare timestamps, return the newest, repair the old copy."]
+  ],3,304,"Cassandra ring: a coordinator sends writes to three replicas and waits for a quorum");
+};
+VIS.dbredis=function(){
+  function scene(o){
+    var s=B(10,26,90,40,"Client 1","",o.c1)+B(10,90,90,40,"Client 2","",o.c2)+B(10,154,90,40,"Client 3","",o.c3);
+    s+=B(150,84,120,52,"Queue",o.q||"commands",o.qc)+B(310,84,120,52,"One thread","runs them",o.t)+B(470,84,150,52,"Data","all in memory",o.d);
+    s+=L("M100 46 L150 100")+L("M100 110 L150 110")+L("M100 174 L150 120")+L("M270 110 L310 110",o.l1)+L("M430 110 L470 110",o.l2);
+    s+=B(310,200,120,48,"AOF / RDB","on disk",o.f)+B(470,200,150,48,"Replica","copies later",o.r);
+    s+=L("M370 136 L370 200",o.l3)+L("M545 136 L545 200",o.l4);
+    return s+(o.x||"");
+  }
+  return FR([
+    [scene({c1:"acc",c2:"acc",c3:"acc",qc:"acc",q:"INCR, INCR, GET"}),"Many clients send commands at the same time."],
+    [scene({t:"ok",l1:"ok",l2:"ok",d:"ok"}),"One thread runs them one by one, so each command is atomic. No locks."],
+    [scene({t:"bad",qc:"bad",q:"all waiting",x:T(150,60,"KEYS * on a big database","s bad")}),"So one slow command makes everyone wait. Use SCAN, not KEYS."],
+    [scene({f:"ok",l3:"ok"}),"Optional safety: an append-only log (AOF), snapshots (RDB), or both."],
+    [scene({r:"ok",l4:"ok"}),"Replicas are updated after you get your reply, so a failover can lose writes."]
+  ],3,296,"Redis: commands from many clients run one at a time on one thread, with optional persistence and replicas");
+};
+VIS.dbmemc=function(){
+  function scene(o){
+    var s=B(20,100,130,56,"App","client library",o.app)+B(200,100,120,56,"hash(key)","picks a server",o.h)+L("M150 128 L200 128",o.l0);
+    var n=["Server A","Server B","Server C"];
+    for(var i=0;i<3;i++){
+      var y=24+i*80;
+      s+=B(440,y,160,48,n[i],o.sub&&o.sub[i]||"",o.s&&o.s[i]||"")+L("M320 128 L440 "+(y+24),o.l&&o.l[i]||"d");
+    }
+    return s+(o.x||"");
+  }
+  return FR([
+    [scene({app:"acc"}),"Memcached servers do not know about each other. The client does the choosing."],
+    [scene({h:"ok",l0:"ok",l:{1:"ok"},s:{1:"ok"},x:T(20,200,"set user:42","b")}),"The client hashes the key and sends it to one server."],
+    [scene({h:"ok",l:{1:"ok"},s:{1:"ok"},x:T(20,200,"get user:42 → hit","b ok")}),"A get with the same key goes to the same server."],
+    [scene({s:{1:"bad"},sub:{1:"down"},x:T(20,200,"its keys now miss","b bad")}),"No copies: if a server dies, its data is gone and reads go to the database."],
+    [scene({h:"acc",s:{0:"ok",2:"ok"},sub:{1:"removed"},x:T(20,200,"consistent hashing","b")}),"With consistent hashing, only the lost server's keys move to the others."]
+  ],3,262,"Memcached: the client hashes each key to one of several independent servers");
+};
+VIS.dbslab=function(){
+  function row(y,size,n,used,hi){
+    var s=T(20,y+22,size,"b");
+    for(var i=0;i<n;i++) s+='<rect class="nd '+(i<used?(hi&&i===used-1?"ok":"acc"):"")+'" x="'+(150+i*(440/n))+'" y="'+y+'" width="'+(440/n-6)+'" height="34" rx="4"/>';
+    return s;
+  }
+  function scene(u1,u2,u3,hi,x){
+    return T(20,24,"Memory is cut into classes of fixed-size chunks","b")+row(40,"96 B chunks",12,u1,hi===1)+row(92,"192 B chunks",8,u2,hi===2)+row(144,"480 B chunks",4,u3,hi===3)+(x||"");
+  }
+  return FR([
+    [scene(5,3,1,0),"Instead of asking for memory per item, memcached prepares chunks in a few sizes."],
+    [scene(5,4,1,2,T(20,204,"a 150 B item → 192 B chunk","s ok")),"An item goes in the smallest chunk that fits."],
+    [scene(5,4,1,0,T(20,204,"42 B of that chunk is unused","s")),"No fragmentation to clean up, at the price of some unused space."],
+    [scene(5,8,1,0,T(20,204,"192 B class is full","s bad")),"Each class fills up and evicts on its own."],
+    [scene(5,8,1,2,T(20,204,"evict the least recently used item in this class","s ok")),"A new item replaces an old one of the same class (LRU per class)."]
+  ],3,238,"Slab allocation: items are stored in fixed size chunks grouped into classes, with eviction per class");
+};
+
 function vis(n){return '<div class="vis" data-vis="'+n+'"></div>'}
 function expandVis(h){return h.replace(/<div class="vis" data-vis="(\w+)"><\/div>/g,function(m,n){return '<div class="vis">'+VIS[n]()+'</div><div class="vctl"></div>'})}
 
@@ -5729,6 +5929,7 @@ var AGROUPS=[
 var DGROUPS=[
   ["Start here",["sd-approach","sd-pick","sd-terms"]],
   ["Building blocks",["sd-v-lb","sd-v-cache","sd-v-rate","sd-data","sd-consistency","sd-v-queue","sd-api","sd-security","sd-reliability","sd-arch","sd-micro"]],
+  ["Databases",["sd-db-index","sd-db-sql","sd-db-dynamo","sd-db-mongo","sd-db-cassandra","sd-db-redis","sd-db-memcached"]],
   ["Designs",["sd-w-url","sd-w-feed","sd-w-chat","sd-notify","sd-ride","sd-geo","sd-search","sd-video","sd-upload","sd-comments","sd-reviews","sd-ads","sd-w-crawler","sd-w-pay","sd-w-ticket","sd-w-kv"]]
 ];
 var LGROUPS=[
@@ -5747,6 +5948,13 @@ var GIST={
   "sd-approach":["Clarify, estimate, define, draw, go deep","Questions to ask first","Numbers worth knowing"],
   "sd-pick":["Which database, queue and compute","L7, L4, DNS, CDN or gateway","Add a box only when needed"],
   "sd-terms":["Polyglot, split brain, CQRS","One plain line each","Watch the tricky ones"],
+  "sd-db-index":["B-tree, heap, LSM","Hash and skip list","Which database uses which"],
+  "sd-db-sql":["Clustered index or heap","SQL you will need","Isolation and high availability"],
+  "sd-db-dynamo":["Partition and sort keys","GSI and LSI","Routers and three copies"],
+  "sd-db-mongo":["Documents and indexes","Replica sets and shards","Aggregation stages"],
+  "sd-db-cassandra":["Ring with no leader","Quorum per request","One table per query"],
+  "sd-db-redis":["Data types and commands","One thread","Persistence and cluster"],
+  "sd-db-memcached":["Client picks the server","Slabs and LRU","Compared with Redis"],
   "sd-v-lb":["Round robin or least connections","L4 or L7","Up or out, with health checks"],
   "sd-v-cache":["Cache-aside with a TTL","CDN and Cache-Control","Stampedes and hot keys"],
   "sd-v-rate":["Six algorithms compared","Shared counters in Redis","429 with Retry-After"],
@@ -9693,15 +9901,15 @@ data:[
 ["Polyglot persistence","Use different databases for different jobs, such as one for orders, one for sessions and one for search.",{p:"sd-pick",v:"polyglot"}],
 ["Relational database","Data in tables with a fixed shape, joined with SQL, with transactions. The usual default.",{aka:"SQL",p:"sd-data"}],
 ["NoSQL","A family of non-relational stores, usually built to scale out for known access patterns.",{p:"sd-data"}],
-["Key-value store","Looks up a value by its key, very fast. Little else.",{p:"sd-w-kv"}],
-["Document database","Stores whole records, often as JSON, that can differ in shape.",{p:"sd-data"}],
-["Wide-column store","Rows grouped by a partition key and sorted inside it, built for very heavy writes.",{aka:"Cassandra style",p:"sd-data"}],
+["Key-value store","Looks up a value by its key, very fast. Little else.",{p:"sd-db-redis"}],
+["Document database","Stores whole records, often as JSON, that can differ in shape.",{p:"sd-db-mongo"}],
+["Wide-column store","Rows grouped by a partition key and sorted inside it, built for very heavy writes.",{aka:"Cassandra style",p:"sd-db-cassandra"}],
 ["Graph database","Stores things and the links between them, for questions that follow many links.",{p:"sd-data"}],
 ["Time-series database","Built for values stamped with time, such as metrics.",{p:"sd-data"}],
 ["Vector database","Finds items whose number lists (embeddings) are closest, used to search by meaning.",{aka:"similarity search"}],
 ["Object storage","Holds large files by name, cheaply and durably, such as S3.",{aka:"blob storage",p:"sd-upload"}],
-["Index","An extra sorted structure that finds rows without reading the whole table. It makes writes cost more.",{p:"sd-data"}],
-["Secondary index","An index on something other than the primary key.",{p:"sd-ds-btree"}],
+["Index","An extra sorted structure that finds rows without reading the whole table. It makes writes cost more.",{p:"sd-db-index",v:"dbclustered"}],
+["Secondary index","An index on something other than the primary key.",{p:"sd-db-index",v:"dbclustered"}],
 ["Composite index","One index over several columns. It helps queries that use the leftmost columns.",{}],
 ["Normalization","Store each fact once and join when reading.",{see:"Denormalization"}],
 ["Denormalization","Keep extra copies of data so reads need no joins. Writes must update every copy.",{see:"Normalization"}],
@@ -9718,8 +9926,12 @@ data:[
 ["Optimistic locking","Do not lock. On save, check that the version has not changed, and retry if it has.",{aka:"version check",see:"Pessimistic locking"}],
 ["Pessimistic locking","Lock the row before changing it, so others must wait.",{aka:"SELECT FOR UPDATE",see:"Optimistic locking"}],
 ["Write-ahead log","Write each change to an append-only log on disk before changing the data, so a crash can be replayed.",{aka:"WAL, commit log",v:"wal"}],
-["B-tree","A wide, shallow sorted tree that most relational indexes use. Good at reads and ranges.",{aka:"B+ tree",p:"sd-ds-btree",v:"dsbtree"}],
-["LSM tree","Buffer writes in memory, flush sorted files and merge them later. Very good at writes.",{aka:"log-structured merge tree",p:"sd-w-kv"}],
+["B-tree","A wide, shallow sorted tree that most relational indexes use. Good at reads and ranges.",{aka:"B+ tree",p:"sd-db-index",v:"dsbtree"}],
+["LSM tree","Buffer writes in memory, flush sorted files and merge them later. Very good at writes.",{aka:"log-structured merge tree",p:"sd-db-index",v:"dblsm"}],
+["Hash index","Finds a key by hashing it to a bucket. Fast for exact matches, useless for ranges.",{p:"sd-db-index",v:"dbhash"}],
+["Skip list","A sorted linked list with extra express lanes, so search is fast.",{p:"sd-db-index",v:"dbskip"}],
+["Clustered index","The table itself is stored in the order of this index.",{p:"sd-db-index",v:"dbclustered"}],
+["Heap table","Rows stored wherever there is room; indexes point at their address.",{p:"sd-db-index",v:"dbheap"}],
 ["Compaction","Merging data files in the background to drop old versions and keep reads fast.",{p:"sd-w-kv"}],
 ["Sharding","Split data across several databases, each holding part of it.",{aka:"horizontal partitioning",p:"sd-data",v:"dynamo"}],
 ["Partition key","The value that decides which shard a row goes to. Choose it to spread load evenly.",{p:"sd-data",v:"dynamo"}],
@@ -9922,11 +10134,307 @@ sp("sd-terms","Terms","every system design word in one plain line","polyglot",
   sayIt("When I use a term, I say what it buys and what it costs.")
 ]));
 
+/* ---- Database pages ---- */
+DOCS.push(
+sp("sd-db-index","How indexes are stored","B-tree, heap, LSM, hash and skip list","dbclustered",
+  "An index is a second, sorted or hashed structure that finds rows without reading everything. Five designs cover almost every database.",[
+  ["Animation: B+ tree and primary key",vis("dbclustered")],
+  ["Animation: heap and rowid",vis("dbheap")],
+  ["Animation: LSM tree",vis("dblsm")],
+  ["Animation: hash index",vis("dbhash")],
+  ["Animation: skip list",vis("dbskip")],
+  ["The five designs",
+    table(["Design","Good at","Costs","Used by"],[
+      ["<b>B-tree, B+ tree</b>","lookups, ranges, sorting","each write updates pages in place","MySQL, Oracle, MongoDB"],
+      ["<b>LSM tree</b>","very heavy writes","reads check several files; compaction","Cassandra"],
+      ["<b>Hash</b>","exact key lookups","no ranges, no order","Redis keys, Memcached"],
+      ["<b>Skip list</b>","ordered data in memory","extra pointers","Redis sorted sets"],
+      ["<b>Inverted index</b>","finding words in text","slower to update","search engines"]
+    ])],
+  ["Who stores what",
+    table(["Database","Rows live in","A secondary index points to"],[
+      ["<a href='#sd-db-sql'>MySQL (InnoDB)</a>","a B+ tree sorted by primary key","the primary key"],
+      ["<a href='#sd-db-sql'>Oracle</a>","a heap, in no order","the rowid (physical address)"],
+      ["<a href='#sd-db-dynamo'>DynamoDB</a>","B-trees, one set per partition","its own copy of the attributes (GSI)"],
+      ["<a href='#sd-db-mongo'>MongoDB</a>","a B-tree keyed by record ID","the record ID"],
+      ["<a href='#sd-db-cassandra'>Cassandra</a>","sorted files (SSTables)","rows on the same node"],
+      ["<a href='#sd-db-redis'>Redis</a>","a hash table in memory","you build your own, or use its query engine"],
+      ["<a href='#sd-db-memcached'>Memcached</a>","a hash table in memory","there are none"]
+    ])],
+  ["Rules that work everywhere",
+    ul(["Index what you filter, join and sort by. Nothing else: every index slows writes.",
+        "In a composite index, order matters. <code>(a, b)</code> helps <code>a</code> and <code>a, b</code>, not <code>b</code> alone.",
+        "A covering index holds every column the query needs, so the table is not touched.",
+        "A function on the column, such as <code>LOWER(email)</code>, skips a plain index.",
+        "Check the plan (<code>EXPLAIN</code>) instead of guessing."])],
+  sayIt("B-trees give fast reads and ranges, LSM trees give cheap writes, hashes give exact lookups. I index the queries I have and check the plan.")
+]),
+
+sp("sd-db-sql","MySQL and Oracle","how the two classic relational databases work","dbheap",
+  "Relational databases keep data in tables, join them with SQL and protect changes with transactions. Start here unless you have a reason not to.",[
+  ["Animation: MySQL index lookup",vis("dbclustered")],
+  ["Animation: Oracle index lookup",vis("dbheap")],
+  ["Animation: the write-ahead log",vis("wal")],
+  ["How they differ",
+    table(["","MySQL (InnoDB)","Oracle"],[
+      ["Table storage","B+ tree by primary key","heap by default; index-organized table optional"],
+      ["Index leaf holds","primary key","rowid"],
+      ["Index types","B+ tree, full-text, spatial","B-tree, bitmap, function-based, text, spatial"],
+      ["Default isolation","repeatable read","read committed"],
+      ["Old row versions","undo logs","undo segments"],
+      ["Crash log","redo log (binlog for replicas)","redo log"],
+      ["High availability","replicas, Group Replication","Data Guard (standby), RAC (many instances)"]
+    ])],
+  ["What you can do",
+    table(["Task","SQL"],[
+      ["Read and join","<code>SELECT … JOIN … WHERE … ORDER BY</code>"],
+      ["Summarize","<code>GROUP BY</code> with <code>COUNT, SUM, AVG, MIN, MAX</code>"],
+      ["Rank and running totals","<code>ROW_NUMBER(), RANK(), SUM(…) OVER (…)</code>"],
+      ["Name a sub-query","<code>WITH t AS (…)</code>"],
+      ["Insert or update","MySQL <code>ON DUPLICATE KEY UPDATE</code>; Oracle <code>MERGE</code>"],
+      ["Lock rows","<code>SELECT … FOR UPDATE</code> (<code>SKIP LOCKED</code> for job queues)"],
+      ["See the plan","MySQL <code>EXPLAIN</code>; Oracle <code>EXPLAIN PLAN FOR</code>"]
+    ])],
+  ["One query to know",
+    codeBlk([
+      "-- top 2 orders per customer",
+      "WITH ranked AS (",
+      "  SELECT customer_id, id, total,",
+      "         ROW_NUMBER() OVER (PARTITION BY customer_id",
+      "                            ORDER BY total DESC) AS rn",
+      "  FROM orders",
+      ")",
+      "SELECT * FROM ranked WHERE rn <= 2;"])],
+  ["When to use",
+    ul(["Yes: money, orders, anything with rules between records, and queries you cannot predict.",
+        "Watch: one primary takes the writes. Add read replicas first, shard later."])],
+  sayIt("I start with a relational database: transactions, joins and constraints for free. I add indexes for the queries, replicas for reads, and shard only when writes outgrow one machine.")
+]),
+
+sp("sd-db-dynamo","DynamoDB","a managed key-value and document store","dbdynamo",
+  "Amazon runs the servers; you design keys. It answers in milliseconds at almost any size, if you know your queries in advance.",[
+  ["Animation: a write and two kinds of read",vis("dbdynamo")],
+  ["Animation: partitions and copies",vis("dynamo")],
+  ["Keys and indexes",
+    table(["Part","What it does"],[
+      ["<b>Partition key</b>","hashed to choose the partition"],
+      ["<b>Sort key</b> (optional)","orders items under one partition key, for ranges"],
+      ["<b>Global secondary index</b>","other keys; a separate copy, updated after the write, reads may be stale; 20 per table by default"],
+      ["<b>Local secondary index</b>","same partition key, other sort key; only set up when the table is created; up to 5"]
+    ])],
+  ["What you can do",
+    table(["Call","Does"],[
+      ["<code>GetItem, PutItem, UpdateItem, DeleteItem</code>","one item by its full key"],
+      ["<code>Query</code>","items with one partition key, optionally a sort key range"],
+      ["<code>Scan</code>","reads everything: avoid on large tables"],
+      ["<code>BatchGetItem, BatchWriteItem</code>","up to 100 reads or 25 writes at once"],
+      ["<code>TransactWriteItems, TransactGetItems</code>","all or nothing, up to 100 items"],
+      ["Condition expression","write only if a rule holds, such as the version is unchanged"],
+      ["TTL, Streams","expire items; react to changes"]
+    ])],
+  ["One call to know",
+    py(`import boto3
+from boto3.dynamodb.conditions import Key
+
+table = boto3.resource("dynamodb").Table("orders")
+
+# newest 10 orders of one customer
+page = table.query(
+    KeyConditionExpression=Key("customer_id").eq("c42"),
+    ScanIndexForward=False,   # newest first
+    Limit=10,
+)`)],
+  ["Limits to remember",
+    table(["Limit","Value"],[
+      ["Item size","400 KB"],
+      ["One partition","3,000 read units and 1,000 write units per second"],
+      ["One read unit","a strong read of up to 4 KB per second, or two eventual reads"],
+      ["One write unit","a write of up to 1 KB per second"],
+      ["One page of Query or Scan","1 MB"]
+    ])],
+  ["When to use",
+    ul(["Yes: known access by key, huge or spiky traffic, little to operate.",
+        "No: ad hoc queries, joins, reports. Export to a warehouse for those."])],
+  sayIt("I list the access patterns first, then choose a partition key with many values and a sort key for ranges. A GSI covers a second pattern, and it is eventually consistent.")
+]),
+
+sp("sd-db-mongo","MongoDB","a document database","dbmongo",
+  "Stores JSON-like documents that can differ in shape. Data that is read together is stored together.",[
+  ["Animation: shards, routing and failover",vis("dbmongo")],
+  ["Animation: the write-ahead log",vis("wal")],
+  ["Indexes",
+    table(["Index","For"],[
+      ["<code>_id</code>","made automatically, unique"],
+      ["Single and compound","filters and sorts; order fields equality, sort, then range"],
+      ["Multikey","fields that are arrays"],
+      ["Text, 2dsphere","words; places"],
+      ["Hashed","spreading a shard key evenly"],
+      ["TTL","removing old documents"],
+      ["Partial, wildcard","only some documents; unknown field names"]
+    ])+'<p>Each index is a B-tree that maps a key to the document’s internal record ID.</p>'],
+  ["What you can do",
+    table(["Task","Operations"],[
+      ["Create, read","<code>insertOne, insertMany, find, findOne</code>"],
+      ["Change","<code>updateOne, updateMany, replaceOne, findOneAndUpdate</code>"],
+      ["Remove","<code>deleteOne, deleteMany</code>"],
+      ["Update operators","<code>$set, $inc, $push, $pull, $unset</code>"],
+      ["Filter operators","<code>$gt, $lt, $in, $and, $or, $exists</code>"],
+      ["Aggregation stages","<code>$match, $group, $sort, $project, $lookup, $unwind, $limit</code>"],
+      ["Also","transactions, change streams, <code>explain()</code>"]
+    ])],
+  ["One query to know",
+    codeBlk([
+      "// total paid per customer, biggest first",
+      "db.orders.aggregate([",
+      "  { $match: { status: \"paid\" } },",
+      "  { $group: { _id: \"$customerId\", total: { $sum: \"$amount\" } } },",
+      "  { $sort: { total: -1 } },",
+      "  { $limit: 10 }",
+      "])"])],
+  ["When to use",
+    ul(["Yes: records that are read as a whole, with fields that vary.",
+        "Watch: a document is limited to 16 MB, so do not grow arrays without end.",
+        "Embed what you read together; reference what is shared or large."])],
+  sayIt("I model documents around how they are read, index the filters and sorts, and pick a shard key with many values that appears in my queries.")
+]),
+
+sp("sd-db-cassandra","Cassandra","a wide-column store with no leader","dbcass",
+  "Made for very heavy writes across many machines and data centers. You design one table for each query.",[
+  ["Animation: the ring and a quorum",vis("dbcass")],
+  ["Animation: how a node stores data",vis("dblsm")],
+  ["Keys decide everything",
+    ul(["<b>Partition key</b>: chooses the nodes. A query should always give it.",
+        "<b>Clustering columns</b>: sort the rows inside a partition.",
+        "<b>Primary key</b> = partition key + clustering columns."])],
+  ["Indexes",
+    table(["Index","Notes"],[
+      ["Primary key","the fast path: partition index and sorted rows"],
+      ["Storage-attached index (SAI)","added in 5.0; each node indexes its own rows"],
+      ["Older secondary index","same idea, more limits"],
+      ["Your own table","copy the data keyed the other way: the usual answer"]
+    ])+'<p>A query without the partition key may have to ask many nodes.</p>'],
+  ["What you can do (CQL)",
+    table(["Task","Statement"],[
+      ["Define","<code>CREATE KEYSPACE, CREATE TABLE</code>"],
+      ["Write","<code>INSERT, UPDATE</code>: both create or overwrite"],
+      ["Read","<code>SELECT</code> by partition key, ranges on clustering columns"],
+      ["Expire","<code>USING TTL</code>"],
+      ["Only if","<code>IF NOT EXISTS</code> (a slower Paxos round)"],
+      ["Group","<code>BATCH</code>: for keeping tables in step, not for speed"],
+      ["Not available","joins between tables"]
+    ])],
+  ["One table to know",
+    codeBlk([
+      "CREATE TABLE messages (",
+      "  chat_id  uuid,",
+      "  sent_at  timeuuid,",
+      "  body     text,",
+      "  PRIMARY KEY ((chat_id), sent_at)",
+      ") WITH CLUSTERING ORDER BY (sent_at DESC);",
+      "",
+      "SELECT * FROM messages WHERE chat_id = ? LIMIT 50;"])],
+  ["Consistency per request",
+    table(["Level","Waits for"],[
+      ["<code>ONE</code>","one replica: fastest, may be stale"],
+      ["<code>QUORUM</code>, <code>LOCAL_QUORUM</code>","a majority, or a majority in the local data center"],
+      ["<code>ALL</code>","every replica: one failure stops it"]
+    ])+'<p>With 3 copies, writing and reading at quorum means a read meets the latest successful write.</p>'],
+  sayIt("Cassandra for heavy writes with known queries: one table per query, a partition key that spreads load without growing forever, and a consistency level per request.")
+]),
+
+sp("sd-db-redis","Redis","an in-memory data structure server","dbredis",
+  "Data lives in memory, so answers take well under a millisecond. It offers real data structures, not just strings.",[
+  ["Animation: one thread, many clients",vis("dbredis")],
+  ["Animation: skip list in a sorted set",vis("dbskip")],
+  ["Animation: hash lookup",vis("dbhash")],
+  ["Data types and commands",
+    table(["Type","Commands","Use for"],[
+      ["String","<code>SET, GET, INCR, SETEX</code>","cache, counters"],
+      ["Hash","<code>HSET, HGET, HGETALL</code>","an object's fields"],
+      ["List","<code>LPUSH, RPOP, BRPOP</code>","simple queues"],
+      ["Set","<code>SADD, SISMEMBER, SINTER</code>","tags, unique visitors"],
+      ["Sorted set","<code>ZADD, ZRANGE, ZRANK</code>","leaderboards, rate windows"],
+      ["Stream","<code>XADD, XREADGROUP, XACK</code>","event log with consumer groups"],
+      ["Bitmap, HyperLogLog, geo","<code>SETBIT, PFADD, GEOSEARCH</code>","flags, unique counts, nearby"]
+    ])+'<p>Redis 8 also builds in JSON, search and vector types.</p>'],
+  ["Also useful",
+    table(["Need","Use"],[
+      ["Expire a key","<code>EXPIRE, TTL</code>"],
+      ["A simple lock","<code>SET key id NX PX 30000</code>, release only if the id is yours"],
+      ["Several steps as one","<code>MULTI … EXEC</code>, or a script"],
+      ["Fewer round trips","pipelining"],
+      ["Messages to listeners","<code>PUBLISH, SUBSCRIBE</code> (not stored)"],
+      ["Walk all keys safely","<code>SCAN</code>, never <code>KEYS</code>"]
+    ])],
+  ["One pattern to know",
+    py(`# a leaderboard
+r.zadd("board", {"ana": 120, "ben": 95})
+r.zincrby("board", 10, "ben")
+top = r.zrange("board", 0, 2,
+               desc=True, withscores=True)
+
+# cache-aside with a time to live
+user = r.get("user:42")
+if user is None:
+    user = load_user_from_db(42)
+    r.set("user:42", user, ex=300)`)],
+  ["Safety and scale",
+    ul(["<b>RDB</b> snapshots, <b>AOF</b> write log, both, or neither.",
+        "Replicas copy asynchronously, so a failover can lose recent writes.",
+        "<b>Sentinel</b> fails over one primary; <b>Cluster</b> splits keys into 16,384 slots.",
+        "Set <code>maxmemory</code> and an eviction policy such as <code>allkeys-lru</code>."])],
+  sayIt("Redis for caching, counters, leaderboards, locks and light queues. I set a TTL and an eviction policy, and I do not treat it as the only copy of important data.")
+]),
+
+sp("sd-db-memcached","Memcached","a simple distributed cache","dbmemc",
+  "A fast, plain cache of keys and values in memory. It does one job and uses many cores.",[
+  ["Animation: the client picks the server",vis("dbmemc")],
+  ["Animation: slabs and eviction",vis("dbslab")],
+  ["Animation: hash lookup",vis("dbhash")],
+  ["What you can do",
+    table(["Command","Does"],[
+      ["<code>get, gets</code>","read; <code>gets</code> also returns a version token"],
+      ["<code>set, add, replace</code>","store always; only if new; only if present"],
+      ["<code>append, prepend</code>","add bytes to a value"],
+      ["<code>cas</code>","store only if the token is unchanged"],
+      ["<code>incr, decr</code>","change a number"],
+      ["<code>delete, touch, flush_all</code>","remove; extend the expiry; empty everything"]
+    ])],
+  ["One pattern to know",
+    py(`# update safely when others may change the same key
+while True:
+    value, token = mc.gets("cart:42")
+    if value is None:
+        break
+    if mc.cas("cart:42", add_item(value), token):
+        break          # nobody changed it in between`)],
+  ["Limits",
+    ul(["Key up to 250 bytes; value up to 1 MB by default.",
+        "No data types, no saving to disk, no replication."])],
+  ["Redis or Memcached?",
+    table(["","Redis","Memcached"],[
+      ["Values","many data structures","bytes"],
+      ["Threads for commands","one","many"],
+      ["Saved to disk","optional","no"],
+      ["Replication","yes","no"],
+      ["Sharding","Cluster","done by the client"],
+      ["Pick it for","features beyond caching","a plain, large, simple cache"]
+    ])],
+  sayIt("Memcached when I only need a big, simple cache. Redis when I need data structures, persistence or replication.")
+]));
+
 function lab(n){return '<div class="lab" data-lab="'+n+'"></div>'}
 var LABINFO={
   estimate:["Back-of-envelope estimator","Pick a preset or type your own numbers. Every result shows its math, so you can say it out loud."],
   ring:["Consistent hashing ring","Add or remove a node and see how few keys move compared with hash mod N. Raise the virtual nodes to even out the load."],
   quorum:["Quorum reads and writes (N, R, W)","Click a replica to take it down. Write, then read: when R + W &le; N, a read can miss the newest value."],
+  xmysql:["Inside MySQL","Click the buffer pool to see how a change travels from memory to disk. Each level steps through what happens."],
+  xoracle:["Inside Oracle","The shared memory, the background writers and the files. Each level steps through what happens."],
+  xdynamo:["Inside DynamoDB","Routers, partitions and replicas. Click the leader to open a storage node. Each level steps through what happens."],
+  xmongo:["Inside MongoDB","Routers, config servers and shards. Click a shard or WiredTiger to open it. Each level steps through what happens."],
+  xcass:["Inside Cassandra","The coordinator, the ring and the repair tools. Click a replica to open a node. Each level steps through what happens."],
+  xredis:["Inside Redis","One command thread over a hash table. Click the keyspace or persistence to open it. Each level steps through what happens."],
+  xmemc:["Inside Memcached","Threads, a hash table and slabs of memory. Each level steps through what happens."],
   rate:["Inside a rate limiter","Start with the whole path, then open the gateway, the rules, the algorithms, the counter store or the 429 reply. Each level steps through what happens and lists the metrics to watch."],
   ratelab:["Rate limiter lab: six algorithms","Send single requests, a burst of 10 or a burst that straddles a window edge, and watch six algorithms decide on the same traffic. Compare what each accepts, refuses and lets through in any second."],
   lru:["LRU cache","Click keys to access them and watch what gets evicted. The table runs the same sequence through FIFO and LFU."],
@@ -9979,13 +10487,13 @@ var LABINFO={
   dct:["Compress a block","An 8 by 8 block goes through a real DCT and quantization. Pick a pattern, move the quality slider, and watch how many numbers survive and how close the result is."],
   queens:["N-Queens backtracking","Place queens row by row; when a row has no safe column, undo the last choice. Raise N to see how fast the work grows."]
 };
-var LAB_AT={"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
+var LAB_AT={"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
   "sd-consistency":["quorum","raft"],"sd-v-queue":["pc"],"sd-reliability":["breaker","retry"],"sd-w-crawler":["bloom"],"sd-w-kv":["ring","quorum"],
   "sd-video":["stream","abrsim","codec","gop","dct"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"],"sd-ride":["ride","dispatch"],"sd-notify":["push","pushlab"],"sd-comments":["comments","ranklab","pagelab"],"sd-reviews":["reviews","ratinglab","fakelab"],"sd-ads":["ads","auction","pacing"],
   "sd-l-lru":["lru","lfu"],"sd-l-concurrency":["race","deadlock"],"sd-conpar":["race","deadlock"],"sd-ds-heap":["heap","topk"],"sd-ds-graph":["grid","topo"],"sd-ds-hash":["hashmap","bloom"],
   "sd-al-sort":["sort"],"sd-al-bsearch":["bsearch"],"sd-al-twoptr":["window"],"sd-al-dp":["dp"],"sd-al-dijkstra":["dijkstra"],"sd-al-backtrack":["queens"],
   "sd-al-mono":["mono"],"sd-al-mst":["mst"]};
-var DRL={codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
+var DRL={xmysql:1,xoracle:1,xdynamo:1,xmongo:1,xcass:1,xredis:1,xmemc:1,codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
 function labBlock(n,pre){return [(DRL[n]?"Explore: ":(pre||""))+LABINFO[n][0],'<p>'+LABINFO[n][1]+'</p>'+lab(n)]}
 /* The same lab used to sit on several pages. Each lab lives on one page; the others point to it. */
 var LAB_ALSO={"sd-w-kv":{ring:"sd-data",quorum:"sd-consistency"},"sd-l-lru":{lru:"sd-v-cache",lfu:"sd-v-cache"},"sd-w-crawler":{bloom:"sd-ds-hash"},
@@ -16095,6 +16603,233 @@ DRILL.rate={
 };
 
 /* ---- Rate limiter lab: the same traffic through six algorithms, live ---- */
+/* ---- Database "Look inside" diagrams ---- */
+/* five columns, two rows: n("id",column,row,title,sub,note,cls,go) */
+function dbN(id,c,r,t,sub,note,cls,go){return {id:id,x:8+c*126,y:34+r*96,w:112,h:48,t:t,sub:sub,note:note,cls:cls||"",go:go}}
+function dbSteps(list){return list.map(function(s){return {on:s[0].split(" "),msg:s[1]}})}
+function dbEdges(s){return s.split(" ").map(function(p){return p.split("-")})}
+
+DRILL.xmysql={crumb:"MySQL",h:196,label:"Inside MySQL with the InnoDB engine",summary:"A server layer that understands SQL, and the InnoDB engine that stores rows. Click Buffer pool to open it.",
+  nodes:[
+    dbN("conn",0,0,"Connections","one thread each","Each client connection is served by a thread. Thousands of idle connections cost memory, so applications use a connection pool."),
+    dbN("parse",1,0,"Parser","SQL to a tree","Checks the syntax and names, then builds a tree of the query."),
+    dbN("opt",2,0,"Optimizer","picks a plan","Uses table statistics to choose indexes and join order. Run EXPLAIN to see its choice.","acc"),
+    dbN("exec",3,0,"Executor","runs the plan","Calls the storage engine row by row."),
+    dbN("bin",4,0,"Binlog","for replicas","A log of changes kept by the server layer. Replicas read it, and it allows point-in-time recovery."),
+    dbN("pool",3,1,"Buffer pool","pages in RAM","The main cache of 16 KB data and index pages.","acc","pool"),
+    dbN("redo",2,1,"Redo log","on disk","A write-ahead log. It is flushed at commit, so a crash can be replayed."),
+    dbN("undo",1,1,"Undo log","old versions","Keeps earlier row versions for rollback and for readers using a snapshot (MVCC)."),
+    dbN("files",4,1,"Data files","B+ trees","Tables and indexes, each a B+ tree of 16 KB pages.")
+  ],
+  edges:dbEdges("conn-parse parse-opt opt-exec exec-bin exec-pool pool-files pool-redo"),
+  steps:dbSteps([["conn parse","The query arrives on a connection and is parsed."],["parse opt","The optimizer chooses a plan from the indexes available."],["opt exec","The executor runs it, asking InnoDB for rows."],["exec pool","Pages are read from the buffer pool, loading from disk only on a miss."],["pool redo undo","A change records undo, edits the page in memory and writes redo."],["exec bin","At commit, redo and binlog are made durable. Changed pages are written to data files later."]]),
+  metrics:[["Buffer pool hit ratio","Reads served from RAM","Above 99% for OLTP","Falling: working set no longer fits"],["Slow queries","Statements over your limit","Few","Rising: missing index or a plan change"],["Threads running","Queries active now","Near the core count","Far above: queries are piling up"],["Replication lag","How far replicas trail","Seconds or less","Growing: big transactions or a slow replica"],["Row lock waits","Transactions blocked","Rare","Rising: long transactions or hot rows"]],
+  fail:"A long transaction keeps old versions alive and holds locks, so everything slows. Keep transactions short. A single source is the write limit: add replicas for reads and shard for writes.",
+  parts:{pool:{name:"Buffer pool",h:196,label:"Inside the InnoDB buffer pool and writing to disk",summary:"Most work happens in memory. Disk writes are arranged to be safe and mostly sequential.",
+    nodes:[
+      dbN("page",0,0,"Page request","table, page no","Everything is read and written in whole 16 KB pages."),
+      dbN("lru",1,0,"LRU list","hot and old","A variation of LRU: new pages enter in the middle, so one large scan does not push out the hot pages.","acc"),
+      dbN("hit",2,0,"Hit","use it","The page is in RAM: no disk read."),
+      dbN("miss",0,1,"Miss","read from disk","The page is read from its tablespace file into the pool."),
+      dbN("ahi",3,0,"Hash index","adaptive","InnoDB may build an in-memory hash index over hot pages. It is optional and configurable."),
+      dbN("dirty",1,1,"Dirty pages","changed in RAM","Changed pages wait in memory. The redo log already protects them."),
+      dbN("dw",2,1,"Doublewrite","safety copy","Each page is first written to a doublewrite area, so a half-written page can be repaired after a crash."),
+      dbN("flush",3,1,"Data files","written later","Pages are flushed in the background."),
+      dbN("cb",4,0,"Change buffer","index changes","Can postpone changes to secondary index pages that are not in memory.")
+    ],
+    edges:dbEdges("page-lru lru-hit lru-miss lru-dirty dirty-dw dw-flush"),
+    steps:dbSteps([["page lru","A page is wanted. Look in the pool first."],["lru hit","Usually it is there."],["hit miss","If not, read it from disk and keep it."],["lru dirty","An update changes the page in memory: now it is dirty."],["dirty dw flush","Later it is written to the doublewrite area, then to its file."]]),
+    facts:["Giving the buffer pool most of a dedicated database server's memory is the usual first tuning step."]}}
+};
+
+DRILL.xoracle={crumb:"Oracle",h:196,label:"Inside an Oracle database instance",summary:"An instance is shared memory plus background processes. The database is the files on disk.",
+  nodes:[
+    dbN("user",0,0,"Server process","runs your SQL","Serves a client session. It has its own private memory, the PGA, for sorts and hash joins."),
+    dbN("shared",1,0,"Shared pool","parsed SQL","Caches parsed statements and plans, so repeated SQL is cheap. Use bind variables.","acc"),
+    dbN("cache",2,0,"Buffer cache","data blocks","Blocks read from data files, shared by all sessions.","acc"),
+    dbN("rbuf",3,0,"Redo buffer","changes","Changes are recorded here first."),
+    dbN("lgwr",4,0,"LGWR","writes redo","The log writer makes redo durable at commit."),
+    dbN("dbwr",2,1,"DBWn","writes blocks","Database writer processes write changed blocks to data files, later."),
+    dbN("data",1,1,"Data files","tables, indexes","Where table and index segments live, grouped into tablespaces."),
+    dbN("online",4,1,"Redo logs","on disk","Online redo log files, used for crash recovery and, once archived, point-in-time recovery."),
+    dbN("undo",0,1,"Undo","old versions","Undo segments give readers a consistent view and allow rollback.")
+  ],
+  edges:dbEdges("user-shared shared-cache cache-rbuf rbuf-lgwr lgwr-online cache-dbwr dbwr-data"),
+  steps:dbSteps([["user shared","Your SQL is parsed, or an earlier plan is reused."],["shared cache","Blocks are read from the buffer cache, from disk on a miss."],["cache rbuf","A change is recorded in the redo buffer, with undo for the old value."],["rbuf lgwr online","COMMIT returns once the log writer has the redo on disk."],["cache dbwr data","Changed blocks reach the data files later."]]),
+  metrics:[["DB time and top waits","Where time goes","CPU and expected I/O","One wait event dominating"],["Buffer cache hits","Blocks found in RAM","High","Falling with more disk reads"],["Hard parses","New plans built","Low","High: SQL without bind variables"],["Log file sync","Time to commit","A few ms","Rising: slow log disk or too many commits"]],
+  fail:"Parsing the same SQL again and again, with values pasted into the text, floods the shared pool. Use bind variables."
+};
+
+DRILL.xdynamo={crumb:"DynamoDB",h:196,label:"Inside DynamoDB",summary:"A fleet of routers in front of many storage nodes. Your table is cut into partitions. Click Leader to open its storage node.",
+  nodes:[
+    dbN("sdk",0,0,"SDK","HTTPS request","Every call is an HTTPS request, signed with your credentials. There are no connections to manage."),
+    dbN("router",1,0,"Router","auth, throttle","Checks identity and permission, applies throughput limits and sends the call on.","acc"),
+    dbN("meta",1,1,"Partition map","key to node","Knows which nodes hold each partition. Routers cache it."),
+    dbN("lead",2,0,"Leader","one partition","The replica that takes writes and strongly consistent reads.","acc","node"),
+    dbN("rep",3,0,"Replicas","two more zones","Two more copies in other availability zones, kept in step with a Paxos-based protocol."),
+    dbN("split",2,1,"Auto split","more partitions","A partition that grows too large or too busy is split, without downtime."),
+    dbN("gsi",3,1,"GSI","its own copy","A global secondary index is a separate set of partitions, updated after the write."),
+    dbN("stream",4,0,"Streams","change feed","An optional ordered feed of item changes, often read by Lambda."),
+    dbN("pitr",4,1,"Backups","point in time","Optional point-in-time recovery and on-demand backups.")
+  ],
+  edges:dbEdges("sdk-router router-meta router-lead lead-rep lead-split lead-gsi"),
+  steps:dbSteps([["sdk router","A request reaches a router."],["router meta","The partition key is hashed and looked up."],["router lead","A write goes to that partition's leader."],["lead rep","The leader replicates it; 2 of 3 must store it."],["lead gsi","Indexes are updated shortly after."],["rep stream","The change can appear on the table's stream."]]),
+  metrics:[["Throttled requests","Calls refused","Zero or rare","Any steady rate: hot key or low capacity"],["SuccessfulRequestLatency","Service time","Single-digit ms","Rising"],["Consumed capacity","Units used","Below what you provisioned","Near the limit"],["GSI throttles","Index cannot keep up","Zero","Any: it can slow base table writes"]],
+  fail:"One very popular partition key hits the per-partition limit of 3,000 read or 1,000 write units per second, even when the table has plenty of capacity. Spread the key.",
+  parts:{node:{name:"Storage node",h:196,label:"Inside a DynamoDB storage node",summary:"Each replica keeps the data in a B-tree and a write-ahead log (from the DynamoDB paper, 2022).",
+    nodes:[
+      dbN("req",0,0,"Write","from router","A put, update or delete."),
+      dbN("wal",1,0,"Log","write-ahead","The change is appended to the log first.","acc"),
+      dbN("send",2,0,"Replicate","log record","The leader sends the log record to the other replicas."),
+      dbN("quorum",3,0,"2 of 3","then OK","A write is acknowledged once a majority has persisted the record."),
+      dbN("tree",1,1,"B-tree","the items","Items are kept in a B-tree, in sort key order within a partition key.","acc"),
+      dbN("log2",2,1,"Log replica","log only","If a node fails, a log-only replica can be added quickly to keep three copies of the log."),
+      dbN("scrub",3,1,"Checks","verify copies","Background processes compare replicas and stored data to find silent corruption.")
+    ],
+    edges:dbEdges("req-wal wal-send send-quorum wal-tree send-log2 log2-scrub"),
+    steps:dbSteps([["req wal","The leader appends the write to its log."],["wal send","It sends the record to the other replicas."],["send quorum","Two of three persisted: reply OK."],["wal tree","The B-tree is updated from the log."]])}}
+};
+
+DRILL.xmongo={crumb:"MongoDB",h:196,label:"Inside a MongoDB sharded cluster",summary:"Routers, config servers and shards. Each shard is a replica set. Click Shard or WiredTiger to open it.",
+  nodes:[
+    dbN("app",0,0,"Driver","your app","The driver pools connections and finds the right server."),
+    dbN("mongos",1,0,"mongos","query router","Routes each operation to the shards that need it and merges results.","acc"),
+    dbN("cfg",1,1,"Config servers","the map","A replica set holding which shard has which range of the shard key."),
+    dbN("s1",2,0,"Shard 1","replica set","Holds part of the data.","acc","shard"),
+    dbN("s2",2,1,"Shard 2","replica set","Holds another part.","acc","shard"),
+    dbN("bal",3,1,"Balancer","moves ranges","Moves ranges of data between shards to even them out."),
+    dbN("wt",3,0,"WiredTiger","storage engine","The engine on each server that stores documents and indexes.","acc","wt")
+  ],
+  edges:dbEdges("app-mongos mongos-cfg mongos-s1 mongos-s2 s1-wt"),
+  steps:dbSteps([["app mongos","The driver sends the operation to mongos."],["mongos cfg","mongos knows the ranges from the config servers."],["mongos s1","With the shard key, only one shard is contacted."],["mongos s1 s2","Without it, all shards are asked."],["s1 wt","The shard's storage engine reads or writes documents."]]),
+  metrics:[["Replication lag","Secondaries behind","Seconds or less","Growing: oplog may run out"],["Scatter-gather queries","Ones that hit all shards","Few","Many: poor shard key for your queries"],["Docs examined per returned","Index quality","Close to 1","Large: missing index"],["Cache used","WiredTiger cache","Stable","Constant eviction pressure"]],
+  fail:"A shard key with few values, or one that only grows, sends the load to one shard. Pick a key with many values that your queries use.",
+  parts:{
+    shard:{name:"Replica set",h:196,label:"Inside a MongoDB replica set",summary:"One primary takes writes. Secondaries copy its operation log.",
+      nodes:[
+        dbN("write",0,0,"Write","from mongos","Writes go to the primary."),
+        dbN("prim",1,0,"Primary","takes writes","The only member that accepts writes.","acc"),
+        dbN("oplog",2,0,"Oplog","change list","A capped collection of changes that secondaries read."),
+        dbN("sec1",3,0,"Secondary","copy 1","Applies the oplog. Can serve reads if you allow it, which may be stale."),
+        dbN("sec2",3,1,"Secondary","copy 2","A second copy."),
+        dbN("elect",1,1,"Election","new primary","If the primary is unreachable, a majority elects a new one."),
+        dbN("ack",4,0,"Write concern","how sure","w: majority waits until most members have the write. It is the usual default.")
+      ],
+      edges:dbEdges("write-prim prim-oplog oplog-sec1 oplog-sec2 sec1-ack prim-elect"),
+      steps:dbSteps([["write prim","The primary applies the write."],["prim oplog","It records it in the oplog."],["oplog sec1 sec2","Secondaries copy and apply it."],["sec1 ack","With majority, the client hears OK after enough members have it."],["prim elect","On failure, an election picks a new primary."]])},
+    wt:{name:"WiredTiger",h:196,label:"Inside the WiredTiger storage engine",summary:"Documents and indexes are B-trees, with a cache, a journal and checkpoints.",
+      nodes:[
+        dbN("doc",0,0,"Document","BSON, 16 MB max","The unit of storage and of locking for writes."),
+        dbN("cache",1,0,"Cache","in RAM","Recently used pages of data and indexes.","acc"),
+        dbN("coll",2,0,"Collection","B-tree","Documents are stored in a B-tree keyed by an internal record ID."),
+        dbN("idx",3,0,"Index","B-tree","Each index is its own B-tree: key to record ID.","acc"),
+        dbN("journal",1,1,"Journal","write-ahead","Changes are logged so they survive a crash between checkpoints."),
+        dbN("ckpt",2,1,"Checkpoint","about 60 s","A consistent snapshot is written to disk regularly."),
+        dbN("comp",3,1,"Compression","on disk","Data is compressed on disk, and index keys share prefixes.")
+      ],
+      edges:dbEdges("doc-cache cache-coll cache-journal cache-ckpt ckpt-comp"),
+      steps:dbSteps([["doc cache","A write changes pages in the cache."],["cache coll idx","The document and every affected index are updated."],["cache journal","The change is written to the journal."],["journal ckpt comp","A checkpoint later writes compressed pages to disk."]])}}
+};
+
+DRILL.xcass={crumb:"Cassandra",h:196,label:"Inside Cassandra",summary:"Every node is the same. Click Replica to see how a node writes and reads.",
+  nodes:[
+    dbN("client",0,0,"Driver","token aware","Good drivers send a request straight to a node that holds the data."),
+    dbN("coord",1,0,"Coordinator","any node","The node that receives the request and collects the answers.","acc"),
+    dbN("token",1,1,"Token ring","hash to node","The partition key is hashed to a token. Each node owns many ranges (virtual nodes)."),
+    dbN("rep",2,0,"Replica","stores a copy","The replication factor, usually 3, says how many nodes keep each partition.","acc","node"),
+    dbN("level",3,0,"Consistency","ONE, QUORUM","Chosen on each request: how many replicas must answer.","acc"),
+    dbN("gossip",2,1,"Gossip","who is alive","Nodes tell each other about state and failures."),
+    dbN("hint",3,1,"Hints","for down nodes","Writes for an unreachable replica are kept and replayed."),
+    dbN("repair",4,1,"Repair","Merkle trees","A maintenance task that compares replicas and fixes differences."),
+    dbN("dc",4,0,"Data centers","copies per site","Replicas can be placed in several data centers and racks.")
+  ],
+  edges:dbEdges("client-coord coord-token coord-rep rep-level"),
+  steps:dbSteps([["client coord","Any node accepts the request."],["coord token","It hashes the partition key to find the replicas."],["coord rep","It sends the write to all of them."],["rep level","It replies when the chosen number have answered."],["level hint","A missed replica gets a hint."],["hint repair","Repair catches anything still out of step."]]),
+  metrics:[["Read and write p99","Latency per request","Stable, low ms","Rising"],["Pending compactions","Backlog of merging","Near zero","Growing: reads slow down"],["Tombstones per read","Deleted data scanned","Few","Many: model creates too many deletes"],["Dropped messages","Overload","Zero","Any"],["Partition size","Data under one key","Under about 100 MB","Very large partitions"]],
+  fail:"Queries that need data from many partitions, very large partitions, and delete-heavy tables are the usual causes of trouble. Design a table for each query.",
+  parts:{node:{name:"Replica",h:196,label:"Inside one Cassandra node",summary:"An LSM tree: write to memory and a log, flush to immutable files, merge later.",
+    nodes:[
+      dbN("wr",0,0,"Write","one row","Inserts and updates are the same thing: a new timestamped value."),
+      dbN("clog",1,0,"Commit log","on disk","Appended first, for crash recovery."),
+      dbN("mem",2,0,"Memtable","sorted in RAM","Holds recent writes, sorted by key.","acc"),
+      dbN("sst",3,0,"SSTables","immutable files","Flushed memtables. Never edited.","acc"),
+      dbN("comp",4,0,"Compaction","merge files","Merges SSTables and drops overwritten and expired data."),
+      dbN("read",0,1,"Read","by key","Must combine the memtable with any SSTables holding the key."),
+      dbN("bloom",1,1,"Bloom filter","skip files","Says an SSTable certainly lacks a partition, so it is not read.","acc"),
+      dbN("pidx",2,1,"Partition index","where it is","Finds where the partition starts inside an SSTable."),
+      dbN("tomb",3,1,"Tombstone","a delete mark","A delete writes a marker, removed later after a grace period.")
+    ],
+    edges:dbEdges("wr-clog clog-mem mem-sst sst-comp read-bloom bloom-pidx"),
+    steps:dbSteps([["wr clog","Append to the commit log."],["clog mem","Put it in the memtable and acknowledge."],["mem sst","When full, flush to an SSTable."],["sst comp","Compaction merges files."],["read bloom","A read checks Bloom filters first."],["bloom pidx","Then uses the index to jump to the partition."]])}}
+};
+
+DRILL.xredis={crumb:"Redis",h:196,label:"Inside Redis",summary:"One thread runs commands over data held in memory. Click Keyspace or Persistence to open it.",
+  nodes:[
+    dbN("client",0,0,"Clients","many sockets","Applications connect over TCP and can pipeline many commands."),
+    dbN("loop",1,0,"Event loop","I/O multiplexing","One loop watches all connections and picks up the ready ones.","acc"),
+    dbN("exec",2,0,"Command thread","one at a time","Each command runs to completion, so it is atomic. Optional extra threads help only with network I/O.","acc"),
+    dbN("keys",3,0,"Keyspace","hash table","All keys live in one hash table.","acc","keys"),
+    dbN("evict",4,0,"Eviction","at maxmemory","When memory is full, a policy such as allkeys-lru chooses what to remove."),
+    dbN("persist",3,1,"Persistence","AOF, RDB","Optional ways to survive a restart.","acc","persist"),
+    dbN("repl",2,1,"Replicas","async copy","Replicas receive changes after the fact."),
+    dbN("ha",1,1,"Sentinel","failover","Watches the primary and promotes a replica if it fails."),
+    dbN("cluster",4,1,"Cluster","16,384 slots","Keys are divided into hash slots spread over several primaries.")
+  ],
+  edges:dbEdges("client-loop loop-exec exec-keys keys-evict keys-persist exec-repl ha-repl"),
+  steps:dbSteps([["client loop","Commands arrive from many clients."],["loop exec","They are run one at a time."],["exec keys","The key is found in the hash table."],["keys persist","Writes can be logged for recovery."],["exec repl","Replicas get the change afterwards."],["keys evict","When full, keys are evicted by policy."]]),
+  metrics:[["Latency p99","Time per command","Under 1 ms","Spikes: slow command or fork"],["Memory used","Against maxmemory","Room to spare","Near the limit"],["Hit ratio","Gets that found a key","High for a cache","Falling"],["Evicted keys","Removed to make room","Low","Rising: too small"],["Connected clients","Open sockets","Steady","Climbing: leak"]],
+  fail:"One slow command blocks everyone. Avoid KEYS and huge values, and give cached keys a TTL.",
+  parts:{
+    keys:{name:"Keyspace",h:196,label:"How Redis stores its data types",summary:"A key points to a value, and each type picks a compact or a fast structure by size.",
+      nodes:[
+        dbN("dict",0,0,"Dictionary","key to value","A hash table that grows a little at a time, so resizing never stalls."),
+        dbN("str",1,0,"String","bytes, numbers","The basic value, up to 512 MB."),
+        dbN("hash",2,0,"Hash","field to value","Small ones are packed in one block (listpack); large ones become hash tables."),
+        dbN("list",3,0,"List","quicklist","A linked list of small packed blocks: fast at both ends."),
+        dbN("set",1,1,"Set","unique members","A compact form when small, a hash table when large."),
+        dbN("zset",2,1,"Sorted set","skip list + hash","A skip list for order and ranges, a hash table for score lookup.","acc"),
+        dbN("stream",3,1,"Stream","append log","An append-only log with consumer groups."),
+        dbN("ttl",0,1,"Expiry","per key","Expired keys are removed when touched and by background sampling.")
+      ],
+      edges:dbEdges("dict-ttl"),
+      steps:dbSteps([["dict","Find the key in the dictionary."],["dict str","The value has a type."],["hash set","Small collections are packed to save memory."],["zset","A sorted set keeps two structures: order and lookup."]])},
+    persist:{name:"Persistence",h:196,label:"How Redis saves data to disk",summary:"Two methods that can be combined, or neither for a pure cache.",
+      nodes:[
+        dbN("write",0,0,"Write","in memory","The change is made in memory first."),
+        dbN("aof",1,0,"AOF","log of writes","Each write is appended to a file.","acc"),
+        dbN("fsync",2,0,"fsync","every second","The usual setting flushes once a second, so about a second can be lost."),
+        dbN("rewrite",3,0,"AOF rewrite","compact it","The log is rewritten now and then to stay small."),
+        dbN("snap",1,1,"RDB","snapshot","A compact point-in-time file of all data.","acc"),
+        dbN("fork",2,1,"fork()","copy on write","A child process writes the snapshot while the parent keeps serving."),
+        dbN("load",3,1,"Restart","load files","On start, Redis loads the files back into memory.")
+      ],
+      edges:dbEdges("write-aof aof-fsync write-snap snap-fork"),
+      steps:dbSteps([["write aof","Append the write to the AOF."],["aof fsync","Flush to disk on a schedule."],["write snap","Or take snapshots at intervals."],["snap fork","A forked child writes the snapshot."],["fork load","After a restart, load the data back."]])}}
+};
+
+DRILL.xmemc={crumb:"Memcached",h:196,label:"Inside Memcached",summary:"A simple multithreaded cache: a hash table over slab memory. Nothing is saved or replicated.",
+  nodes:[
+    dbN("client",0,0,"Client","chooses server","The client hashes the key to pick a server."),
+    dbN("listen",1,0,"Listener","accepts","Accepts connections and hands them to worker threads."),
+    dbN("work",2,0,"Worker threads","many cores","Several threads serve requests in parallel.","acc"),
+    dbN("hash",3,0,"Hash table","key to item","Finds the item for a key.","acc"),
+    dbN("slab",4,0,"Slabs","sized chunks","Memory is split into classes of equal-sized chunks."),
+    dbN("lru",3,1,"LRU","per class","Each class keeps its own lists (hot, warm, cold) and evicts from the cold end."),
+    dbN("crawl",4,1,"Crawler","expired items","A background thread reclaims expired items."),
+    dbN("none",1,1,"No disk","no copies","A restart or a failed server loses that data.","bad")
+  ],
+  edges:dbEdges("client-listen listen-work work-hash hash-slab hash-lru crawl-slab"),
+  steps:dbSteps([["client listen","The client connects to the server it chose."],["listen work","A worker thread takes the connection."],["work hash","It looks the key up in the hash table."],["hash slab","The value is in a slab chunk."],["hash lru","Use updates the item's place for eviction."]]),
+  metrics:[["Hit ratio","get_hits over gets","High","Falling"],["Evictions","Items pushed out","Low","Rising: not enough memory"],["Memory used","Against the limit","Some headroom","At the limit with evictions"],["Connections","Open sockets","Steady","At the maximum"]],
+  fail:"A lost server means a burst of misses on the database. Use consistent hashing and make sure the database can survive that burst."
+};
+LABS.xmysql=function(el){lxDrill(el,DRILL.xmysql)};
+LABS.xoracle=function(el){lxDrill(el,DRILL.xoracle)};
+LABS.xdynamo=function(el){lxDrill(el,DRILL.xdynamo)};
+LABS.xmongo=function(el){lxDrill(el,DRILL.xmongo)};
+LABS.xcass=function(el){lxDrill(el,DRILL.xcass)};
+LABS.xredis=function(el){lxDrill(el,DRILL.xredis)};
+LABS.xmemc=function(el){lxDrill(el,DRILL.xmemc)};
 LABS.rate=function(el){lxDrill(el,DRILL.rate)};
 LABS.ratelab=function(el){
   var AL=[["tb","Token bucket"],["lb","Leaky bucket"],["fw","Fixed window"],["sl","Sliding log"],["sc","Two windows"],["cc","Concurrency cap"]];
