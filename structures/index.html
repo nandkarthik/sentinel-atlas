@@ -65,8 +65,13 @@ h1{font-family:var(--font-display);font-weight:400;font-size:clamp(1.5rem,2.4vw,
 a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .layout{display:grid;grid-template-columns:230px minmax(0,1fr);gap:1.6rem;align-items:start}
 .side{position:sticky;top:6.4rem;max-height:calc(100vh - 7.2rem);overflow-y:auto;padding-right:.4rem}
-.side h2{font-family:var(--font-mono);font-size:.64rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-faint);font-weight:500;margin:1rem 0 .3rem}
-.side h2:first-child{margin-top:0}
+.side h2{margin:.35rem 0 .1rem;font-size:inherit}
+.side h2 button{display:flex;align-items:center;gap:.5rem;width:100%;min-height:32px;padding:.3rem .6rem;border:0;border-radius:5px;background:transparent;cursor:pointer;text-align:left;font-family:var(--font-mono);font-size:.68rem;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-soft);font-weight:500}
+.side h2 button::before{content:"\25B8";width:.7em;flex:none}
+.side h2 button[aria-expanded="true"]::before{content:"\25BE"}
+.side h2 button .n{margin-left:auto;color:var(--ink-faint)}
+.side h2 button:hover{background:var(--accent-soft);color:var(--ink)}
+.side h2 button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .side a{display:block;color:var(--ink-soft);text-decoration:none;font-size:.94rem;padding:.28rem .6rem;border-radius:5px;border-left:2px solid transparent}
 .side a:hover{background:var(--accent-soft);color:var(--ink)}
 .side a.on{background:var(--accent-soft);color:var(--ink);border-left-color:var(--accent);font-weight:600}
@@ -9632,10 +9637,14 @@ function parseTerms(q){return q.toLowerCase().split(/\s+/).filter(Boolean)}
 function renderSide(topic){
   var h="";
   h+='<a href="#tab-'+mode+'" class="'+(!topic?"on":"")+'">Overview</a>';
-  GROUPS().forEach(function(g){
-    h+='<h2>'+g[0]+'</h2>'+g[1].map(function(id){
-      return '<a href="#'+id+'" class="'+(id===topic?"on":"")+'">'+TOPICS[id].title+'</a>';
-    }).join("");
+  var G=GROUPS(),cur=0;
+  G.forEach(function(g,i){if(g[1].indexOf(topic)>=0) cur=i});
+  G.forEach(function(g,i){
+    var open=i===cur;
+    h+='<h2><button type="button" aria-expanded="'+open+'" aria-controls="sg-'+i+'"><span>'+g[0]+'</span><span class="n">'+g[1].length+'</span></button></h2>'
+      +'<div id="sg-'+i+'"'+(open?"":" hidden")+'>'+g[1].map(function(id){
+        return '<a href="#'+id+'" class="'+(id===topic?"on":"")+'">'+TOPICS[id].title+'</a>';
+      }).join("")+'</div>';
   });
   document.getElementById("side").innerHTML=h;
   document.getElementById("sideLabel").innerHTML=topic?TOPICS[topic].title:"Topics";
@@ -16322,6 +16331,13 @@ document.addEventListener("keydown",function(e){
   }
 });
 document.getElementById("side").addEventListener("click",function(e){
+  var head=e.target.closest("h2 button");
+  if(head){
+    var was=head.getAttribute("aria-expanded")==="true";
+    head.setAttribute("aria-expanded",String(!was));
+    document.getElementById(head.getAttribute("aria-controls")).hidden=was;
+    return;
+  }
   if(e.target.closest("a")){
     clearQuery();
     var s=document.getElementById("side");s.classList.remove("open");
