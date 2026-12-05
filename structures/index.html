@@ -314,13 +314,6 @@ td code{font-family:var(--font-mono);font-size:.85em;background:var(--code-bg);p
 .scard ul{margin:0;padding:0 .85rem .8rem;list-style:none}
 .scard li{font-size:.86rem;color:var(--ink-soft);padding-left:1.05rem;position:relative;margin:.2rem 0;line-height:1.35}
 .scard li::before{content:"\2192";position:absolute;left:0;color:var(--accent);font-family:var(--font-mono)}
-.keys{background:var(--accent-soft);border:1px solid var(--line);border-radius:6px;padding:.6rem .9rem;margin:0 0 .9rem}
-.keys b{font-family:var(--font-mono);font-size:.64rem;letter-spacing:.06em;text-transform:uppercase;color:var(--accent);font-weight:500}
-.keys ul{margin:.25rem 0 0;padding-left:1.1rem}
-.keys li{margin:.15rem 0}
-.exp{display:flex;gap:.4rem;margin:0 0 .8rem}
-.exp button{font-family:var(--font-mono);font-size:.72rem;border:1px solid var(--line);background:var(--card);color:var(--ink-soft);padding:.25rem .8rem;border-radius:99px;cursor:pointer}
-.exp button:hover{border-color:var(--accent);color:var(--ink)}
 details.blk>summary{list-style:none;cursor:pointer}
 details.blk>summary::-webkit-details-marker{display:none}
 details.blk>summary::after{content:"+";font-family:var(--font-mono);font-size:1.15rem;line-height:1;color:var(--accent);flex:none}
@@ -352,6 +345,8 @@ footer.foot{margin-top:2rem;font-family:var(--font-mono);font-size:.74rem;color:
 .short .docb>ul,.short .docb>ol{padding-left:1.2rem}
 .short .docb .tw table{min-width:0;width:100%}
 .short .ltabs{margin-left:0}
+.short .docb pre{margin:.4rem 0 0;background:var(--code-bg);border:1px solid var(--line);border-radius:6px;padding:.8rem 1rem;overflow-x:auto}
+.short .docb pre code{display:block;width:max-content;background:none;padding:0;font-family:var(--font-mono);font-size:.82rem;line-height:1.55;white-space:pre;color:var(--ink)}
 </style>
 </head>
 <body>
@@ -4895,12 +4890,26 @@ VIS.lot=function(){
   return SV(236,"Parking lot: a car drives to the smallest free spot that fits it",b);
 };
 VIS.elev=function(){
-  var P=12,b="",i;
-  for(i=0;i<4;i++)b+='<rect class="nd" x="250" y="'+(20+i*55)+'" width="140" height="45" rx="4"/>'+T(230,48+i*55,"F"+(3-i),"s","end");
-  b+=seg("M320 187 L320 42",4,30,P,"acc")+seg("M320 42 L320 187",50,76,P,"acc");
-  b+=gt(T(420,60,"calls: 2, 3","s"),0,40,P)+gt(T(420,170,"serving down","s"),50,98,P);
-  b+=T(20,252,"SCAN: keep going the same way, serving stops, reverse only when none are ahead.","s");
-  return SV(266,"Elevator: the car travels up serving stops, then reverses and serves downward stops",b);
+  var F=[],y=function(f){return 14+(5-f)*36};
+  function fr(at,dir,stops,served,cap){
+    var s="";
+    for(var f=0;f<6;f++){
+      s+=CL(250,y(f),90,32,"",served===f?"ok":"")+T(236,y(f)+21,"floor "+f,"s","end");
+      if(stops.indexOf(f)>=0) s+=T(356,y(f)+21,"● stop","b");
+      if(served===f) s+=T(356,y(f)+21,"doors open","s");
+    }
+    s+=CL(262,y(at)+3,66,26,dir,"acc");
+    F.push([s,cap]);
+  }
+  fr(1,"▲",[3,5,0],null,"The car is at floor 1, going up. Stops are waiting at 3, 5 and 0.");
+  fr(2,"▲",[3,5,0],null,"Keep going the same way. Floor 0 is behind, so it waits.");
+  fr(3,"▲",[5,0],3,"Floor 3: open the doors and remove that stop.");
+  fr(4,"▲",[5,0],null,"A stop is still ahead, so keep going up.");
+  fr(5,"▲",[0],5,"Floor 5: served. Nothing is left above.");
+  fr(4,"▼",[0],null,"Only now turn around.");
+  fr(2,"▼",[0],null,"Head down to the last stop.");
+  fr(0,"▼",[],0,"Floor 0: served. No stops left, so the car goes idle. This order is called SCAN.");
+  return FR(F,2,262,"An elevator serves every stop in one direction before turning around");
 };
 VIS.state=function(){
   var P=12;
@@ -5063,429 +5072,7 @@ VIS.cdn=function(){
 };
 
 function codeBlk(lines){return '<pre><code>'+esc(lines.join("\n"))+'</code></pre>'}
-function REQ(f,n){return '<p><b>Functional</b></p>'+ul(f)+'<p><b>Non-functional</b></p>'+ul(n)}
-DOCS.push(
-["sd-ds-linear","Arrays, lists, stacks, queues","index vs insert, pointers, LIFO, FIFO","dslist",[
-  ["Animation: array",vis("dsarray")],
-  ["Animation: linked list",vis("dslist")],
-  ["Animation: stack",vis("dsstack")],
-  ["Animation: queue",vis("dsqueue")],
-  ["What you can do",
-    table(["Structure","Fast (O(1))","Slow (O(n))","Use it for"],[
-      ["Array / Python list","Index, append, pop at end","Insert or delete in the middle or at the front, search","Default sequence; random access; sorting; binary search when sorted"],
-      ["Linked list","Insert or delete at a known node, add at head","Index, search","LRU caches (with a hash map), splicing, no-resize growth"],
-      ["Stack (LIFO)","push, pop, peek on top","Search","Undo, DFS, bracket matching, expression parsing, call stack"],
-      ["Queue (FIFO)","enqueue at back, dequeue from front","Search","BFS, task queues, rate-limit windows, buffering"],
-      ["Deque","Add and remove at both ends","Index into the middle","Queue, sliding window maximum, palindrome checks"]
-    ])],
-  ["Code",codeBlk(["from collections import deque", "", "a = [1, 2, 3]", "a.append(4)          # O(1) amortized: add at the end", "a.insert(1, 9)       # O(n): shifts everything after index 1", "a.pop()              # O(1): remove the end", "a.pop(0)             # O(n): shifts everything left -- avoid", "", "stack = []           # push / pop at the same end", "stack.append(1); stack.append(2)", "top = stack[-1]      # peek", "stack.pop()", "", "q = deque()          # real queue: O(1) at both ends", "q.append(\"A\"); q.append(\"B\")   # enqueue at the back", "q.popleft()                    # dequeue from the front"])],
-  ["Say it",
-    ul([
-      "&ldquo;Arrays win on reads and cache locality; I avoid inserting at the front.&rdquo;",
-      "&ldquo;A linked list only wins when I already hold the node, as in an LRU cache.&rdquo;",
-      "&ldquo;In Python a list is the stack, <code>deque</code> is the queue. <code>list.pop(0)</code> is O(n).&rdquo;"
-    ])]
-]],
 
-["sd-ds-hash","Hash maps & sets","buckets, collisions, resize, what to key on","dshash",[
-  ["Animation",vis("dshash")],
-  ["What you can do",
-    table(["Operation","Cost","Notes"],[
-      ["put / get / delete / contains","O(1) average, O(n) worst","Worst case is many keys in one bucket"],
-      ["Count things (frequency)","O(n) total","<code>Counter</code>, or <code>m[k] = m.get(k, 0) + 1</code>"],
-      ["Group by a key","O(n) total","Anagram groups, group by user: key is a sorted tuple or an ID"],
-      ["Dedupe and membership","O(1) per check","A set is a hash map with keys only"],
-      ["Two-sum style lookup","O(n) instead of O(n&sup2;)","Store what you have seen, check for the complement"],
-      ["Ordered keys, min, max, range","Not supported","Use a sorted structure: tree, heap, or sort the keys"]
-    ])],
-  ["How it works",
-    ul([
-      "<b>Hash</b> the key to an integer, take it modulo the bucket count, go to that slot.",
-      "<b>Collision</b> (two keys, one slot): chaining keeps a small list per slot; open addressing probes the next free slot. Python uses open addressing.",
-      "<b>Resize</b>: when the table is about two-thirds full, double it and re-insert every key. One resize is O(n), but amortized over all inserts it is O(1).",
-      "Keys must be <b>hashable and unchanging</b>: numbers, strings, tuples. A list as a key raises <code>TypeError</code>.",
-      "Equal keys must give equal hashes. Change <code>__eq__</code> and you must change <code>__hash__</code>."
-    ])],
-  ["Code",codeBlk(["from collections import Counter, defaultdict", "", "m = {}", "m[\"cat\"] = 1                 # put, O(1) average", "m.get(\"dog\", 0)              # get with a default", "\"cat\" in m                   # membership, O(1)", "del m[\"cat\"]                 # delete", "", "count = Counter(\"banana\")    # {'a': 3, 'n': 2, 'b': 1}", "groups = defaultdict(list)", "for w in [\"eat\", \"tea\", \"tan\"]:", "    groups[tuple(sorted(w))].append(w)   # group anagrams", "", "seen = set()                 # same hashing, keys only", "for x in [3, 1, 3]:", "    if x in seen:", "        print(\"duplicate\", x)", "    seen.add(x)"])],
-  ["Say it",
-    ul([
-      "&ldquo;A hash map trades ordering for O(1) lookups; I reach for it first to count, group, dedupe or look up complements.&rdquo;",
-      "&ldquo;Worst case is O(n), but resizing and a good hash keep the average at O(1).&rdquo;",
-      "&ldquo;At scale, <a href='#sd-data'>consistent hashing</a> spreads the same idea across machines.&rdquo;"
-    ])]
-]],
-
-["sd-ds-heap","Heaps & priority queues","min-heap, sift up and down, top k, running median, scheduling","dsheappush",[
-  ["Animation: push",vis("dsheappush")],
-  ["Animation: pop",vis("dsheappop")],
-  ["Animation: top k with a size-k heap",vis("altopk")],
-  ["Animation: running median with two heaps",vis("almed")],
-  ["What you can do",
-    table(["Operation","Cost","Notes"],[
-      ["peek (min or max)","O(1)","The root, <code>h[0]</code>"],
-      ["push","O(log n)","Add at the end, sift up"],
-      ["pop","O(log n)","Take the root, move the last item up, sift down"],
-      ["heapify a list","O(n)","Builds in place; n separate pushes would cost O(n log n)"],
-      ["Delete an arbitrary item","O(n)","Prefer lazy deletion: mark it and skip it on pop"],
-      ["Search for a value, sorted order","Not supported","A heap only orders the root against the rest"]
-    ])],
-  ["Layout in an array",
-    ul([
-      "A complete binary tree stored in a plain array: no pointers.",
-      "Node <code>i</code>: children <code>2i+1</code> and <code>2i+2</code>; parent <code>(i-1)//2</code>.",
-      "Min-heap: parent &le; children. Max-heap: parent &ge; children.",
-      "Python&rsquo;s <code>heapq</code> is a min-heap: push <code>-x</code> for a max-heap, and push <code>(priority, counter, item)</code> so ties never compare the items."
-    ])],
-  ["Patterns",
-    table(["Pattern","The heap holds","Cost"],[
-      ["Top k largest","min-heap of size k; pop when it grows past k","O(n log k)"],
-      ["K-th largest","the same heap; the answer is its root","O(n log k)"],
-      ["K closest points","max-heap of size k keyed on distance","O(n log k)"],
-      ["Merge k sorted lists","(value, list, index) of each list&rsquo;s next item","O(N log k)"],
-      ["Running median","max-heap for the low half, min-heap for the high half","O(log n) per add"],
-      ["Meeting rooms: minimum rooms","min-heap of end times; reuse a room if its end &le; the next start","O(n log n)"],
-      ["Task scheduler, CPU jobs","max-heap by remaining count or priority","O(n log n)"],
-      ["Dijkstra, Prim, A*","(cost, node): always expand the cheapest next","O((V + E) log V)"],
-      ["Priority queue: schedulers, event simulation, retry timers","(time or priority, item): the next one to run","O(log n) per operation"]
-    ])],
-  ["Heap, sort or quickselect?",
-    ul([
-      "Only the top k of n: a heap costs O(n log k) instead of O(n log n), and it works on a stream that never ends.",
-      "Everything in order once: just sort. Heap sort (n pops) is also O(n log n), in place.",
-      "Quickselect finds the k-th in O(n) on average, but it needs the whole array in memory and reorders it."
-    ])],
-  ["Code: heapq basics",codeBlk(["import heapq", "", "h = []", "heapq.heappush(h, 5)         # O(log n)", "heapq.heappush(h, 1)", "heapq.heappush(h, 3)", "h[0]                         # peek the min: 1, O(1)", "heapq.heappop(h)             # remove and return the min: 1, O(log n)", "", "nums = [9, 4, 7, 1]", "heapq.heapify(nums)          # O(n), in place", "heapq.nlargest(2, [9, 4, 7, 1])   # [9, 7]", "", "heapq.heappush(h, -10)       # max-heap trick: push negatives", "-heapq.heappop(h)            # 10", "", "jobs = []                    # priority queue of (priority, item)", "heapq.heappush(jobs, (2, \"email\"))", "heapq.heappush(jobs, (1, \"page oncall\"))", "heapq.heappop(jobs)          # (1, 'page oncall')"])],
-  ["Code: top k, merge k lists, running median",codeBlk(["import heapq", "", "def top_k(nums, k):                  # k largest, O(n log k)", "    h = []", "    for x in nums:", "        heapq.heappush(h, x)", "        if len(h) > k:", "            heapq.heappop(h)         # drop the smallest", "    return sorted(h, reverse=True)", "", "def merge_k(lists):                  # O(N log k)", "    h = [(l[0], i, 0) for i, l in enumerate(lists) if l]", "    heapq.heapify(h)", "    out = []", "    while h:", "        v, i, j = heapq.heappop(h)", "        out.append(v)", "        if j + 1 < len(lists[i]):", "            heapq.heappush(h, (lists[i][j + 1], i, j + 1))", "    return out", "", "class Median:                        # add O(log n), median O(1)", "    def __init__(self):", "        self.lo, self.hi = [], []    # lo is a max-heap (negated)", "    def add(self, x):", "        if not self.lo or x <= -self.lo[0]:", "            heapq.heappush(self.lo, -x)", "        else:", "            heapq.heappush(self.hi, x)", "        if len(self.lo) > len(self.hi) + 1:          # rebalance", "            heapq.heappush(self.hi, -heapq.heappop(self.lo))", "        elif len(self.hi) > len(self.lo):", "            heapq.heappush(self.lo, -heapq.heappop(self.hi))", "    def median(self):", "        if len(self.lo) > len(self.hi):", "            return -self.lo[0]", "        return (-self.lo[0] + self.hi[0]) / 2"])],
-  ["Say it",
-    ul([
-      "&ldquo;A heap gives me the min or max in O(1) and updates in O(log n); it does not keep everything sorted.&rdquo;",
-      "&ldquo;For the top k I keep a min-heap of size k. Anything below its root can be ignored, so it is O(n log k) with O(k) memory.&rdquo;",
-      "&ldquo;For a running median I keep two heaps whose tops meet in the middle and rebalance so their sizes differ by at most one.&rdquo;"
-    ])]
-]],
-
-["sd-ds-bst","BST & AVL trees","ordered map, rotations, balanced trees","dsavl",[
-  ["Animation: BST search and insert",vis("dsbst")],
-  ["Animation: AVL single rotation",vis("dsavl")],
-  ["Animation: AVL double rotation",vis("dsavl2")],
-  ["What you can do",
-    table(["Operation","Balanced tree","Plain BST, bad luck","Hash map"],[
-      ["search / insert / delete","O(log n)","O(n)","O(1) average"],
-      ["min / max","O(log n)","O(n)","O(n)"],
-      ["Sorted iteration (in-order)","O(n)","O(n)","O(n log n) after sorting"],
-      ["Predecessor / successor, floor / ceiling","O(log n)","O(n)","Not supported"],
-      ["Range query (all keys in [a, b])","O(log n + k)","O(n)","Not supported"],
-      ["k-th smallest","O(log n) with subtree sizes","O(n)","Not supported"]
-    ])+'<p>Pick a balanced tree over a hash map when you need <b>order</b>: sorted keys, ranges, nearest neighbor, floor and ceiling.</p>'],
-  ["Rules",
-    ul([
-      "<b>BST</b>: every key in the left subtree is smaller, every key in the right is larger. Sorted insertions make it a list.",
-      "<b>AVL</b>: the heights of a node&rsquo;s two subtrees differ by at most 1. After each insert, walk back up; where the difference becomes 2, rotate.",
-      "Four cases: <b>left-left</b> and <b>right-right</b> need one rotation; <b>left-right</b> and <b>right-left</b> need two (the animation above).",
-      "Height stays under about 1.44 &middot; log&#8322;(n). Strict balance means fast lookups, a few more rotations on writes.",
-      "<b>Red-black</b> trees balance more loosely (height up to 2 &middot; log&#8322; n), so inserts and deletes rotate less. Java <code>TreeMap</code> and C++ <code>std::map</code> use them.",
-      "Python has no built-in balanced tree. Use <code>bisect</code> on a sorted list, or the <code>sortedcontainers</code> library."
-    ])],
-  ["Code: BST",codeBlk(["class Node:", "    def __init__(self, key):", "        self.key, self.left, self.right = key, None, None", "", "def insert(node, key):", "    if node is None:", "        return Node(key)", "    if key < node.key:", "        node.left = insert(node.left, key)", "    elif key > node.key:", "        node.right = insert(node.right, key)", "    return node", "", "def search(node, key):", "    while node and node.key != key:", "        node = node.left if key < node.key else node.right", "    return node", "", "def inorder(node):           # sorted order", "    if node:", "        yield from inorder(node.left)", "        yield node.key", "        yield from inorder(node.right)"])],
-  ["Code: AVL insert",codeBlk(["class Node:", "    def __init__(self, key):", "        self.key, self.left, self.right, self.h = key, None, None, 1", "", "def h(n): return n.h if n else 0", "def fix(n): n.h = 1 + max(h(n.left), h(n.right))", "def balance(n): return h(n.left) - h(n.right)", "", "def rot_right(y):", "    x = y.left", "    y.left, x.right = x.right, y", "    fix(y); fix(x)", "    return x", "", "def rot_left(x):", "    y = x.right", "    x.right, y.left = y.left, x", "    fix(x); fix(y)", "    return y", "", "def insert(n, key):", "    if n is None:", "        return Node(key)", "    if key < n.key:", "        n.left = insert(n.left, key)", "    elif key > n.key:", "        n.right = insert(n.right, key)", "    else:", "        return n", "    fix(n)", "    b = balance(n)", "    if b > 1 and key < n.left.key:       # left-left", "        return rot_right(n)", "    if b < -1 and key > n.right.key:     # right-right", "        return rot_left(n)", "    if b > 1:                            # left-right", "        n.left = rot_left(n.left)", "        return rot_right(n)", "    if b < -1:                           # right-left", "        n.right = rot_right(n.right)", "        return rot_left(n)", "    return n"])],
-  ["Say it",
-    ul([
-      "&ldquo;A plain BST is O(height), so sorted input breaks it. AVL and red-black trees rotate to keep height at O(log n).&rdquo;",
-      "&ldquo;I use an ordered tree when I need ranges or nearest-key lookups; otherwise a hash map.&rdquo;"
-    ])]
-]],
-
-["sd-ds-btree","B-trees & B+ trees","wide nodes, page splits, database indexes, range scans","dsbtree",[
-  ["Animation: B-tree insert and split",vis("dsbtree")],
-  ["Animation: B+ tree range scan",vis("dsbplus")],
-  ["Why databases use them",
-    ul([
-      "A disk read is slow, so the tree is <b>short and wide</b>: one node = one page (8 KB in Postgres, 16 KB in InnoDB).",
-      "Each page holds hundreds of keys. With about 500 per page, 3 levels reach 500&sup3; = 125,000,000 rows and 4 levels reach 62.5 billion. A lookup is 3 or 4 page reads.",
-      "The top levels stay in memory, so most lookups touch the disk once or twice.",
-      "Binary trees would need about 27 levels for the same 125 million rows."
-    ])],
-  ["What you can do",
-    table(["Operation","Cost","How"],[
-      ["Point lookup","O(log n) page reads","Binary search inside each page, follow one child"],
-      ["Insert","O(log n)","Add to a leaf; on overflow split in the middle and push the median up. The tree grows at the root, so all leaves stay at one depth"],
-      ["Delete","O(log n)","Remove from a leaf; if it becomes too empty, borrow from a sibling or merge two pages"],
-      ["Range scan","O(log n + k)","B+ tree: one descent, then follow the leaf chain"],
-      ["Sorted order, min, max","Cheap","Leaves are already sorted"],
-      ["Full scan","O(n)","Walk the leaf chain; no tree climbing"]
-    ])],
-  ["B-tree vs B+ tree",
-    table(["","B-tree","B+ tree"],[
-      ["Where values live","In every node","Only in the leaves"],
-      ["Inner nodes hold","Keys and values","Keys only, so more fit per page: higher fan-out, shorter tree"],
-      ["Leaves linked?","No","Yes, left to right"],
-      ["Range scans","Climb up and down","Walk the leaf chain"],
-      ["Used by","Some file systems","Most SQL indexes (Postgres, MySQL InnoDB), file systems like NTFS"]
-    ])],
-  ["Index behavior to know",
-    ul([
-      "<b>Clustered index</b> (InnoDB primary key): the leaves are the table rows. A <b>secondary index</b> stores the primary key, so a lookup is two tree walks.",
-      "<b>Composite index</b> <code>(a, b)</code> works for filters on <code>a</code> or on <code>a</code> and <code>b</code>, not on <code>b</code> alone (leftmost-prefix rule).",
-      "<b>Random keys</b> (UUIDv4) insert into random pages, causing splits and cache misses. Sequential IDs append to the right-most leaf.",
-      "<b>Write cost</b>: every index is another tree to update on each insert. Index what you query.",
-      "<b>B+ tree vs LSM tree</b>: B+ trees update in place and read fast; LSM trees (Cassandra, RocksDB) buffer writes in memory and merge sorted files, so writes are faster and reads may check several files. See <a href='#sd-data'>data stores</a>."
-    ])],
-  ["Code: search in a B-tree page",codeBlk(["from bisect import bisect_left", "", "class Page:                      # one B-tree node = one disk page", "    def __init__(self, keys, kids=None):", "        self.keys = keys         # sorted", "        self.kids = kids         # None for a leaf, else len(keys)+1 pages", "", "def search(page, key):", "    i = bisect_left(page.keys, key)           # binary search inside the page", "    if i < len(page.keys) and page.keys[i] == key:", "        return True", "    if page.kids is None:                     # leaf: nowhere left to look", "        return False", "    return search(page.kids[i], key)          # one page read per level", "", "root = Page([30, 60], [Page([10, 20]), Page([40, 50]), Page([70, 80])])", "search(root, 45)     # False: root, then the middle leaf", "search(root, 70)     # True"])],
-  ["SQL: how it shows up",codeBlk(["-- the B+ tree behind a normal index", "CREATE INDEX idx_orders_user_created ON orders (user_id, created_at);", "", "-- point lookup: descend once", "SELECT * FROM orders WHERE user_id = 42 AND created_at = '2026-11-01';", "-- range scan: descend once, then walk the leaf chain (already sorted)", "SELECT * FROM orders WHERE user_id = 42 AND created_at >= '2026-11-01';", "-- ORDER BY on the index columns needs no sort step", "SELECT * FROM orders WHERE user_id = 42 ORDER BY created_at DESC LIMIT 20;", "-- leftmost prefix rule: this cannot use the index well (skips user_id)", "SELECT * FROM orders WHERE created_at >= '2026-11-01';"])],
-  ["Say it",
-    ul([
-      "&ldquo;A B+ tree is a wide, shallow tree sized to a disk page; 3 or 4 reads find any row among hundreds of millions.&rdquo;",
-      "&ldquo;Leaves are linked, so range scans and ORDER BY are one descent plus a sequential walk.&rdquo;",
-      "&ldquo;Writes split pages; sequential keys split less than random UUIDs.&rdquo;"
-    ])]
-]],
-
-["sd-ds-trie","Tries","prefix search, autocomplete, shared prefixes","dstrie",[
-  ["Animation",vis("dstrie")],
-  ["What you can do",
-    table(["Operation","Cost","Notes"],[
-      ["insert word","O(L)","L = word length, independent of how many words are stored"],
-      ["contains word","O(L)","Walk the path, check the word-end flag"],
-      ["starts-with prefix","O(L)","Walk the path; no flag needed"],
-      ["Autocomplete (all words under a prefix)","O(L + output)","Walk to the prefix node, then DFS below it"],
-      ["Longest common prefix","O(L)","Follow the single-child chain from the root"],
-      ["Delete word","O(L)","Unmark the end; prune nodes with no children"],
-      ["Sorted order","O(total letters)","DFS visiting children in letter order"]
-    ])],
-  ["Notes",
-    ul([
-      "Children stored in a <b>dict</b> (any alphabet) or a fixed array of 26 (faster, more memory).",
-      "Memory is the cost. A <b>radix tree</b> (compressed trie) merges single-child chains into one edge.",
-      "Used in autocomplete, spell checkers, IP routing (longest-prefix match), and T9. See <a href='#sd-data'>databases</a>.",
-      "A hash map answers <i>is this word present</i>; only a trie answers <i>what starts with this</i> quickly."
-    ])],
-  ["Code",codeBlk(["class Trie:", "    def __init__(self):", "        self.kids = {}           # letter -> Trie", "        self.end = False         # a word ends here", "", "    def insert(self, word):", "        n = self", "        for ch in word:", "            n = n.kids.setdefault(ch, Trie())", "        n.end = True", "", "    def _walk(self, s):", "        n = self", "        for ch in s:", "            n = n.kids.get(ch)", "            if n is None:", "                return None", "        return n", "", "    def contains(self, word):", "        n = self._walk(word)", "        return bool(n and n.end)", "", "    def starts_with(self, prefix):", "        return self._walk(prefix) is not None", "", "    def complete(self, prefix):  # autocomplete", "        out, n = [], self._walk(prefix)", "        def dfs(node, path):", "            if node.end:", "                out.append(prefix + path)", "            for ch in sorted(node.kids):", "                dfs(node.kids[ch], path + ch)", "        if n:", "            dfs(n, \"\")", "        return out"])],
-  ["Say it",
-    ul([
-      "&ldquo;A trie costs O(length of the word), whatever the dictionary size, and it shares common prefixes.&rdquo;",
-      "&ldquo;For autocomplete I walk to the prefix, then collect words below it, often with the top results cached at each node.&rdquo;"
-    ])]
-]],
-
-["sd-ds-range","Segment tree & Fenwick tree","range sums, point updates, range min and max","dsseg",[
-  ["Animation: segment tree",vis("dsseg")],
-  ["What you can do",
-    table(["Question","Prefix sums array","Fenwick tree","Segment tree"],[
-      ["Sum of a range","O(1)","O(log n)","O(log n)"],
-      ["Change one element","O(n) rebuild","O(log n)","O(log n)"],
-      ["Range min, max, gcd","Not supported","Not for general ranges","O(log n)"],
-      ["Add to a whole range","O(n)","O(log n) with a trick","O(log n) with lazy propagation"],
-      ["Code size","Tiny","Tiny","Medium"]
-    ])+'<p>No updates: use a prefix-sum array. Updates plus sums or counts: Fenwick. Anything else (min, max, range updates): segment tree.</p>'],
-  ["How they work",
-    ul([
-      "<b>Segment tree</b>: each node stores the answer (sum, min, max) for a range; the children split it in half. A query combines at most about 2 log n nodes.",
-      "An update changes one leaf and recomputes its ancestors on the way up.",
-      "<b>Fenwick tree</b> (binary indexed tree): one array where slot <code>i</code> stores the sum of a block whose size is the lowest set bit of <code>i</code>. Move with <code>i += i &amp; -i</code> (update) and <code>i -= i &amp; -i</code> (query).",
-      "Use cases: running totals with edits, counting smaller elements to the right, leaderboards by rank, range minimum with updates."
-    ])],
-  ["Code: segment tree",codeBlk(["class SegTree:                   # iterative, range sum", "    def __init__(self, arr):", "        self.n = len(arr)", "        self.t = [0] * self.n + list(arr)", "        for i in range(self.n - 1, 0, -1):", "            self.t[i] = self.t[2 * i] + self.t[2 * i + 1]", "", "    def update(self, i, v):      # arr[i] = v, O(log n)", "        i += self.n", "        self.t[i] = v", "        while i > 1:", "            i //= 2", "            self.t[i] = self.t[2 * i] + self.t[2 * i + 1]", "", "    def query(self, l, r):       # sum of arr[l..r], O(log n)", "        res, l, r = 0, l + self.n, r + self.n + 1", "        while l < r:", "            if l & 1:", "                res += self.t[l]; l += 1", "            if r & 1:", "                r -= 1; res += self.t[r]", "            l //= 2; r //= 2", "        return res"])],
-  ["Code: Fenwick tree",codeBlk(["class Fenwick:                   # prefix sums with point updates", "    def __init__(self, n):", "        self.t = [0] * (n + 1)   # 1-indexed", "", "    def add(self, i, delta):     # arr[i] += delta, 0-indexed", "        i += 1", "        while i < len(self.t):", "            self.t[i] += delta", "            i += i & -i          # jump to the next range that covers i", "", "    def prefix(self, i):         # sum of arr[0..i]", "        i += 1", "        s = 0", "        while i > 0:", "            s += self.t[i]", "            i -= i & -i          # drop the lowest set bit", "        return s", "", "    def range(self, l, r):       # sum of arr[l..r]", "        return self.prefix(r) - (self.prefix(l - 1) if l else 0)"])],
-  ["Say it",
-    ul([
-      "&ldquo;When values change, prefix sums go stale; a Fenwick or segment tree keeps range queries and updates at O(log n).&rdquo;",
-      "&ldquo;Fenwick is shorter to write; a segment tree handles min, max and range updates.&rdquo;"
-    ])]
-]],
-
-["sd-ds-uf","Union-find","disjoint sets, connectivity, Kruskal, cycle detection","dsuf",[
-  ["Animation",vis("dsuf")],
-  ["What you can do",
-    table(["Operation","Cost","Notes"],[
-      ["find(x): which set is x in","~O(1)","Climb to the root; path compression flattens the path"],
-      ["union(a, b): merge two sets","~O(1)","Attach the smaller tree under the larger (union by size)"],
-      ["connected(a, b)","~O(1)","find(a) == find(b)"],
-      ["Count components","O(1) if you keep a counter","Decrement on each successful union"],
-      ["Split a set / remove an element","Not supported","Merges only; rebuild or use a different structure"]
-    ])+'<p>&ldquo;~O(1)&rdquo; means O(&alpha;(n)), the inverse Ackermann function, below 5 for any real n.</p>'],
-  ["Use it for",
-    ul([
-      "<b>Connected components</b> in a graph that grows edge by edge (friend groups, islands, networks).",
-      "<b>Cycle detection</b> in an undirected graph: if an edge&rsquo;s ends are already connected, adding it makes a cycle.",
-      "<b>Kruskal&rsquo;s minimum spanning tree</b>: sort edges by weight, add each edge whose ends are in different sets.",
-      "<b>Equivalence merging</b>: accounts that share an email, similar strings, redundant connections."
-    ])],
-  ["Code",codeBlk(["class UnionFind:", "    def __init__(self, n):", "        self.parent = list(range(n))", "        self.size = [1] * n", "", "    def find(self, x):           # root of x's set", "        while self.parent[x] != x:", "            self.parent[x] = self.parent[self.parent[x]]   # path compression", "            x = self.parent[x]", "        return x", "", "    def union(self, a, b):       # False if already in the same set", "        ra, rb = self.find(a), self.find(b)", "        if ra == rb:", "            return False", "        if self.size[ra] < self.size[rb]:", "            ra, rb = rb, ra", "        self.parent[rb] = ra     # smaller set under the larger", "        self.size[ra] += self.size[rb]", "        return True", "", "    def connected(self, a, b):", "        return self.find(a) == self.find(b)"])],
-  ["Say it",
-    ul([
-      "&ldquo;Union-find answers &lsquo;are these connected?&rsquo; as edges arrive, in nearly constant time.&rdquo;",
-      "&ldquo;Path compression plus union by size is what makes it fast; it cannot undo a merge.&rdquo;"
-    ])]
-]],
-
-["sd-ds-graph","Graphs: BFS, DFS, grids, topo sort","adjacency lists, shortest hops, mazes and islands, dependency order, cycle detection","dsbfs",[
-  ["Animation: BFS",vis("dsbfs")],
-  ["Animation: DFS",vis("dsdfs")],
-  ["Animation: BFS through a maze",vis("algrid")],
-  ["Animation: counting islands",vis("alisland")],
-  ["Animation: Kahn&rsquo;s algorithm",vis("alkahn")],
-  ["Animation: DFS order and cycles",vis("altopodfs")],
-  ["What you can do",
-    table(["Task","Use","Cost"],[
-      ["Shortest path, unweighted","BFS (queue)","O(V + E)"],
-      ["Shortest path, weighted (no negatives)","Dijkstra (heap)","O((V + E) log V)"],
-      ["Reachability, connected components","BFS or DFS, or union-find","O(V + E)"],
-      ["Cycle detection","DFS with a visiting state, or union-find (undirected)","O(V + E)"],
-      ["Dependency order (build, courses)","Topological sort","O(V + E)"],
-      ["Minimum spanning tree","Kruskal (union-find) or Prim (heap)","O(E log E)"],
-      ["Grid problems (islands, mazes)","BFS or DFS, cells are nodes","O(rows &times; cols)"]
-    ])],
-  ["Representations",
-    table(["Form","Memory","Edge check","Best for"],[
-      ["Adjacency list (dict of lists)","O(V + E)","O(degree)","Most problems; sparse graphs"],
-      ["Adjacency matrix","O(V&sup2;)","O(1)","Dense graphs, small V"],
-      ["Edge list","O(E)","O(E)","Kruskal, sorting edges"]
-    ])+'<p>Always keep a <b>visited</b> set, or a graph with cycles loops forever.</p>'],
-  ["BFS vs DFS",
-    table(["","BFS","DFS"],[
-      ["Container","Queue","Stack (or recursion)"],
-      ["Visits","Level by level","One path to the end, then backtrack"],
-      ["Shortest hops","Yes (first arrival)","No"],
-      ["Memory","Width of the graph","Depth of the graph"],
-      ["Natural for","Nearest, minimum steps, levels","Cycles, paths, backtracking, topological sort"]
-    ])],
-  ["Grid problems",
-    table(["Problem","Technique","Note"],[
-      ["Shortest path in a maze","BFS from the start","the first time you reach the exit is the minimum"],
-      ["Number of islands, flood fill","DFS or BFS from each unvisited land cell","the number of starts is the answer"],
-      ["Rotting oranges, walls and gates","multi-source BFS: queue every source at step 0","one pass, O(rows &times; cols)"],
-      ["Distance to the nearest X, for every cell","multi-source BFS from all X at once","not one BFS per cell"],
-      ["Shortest path with up to k walls broken","BFS over (row, col, breaks left)","the state carries the extra variable"],
-      ["Surrounded regions, Pacific-Atlantic","search inward from the border","whatever the border reaches survives"],
-      ["Cells with costs","Dijkstra; 0-1 BFS when costs are 0 or 1","plain BFS assumes every step costs the same"]
-    ])],
-  ["Grid tips",
-    ul([
-      "Each cell is a node with up to 4 neighbors: <code>for dr, dc in ((1,0), (-1,0), (0,1), (0,-1))</code>.",
-      "Mark a cell visited when you push it, not when you pop it, or it gets queued many times.",
-      "Bounds check first: <code>0 &lt;= r &lt; R and 0 &lt;= c &lt; C</code>.",
-      "Recursive DFS on a 1000 &times; 1000 grid overflows Python&rsquo;s stack; use an explicit stack or BFS.",
-      "If you are allowed to change the grid, overwrite visited land instead of keeping a visited set."
-    ])],
-  ["Topological sort: Kahn or DFS",
-    table(["","Kahn (BFS)","DFS"],[
-      ["Idea","take nodes with no remaining prerequisites","reverse of the finish order"],
-      ["Keeps","in-degree counts and a queue","three colors and the call stack"],
-      ["Cycle check","fewer than V nodes come out","an edge into a gray node"],
-      ["Extras","a min-heap instead of the queue gives the smallest order; each round of the queue is one parallel stage","fits recursion; the same idea finds strongly connected parts (Tarjan, Kosaraju)"],
-      ["Cost","O(V + E)","O(V + E)"]
-    ])],
-  ["Topological sort: where it shows up",
-    table(["Problem","Nodes","Arrow means"],[
-      ["Course schedule: can you finish, and in what order?","courses","prerequisite &rarr; course"],
-      ["Build systems, package installs","targets, packages","dependency &rarr; dependent"],
-      ["Spreadsheet recalculation","cells","referenced cell &rarr; formula cell"],
-      ["Alien dictionary","letters","first differing letter of two adjacent words"],
-      ["Minimum semesters, parallel stages","tasks","Kahn level by level: each round is one stage"],
-      ["Longest or shortest path in a DAG","any DAG","relax edges in topological order: O(V + E), negative weights allowed"]
-    ])],
-  ["Topological sort and cycles: details",
-    ul([
-      "The order is not unique. Any order where every arrow points forward is correct.",
-      "Only a DAG has one. A cycle means no valid order, so report it instead of looping.",
-      "Undirected graphs need a different cycle check: a visited neighbor that is not the parent, or union-find.",
-      "Recursive DFS on a long chain can hit Python&rsquo;s recursion limit; Kahn has no recursion."
-    ])],
-  ["Code: BFS and DFS",codeBlk(["from collections import deque", "", "g = {\"A\": [\"B\", \"C\"], \"B\": [\"A\", \"D\"], \"C\": [\"A\", \"E\"],", "     \"D\": [\"B\", \"F\"], \"E\": [\"C\", \"F\"], \"F\": [\"D\", \"E\"]}", "", "def bfs(start):                  # shortest hops in an unweighted graph", "    dist, q = {start: 0}, deque([start])", "    while q:", "        u = q.popleft()", "        for v in g[u]:", "            if v not in dist:", "                dist[v] = dist[u] + 1", "                q.append(v)", "    return dist", "", "def dfs(u, seen=None):           # go deep, then backtrack", "    seen = set() if seen is None else seen", "    seen.add(u)", "    for v in g[u]:", "        if v not in seen:", "            dfs(v, seen)", "    return seen"])],
-  ["Code: topological sort",codeBlk(["from collections import deque", "", "def kahn(n, edges):                  # edge (a, b): a before b", "    out, indeg = [[] for _ in range(n)], [0] * n", "    for a, b in edges:", "        out[a].append(b)", "        indeg[b] += 1", "    q = deque(i for i in range(n) if indeg[i] == 0)", "    order = []", "    while q:", "        u = q.popleft()", "        order.append(u)", "        for v in out[u]:", "            indeg[v] -= 1", "            if indeg[v] == 0:", "                q.append(v)", "    return order if len(order) == n else None    # None: cycle", "", "def topo_dfs(n, out):", "    WHITE, GRAY, BLACK = 0, 1, 2", "    color, order = [WHITE] * n, []", "    def visit(u):", "        color[u] = GRAY", "        for v in out[u]:", "            if color[v] == GRAY:", "                raise ValueError(\"cycle\")      # back edge", "            if color[v] == WHITE:", "                visit(v)", "        color[u] = BLACK", "        order.append(u)                        # finished", "    for u in range(n):", "        if color[u] == WHITE:", "            visit(u)", "    return order[::-1]"])],
-  ["Code: grid BFS and islands",codeBlk(["from collections import deque", "", "def shortest(grid, start, end):      # '#' is a wall", "    R, C = len(grid), len(grid[0])", "    q, dist = deque([start]), {start: 0}", "    while q:", "        r, c = q.popleft()", "        if (r, c) == end:", "            return dist[(r, c)]", "        for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):", "            nr, nc = r + dr, c + dc", "            if 0 <= nr < R and 0 <= nc < C and grid[nr][nc] != '#':", "                if (nr, nc) not in dist:", "                    dist[(nr, nc)] = dist[(r, c)] + 1   # mark on push", "                    q.append((nr, nc))", "    return -1", "", "def islands(grid):                   # grid of '1' and '0'", "    R, C, count = len(grid), len(grid[0]), 0", "    for r in range(R):", "        for c in range(C):", "            if grid[r][c] != '1':", "                continue", "            count += 1", "            grid[r][c] = '0'", "            stack = [(r, c)]", "            while stack:", "                i, j = stack.pop()", "                for a, b in ((i+1, j), (i-1, j), (i, j+1), (i, j-1)):", "                    if 0 <= a < R and 0 <= b < C and grid[a][b] == '1':", "                        grid[a][b] = '0'", "                        stack.append((a, b))", "    return count"])],
-  ["Say it",
-    ul([
-      "&ldquo;BFS gives the fewest hops in an unweighted graph; DFS suits cycles, components and ordering.&rdquo;",
-      "&ldquo;Weighted edges need Dijkstra with a heap.&rdquo;",
-      "&ldquo;Each grid cell is a node with four edges, so BFS is O(rows &times; cols) and gives the fewest steps.&rdquo;",
-      "&ldquo;With many sources I put all of them in the queue at distance 0 and run one BFS.&rdquo;",
-      "&ldquo;Kahn&rsquo;s algorithm: queue every node with in-degree 0, pop one, and decrement its neighbors. If not every node comes out, there is a cycle.&rdquo;",
-      "&ldquo;A topological sort handles each node and edge once, so it is O(V + E).&rdquo;"
-    ])]
-]]
-);
-
-DOCS.push(
-["sd-conpar","Concurrency, parallelism, threads & async","the ideas vs the tools: multithreading, async/await, multiprocessing","conpar",[
-  ["Animation",vis("conpar")],
-  ["The difference",
-    table(["","Concurrency","Parallelism"],[
-      ["Idea","Many tasks in progress at once, by taking turns","Many tasks executing at the same instant"],
-      ["About","Structure: how work is organized","Execution: how work is run"],
-      ["Needs several cores?","No. One core can switch between tasks","Yes. Cores, processors, or machines"],
-      ["Helps when","Tasks spend time waiting (network, disk, database)","Tasks burn CPU (hashing, encoding, math)"],
-      ["Goal","Responsiveness and throughput while waiting","Finish one big job faster"],
-      ["Example","A server handling 10,000 connections on a few threads","Resizing 1,000 images on 8 cores"]
-    ])+'<p>Rob Pike&rsquo;s version: concurrency is dealing with many things at once; parallelism is doing many things at once.</p>'],
-  ["Four words, sorted out",
-    table(["Word","Kind","One line"],[
-      ["Concurrency","an idea","Many tasks in progress at once; they may take turns"],
-      ["Parallelism","an idea","Tasks running at the same instant on different cores"],
-      ["Multithreading","a tool","Several threads in one process, sharing memory. Gives concurrency, and parallelism where the runtime allows it"],
-      ["Async / await","a tool","One thread runs an event loop; a task pauses at each <code>await</code> so another can run. Concurrency, never parallelism by itself"],
-      ["Multiprocessing","a tool","Several processes, each with its own memory. Parallelism with isolation"]
-    ])+'<p>Concurrency and parallelism describe what happens. Threads, async and processes are ways to make it happen.</p>'],
-  ["Animation: threads vs async vs processes",vis("cmodels")],
-  ["Threads, async or processes",
-    table(["","Multithreading","Async / await","Multiprocessing"],[
-      ["Who switches tasks","The OS, at any instruction (preemptive)","Your code, only at <code>await</code> (cooperative)","The OS"],
-      ["Uses several cores?","Yes in Java, Go, C++, C#. Python: no, the GIL lets one thread run Python at a time","No: one thread","Yes"],
-      ["Memory","Shared: fast, but races need locks","Shared, but no switch between awaits, so far fewer races","Separate: data is copied (pickled) through queues or pipes"],
-      ["Cost per task","An OS thread reserves about 1 MB of stack; thousands is a lot","A few KB per task; 100,000 connections is normal","A whole interpreter: tens of MB and a slow start; about one per core"],
-      ["Best for","Blocking I/O with libraries that are not async; CPU work outside Python","Many network calls or open connections at once","CPU-heavy Python; isolating crashes"],
-      ["Main trap","Races, deadlocks, too many threads","One blocking call freezes every task; async spreads up the call chain","Copying cost; useless for tiny tasks"],
-      ["Python","<code>threading</code>, <code>ThreadPoolExecutor</code>","<code>asyncio</code>, <code>aiohttp</code>, <code>httpx</code>","<code>multiprocessing</code>, <code>ProcessPoolExecutor</code>"]
-    ])+'<p>Python 3.13 added an optional free-threaded build without the GIL; the default build still has it.</p>'],
-  ["Animation: shared state and races",vis("crace")],
-  ["Four combinations",
-    table(["","Parallel","Not parallel"],[
-      ["<b>Concurrent</b>","Threads on many cores; goroutines on all cores","<code>asyncio</code> on one thread; one core switching between threads"],
-      ["<b>Not concurrent</b>","One loop vectorized with SIMD, or a GPU kernel","A plain sequential loop"]
-    ])],
-  ["Which one do you need?",
-    table(["Workload","Bound by","Reach for"],[
-      ["Many HTTP or database calls","Waiting (I/O)","Concurrency: async/await, threads, goroutines, virtual threads"],
-      ["Thousands of open connections","Waiting (I/O)","Event loop or lightweight threads; not one OS thread each"],
-      ["Image, video, ML, hashing, parsing big files","CPU","Parallelism: one worker per core (processes, parallel streams, goroutines per core)"],
-      ["Mixed: fetch pages, then parse them","Both","Concurrency for the fetching, a process pool for the parsing"]
-    ])+'<p>First find the bottleneck. Waiting on something means overlap the waits. Computing means add cores.</p>'],
-  ["Tools by language",
-    table(["Language","Concurrency (overlap waits)","Parallelism (use cores)"],[
-      ["Python","<code>asyncio</code>, threads (the GIL is released during I/O)","<code>multiprocessing</code>, <code>ProcessPoolExecutor</code>; threads do not speed up CPU work because of the GIL"],
-      ["Java","Virtual threads (21+), <code>CompletableFuture</code>, executors","Parallel streams, fork/join, a fixed pool sized to the cores"],
-      ["Scala","<code>Future</code>, effect libraries","<code>Future</code>s on a pool sized to the cores; parallel collections module"],
-      ["Go","Goroutines and channels","The same goroutines, spread over cores by the scheduler (<code>GOMAXPROCS</code>)"],
-      ["C++","<code>std::async</code>, threads, coroutines","Threads or <code>std::async</code> per core; parallel algorithms with <code>std::execution::par</code>"],
-      ["JavaScript","Event loop, promises, <code>async</code>/<code>await</code>","Worker threads and Web Workers"]
-    ])],
-  ["Scheduling styles",
-    table(["Style","Who switches tasks","Notes"],[
-      ["OS threads","The OS, any time (preemptive)","Real parallelism on many cores; each thread costs memory and switches are not free"],
-      ["Event loop / async","Your code, at each <code>await</code> (cooperative)","One thread, no data races between awaits; one blocking call stalls everything"],
-      ["Processes","The OS","Separate memory: no shared-state bugs, but data must be copied between them"],
-      ["Goroutines, virtual threads","The runtime","Cheap enough to run thousands; looks like blocking code"]
-    ])],
-  ["Traps",
-    ul([
-      "<b>Races and deadlocks</b> come from shared state, in both worlds. Locks, atomics or message passing fix them. See <a href='#sd-l-concurrency'>concurrency in class design</a>.",
-      "<b>Amdahl&rsquo;s law</b>: if 10% of the job is serial, no number of cores gives more than 10&times;.",
-      "<b>Thread count</b>: CPU-bound work wants about one worker per core. I/O-bound work can use far more, since most are asleep.",
-      "<b>Context switches</b> cost time, so more threads than cores for CPU work only adds overhead.",
-      "<b>Blocking inside async code</b> (a sync HTTP call in a coroutine) freezes the whole event loop.",
-      "<b>Parallelism needs independent chunks</b>. If each step needs the previous result, more cores do not help."
-    ])],
-  ["Code: Python",codeBlk(["import asyncio, time", "", "async def fetch(n):", "    await asyncio.sleep(1)       # waiting: the thread is free", "    return n", "", "async def main():", "    return await asyncio.gather(fetch(1), fetch(2), fetch(3))", "", "t = time.time()", "asyncio.run(main())              # ~1s, not 3s: one thread, waits overlap", "print(round(time.time() - t))    # 1  -> concurrency, no parallelism", "", "from concurrent.futures import ThreadPoolExecutor", "", "def slow(n):                     # a blocking call, not async", "    time.sleep(1)                # the GIL is released while it waits", "    return n", "", "with ThreadPoolExecutor(8) as pool:", "    print(list(pool.map(slow, range(8))))   # ~1s, not 8s: threads overlap waits", "", "from concurrent.futures import ProcessPoolExecutor", "", "def crunch(n):                   # CPU work: threads would not help (GIL)", "    return sum(i * i for i in range(n))", "", "if __name__ == \"__main__\":       # workers re-import this file", "    with ProcessPoolExecutor() as pool:             # one process per core", "        print(list(pool.map(crunch, [10**6] * 4)))  # truly in parallel"])],
-  ["Say it",
-    ul([
-      "&ldquo;Concurrency is about structuring work so many tasks make progress; parallelism is running them at the same instant on several cores.&rdquo;",
-      "&ldquo;I check whether the job is waiting or computing. Waiting: overlap it with async or threads. Computing: add processes or cores.&rdquo;",
-      "&ldquo;In Python, threads give concurrency but not CPU parallelism, because of the GIL, so I use processes for CPU work.&rdquo;",
-      "&ldquo;Async is concurrency on one thread: cheap for thousands of connections, but it never uses a second core and one blocking call stalls it.&rdquo;",
-      "&ldquo;Threads share memory, so shared updates need a lock; processes share nothing, so they pay to copy data instead.&rdquo;"
-    ])]
-]]
-);
 
 // ---- Algorithms: animated diagrams ----
 function OFF(s){return '<g opacity=".3">'+s+'</g>'}
@@ -5715,253 +5302,6 @@ VIS.alq=function(){
   return FR(F,2.4,230,"N-Queens: place row by row and undo when a row has no safe column");
 };
 
-DOCS.push(
-["sd-al-pick","Algorithms: pick the technique","the clue in the problem points to the technique","",[
-  ["Clue in the problem → technique",
-    table(["Clue","Technique","Cost"],[
-      ["Sorted array; find a value or a boundary","Binary search","O(log n)"],
-      ["&ldquo;Smallest X that works&rdquo;, and the check is yes/no and monotonic","Binary search on the answer","O(n log range)"],
-      ["Pair or triple with a target sum in a sorted array","Two pointers","O(n)"],
-      ["Longest or shortest contiguous run that obeys a rule","Sliding window","O(n)"],
-      ["Many range-sum queries","Prefix sums","O(1) per query"],
-      ["Top k, k-th largest, merge k lists, running median","Heap","O(n log k)"],
-      ["Shortest path, no weights","BFS","O(V + E)"],
-      ["Shortest path, weights ≥ 0","Dijkstra","O((V + E) log V)"],
-      ["Order tasks with dependencies","Topological sort","O(V + E)"],
-      ["Connected groups; merge sets","Union-find or DFS","about O(1) per union"],
-      ["Intervals: merge, rooms, scheduling","Sort, then sweep or greedy","O(n log n)"],
-      ["Count the ways, min or max cost, choices that repeat","Dynamic programming","states × work per state"],
-      ["All combinations, permutations, board fills","Backtracking","exponential; prune"],
-      ["Next greater or smaller element","Monotonic stack","O(n)"],
-      ["Prefix lookups, autocomplete","Trie","O(word length)"]
-    ])],
-  ["Input size → the complexity that fits",
-    table(["n up to","Aim for","Typical shape"],[
-      ["12","O(n!)","permutations"],
-      ["25","O(2ⁿ)","subsets, bitmask DP"],
-      ["500","O(n³)","triple loop, interval DP"],
-      ["5,000","O(n²)","double loop, 2-D DP"],
-      ["10⁶","O(n log n) or O(n)","sort, heap, two pointers, hash map"],
-      ["10⁹ and up","O(log n) or O(1)","binary search, math"]
-    ])],
-  ["Say it",
-    ul([
-      "&ldquo;Brute force first, with its cost. Then I name the repeated work and pick the structure that removes it.&rdquo;",
-      "&ldquo;n is 10⁵, so O(n²) is too slow; I need O(n log n): sort plus a sweep, or a heap.&rdquo;"
-    ])]
-]],
-
-["sd-al-sort","Sorting","insertion, merge, quick, heap; stability; what each language uses","almerge",[
-  ["Animation: insertion sort",vis("alins")],
-  ["Animation: merge sort",vis("almerge")],
-  ["Animation: quick sort partition",vis("alquick")],
-  ["Compare",
-    table(["Algorithm","Best","Average","Worst","Extra space","Stable"],[
-      ["Bubble","O(n)","O(n²)","O(n²)","O(1)","Yes"],
-      ["Insertion","O(n)","O(n²)","O(n²)","O(1)","Yes"],
-      ["Selection","O(n²)","O(n²)","O(n²)","O(1)","No"],
-      ["Merge","O(n log n)","O(n log n)","O(n log n)","O(n)","Yes"],
-      ["Quick (random pivot)","O(n log n)","O(n log n)","O(n²)","O(log n) stack","No"],
-      ["Heap","O(n log n)","O(n log n)","O(n log n)","O(1)","No"],
-      ["Counting / radix","O(n + k)","O(n + k)","O(n + k)","O(n + k)","Yes"],
-      ["Timsort","O(n)","O(n log n)","O(n log n)","O(n)","Yes"]
-    ])],
-  ["Which one",
-    ul([
-      "<b>Tiny or nearly sorted:</b> insertion sort.",
-      "<b>Need stable, linked lists, or data bigger than memory:</b> merge sort (external sort merges sorted runs from disk).",
-      "<b>Fast in place on average:</b> quick sort with a random or median-of-three pivot.",
-      "<b>Guaranteed O(n log n) with O(1) space:</b> heap sort.",
-      "<b>Small integer keys:</b> counting or radix sort, O(n + k). Comparison sorts can&rsquo;t beat O(n log n).",
-      "<b>Stable</b> means equal keys keep their order, so you can sort by city, then stably by name."
-    ])],
-  ["What the libraries use",
-    table(["Language","Call","Algorithm","Stable"],[
-      ["Python","<code>sorted</code>, <code>list.sort</code>","Timsort","Yes"],
-      ["Java","<code>Arrays.sort(int[])</code>","dual-pivot quicksort","n/a (primitives)"],
-      ["Java","<code>Arrays.sort(Object[])</code>, <code>List.sort</code>","Timsort","Yes"],
-      ["C++","<code>std::sort</code> / <code>std::stable_sort</code>","introsort / merge sort","No / Yes"],
-      ["Go","<code>slices.Sort</code>, <code>sort.Slice</code> / <code>slices.SortStableFunc</code>","pdqsort / insertion + merge","No / Yes"],
-      ["Scala","<code>sorted</code>, <code>sortBy</code>","Java&rsquo;s object sort","Yes"]
-    ])],
-  ["Code",codeBlk(["def merge_sort(a):", "    if len(a) <= 1:", "        return a", "    mid = len(a) // 2", "    left, right = merge_sort(a[:mid]), merge_sort(a[mid:])", "    out, i, j = [], 0, 0", "    while i < len(left) and j < len(right):", "        if left[i] <= right[j]:        # <= keeps it stable", "            out.append(left[i]); i += 1", "        else:", "            out.append(right[j]); j += 1", "    return out + left[i:] + right[j:]", "", "def partition(a, lo, hi):           # Lomuto: pivot is a[hi]", "    p, i = a[hi], lo", "    for j in range(lo, hi):", "        if a[j] < p:", "            a[i], a[j] = a[j], a[i]", "            i += 1", "    a[i], a[hi] = a[hi], a[i]", "    return i                        # pivot's final index", "", "def quick_sort(a, lo=0, hi=None):", "    if hi is None:", "        hi = len(a) - 1", "    if lo < hi:", "        k = partition(a, lo, hi)", "        quick_sort(a, lo, k - 1)", "        quick_sort(a, k + 1, hi)"])],
-  ["Say it",
-    ul([
-      "&ldquo;I&rsquo;ll use the built-in sort: O(n log n), and stable in Python and for Java objects.&rdquo;",
-      "&ldquo;Quick sort is O(n²) only with bad pivots; a random pivot makes that unlikely. Merge sort is always O(n log n) but needs O(n) extra space.&rdquo;"
-    ])]
-]],
-
-["sd-al-bsearch","Binary search","exact match, lower bound, search on the answer, rotated arrays","albs",[
-  ["Animation",vis("albs")],
-  ["Variants",
-    table(["Variant","Loop","Move","Returns"],[
-      ["Exact match","<code>lo &lt;= hi</code>, hi = n − 1","a[mid] &lt; t: lo = mid + 1; a[mid] &gt; t: hi = mid − 1","mid, or −1"],
-      ["Lower bound: first index with a[i] ≥ t","<code>lo &lt; hi</code>, hi = n","a[mid] &lt; t: lo = mid + 1; else hi = mid","lo (n if none)"],
-      ["Upper bound: first index with a[i] &gt; t","<code>lo &lt; hi</code>, hi = n","a[mid] ≤ t: lo = mid + 1; else hi = mid","lo"],
-      ["On the answer: smallest x where ok(x)","<code>lo &lt; hi</code> over values","ok(mid): hi = mid; else lo = mid + 1","lo"],
-      ["Rotated sorted array","<code>lo &lt;= hi</code>","one half is sorted; go there if t lies inside it, else the other half","index or −1"]
-    ])],
-  ["Rules that avoid bugs",
-    ul([
-      "Pick one convention, closed <code>[lo, hi]</code> or half-open <code>[lo, hi)</code>, and keep it in the loop test and the moves.",
-      "Every pass must shrink the range, or the loop never ends.",
-      "<code>mid = lo + (hi - lo) / 2</code> avoids integer overflow in Java, C++ and Go.",
-      "Count of t = upper bound − lower bound.",
-      "Libraries: Python <code>bisect_left</code> / <code>bisect_right</code>; Java <code>Arrays.binarySearch</code> (returns −(insertion point) − 1 when missing); C++ <code>lower_bound</code> / <code>upper_bound</code>; Go <code>sort.Search</code>, <code>slices.BinarySearch</code>."
-    ])],
-  ["Search on the answer",
-    ul([
-      "Use it when the question is &ldquo;smallest capacity, speed or time that works&rdquo; and bigger always works if smaller does.",
-      "Example: ship packages in D days. lo = heaviest package, hi = total weight. ok(cap) simulates the days greedily in O(n). Total O(n log total).",
-      "Same shape: Koko eating bananas, split array largest sum, minimum days to make bouquets."
-    ])],
-  ["Code",codeBlk(["def lower_bound(a, t):          # first i with a[i] >= t", "    lo, hi = 0, len(a)", "    while lo < hi:", "        mid = (lo + hi) // 2", "        if a[mid] < t:", "            lo = mid + 1", "        else:", "            hi = mid", "    return lo", "", "def ship_within(weights, days):  # binary search on the answer", "    def ok(cap):", "        need, load = 1, 0", "        for w in weights:", "            if load + w > cap:", "                need, load = need + 1, 0", "            load += w", "        return need <= days", "    lo, hi = max(weights), sum(weights)", "    while lo < hi:", "        mid = (lo + hi) // 2", "        if ok(mid):", "            hi = mid", "        else:", "            lo = mid + 1", "    return lo"])],
-  ["Say it",
-    ul([
-      "&ldquo;The input is sorted, so binary search: O(log n). I&rsquo;ll use the half-open lower-bound form so duplicates are handled.&rdquo;",
-      "&ldquo;The check is monotonic, so I can binary search the answer instead of trying every value.&rdquo;"
-    ])]
-]],
-
-["sd-al-twoptr","Two pointers & sliding window","opposite ends, fast and slow, fixed and variable windows","alwin",[
-  ["Animation: two pointers",vis("altwo")],
-  ["Animation: sliding window",vis("alwin")],
-  ["Patterns",
-    table(["Pattern","How the pointers move","Typical problems"],[
-      ["Opposite ends","L = 0, R = n − 1; move one inward each step","pair sum in a sorted array, 3Sum, container with most water, valid palindrome"],
-      ["Fast and slow","slow moves 1, fast moves 2","cycle in a linked list, middle node, cycle start"],
-      ["Read and write","read scans everything; write keeps what stays","remove duplicates in place, move zeros"],
-      ["Fixed window","add the item entering, drop the one leaving","max sum of k items, moving average"],
-      ["Variable window","grow R; shrink L while the window breaks the rule","longest substring without repeats, minimum window substring, at most k distinct"]
-    ])],
-  ["Why it is O(n)",
-    ul([
-      "Each pointer only moves forward and at most n times, so the total work is O(n) even with an inner while loop.",
-      "Window state lives in a hash map or counts array, updated in O(1) as items enter and leave.",
-      "Negative numbers break &ldquo;shrink while the sum is too big&rdquo;. Use prefix sums plus a hash map instead (subarray sum equals k)."
-    ])],
-  ["Code",codeBlk(["def longest_unique(s):", "    last, left, best = {}, 0, 0", "    for right, ch in enumerate(s):", "        if last.get(ch, -1) >= left:", "            left = last[ch] + 1       # jump past the repeat", "        last[ch] = right", "        best = max(best, right - left + 1)", "    return best", "", "def pair_sum(a, target):           # a is sorted", "    lo, hi = 0, len(a) - 1", "    while lo < hi:", "        s = a[lo] + a[hi]", "        if s == target:", "            return lo, hi", "        if s < target:", "            lo += 1", "        else:", "            hi -= 1", "    return None"])],
-  ["Say it",
-    ul([
-      "&ldquo;Contiguous range with a rule: sliding window. Each index enters and leaves once, so O(n).&rdquo;",
-      "&ldquo;The array is sorted, so two pointers find the pair in O(n) with O(1) memory instead of a hash set.&rdquo;"
-    ])]
-]],
-
-["sd-al-greedy","Greedy & intervals","merge, schedule, meeting rooms; when greedy is safe","alint",[
-  ["Animation: merge intervals",vis("alint")],
-  ["Interval problems",
-    table(["Problem","Sort by","Then"],[
-      ["Merge overlapping intervals","start","extend the last block while start ≤ its end"],
-      ["Most non-overlapping (activity selection)","end","take each interval that starts at or after the last taken end"],
-      ["Fewest removals to stop overlaps","end","n − most non-overlapping"],
-      ["Meeting rooms needed","start","min-heap of end times; pop ends ≤ start; the peak heap size is the answer"],
-      ["Insert an interval","already sorted","copy the ones before, merge the overlapping ones, copy the rest"],
-      ["Fewest arrows to burst balloons","end","shoot at each end; skip intervals that contain it"]
-    ])],
-  ["When greedy is safe",
-    ul([
-      "A local best choice never needs undoing. Check it with an exchange argument: swap any optimal choice for the greedy one and show it is no worse.",
-      "It fails for coins 1, 3, 4 and amount 6: greedy picks 4 + 1 + 1 (3 coins), but 3 + 3 uses 2. Use DP there.",
-      "0/1 knapsack needs DP; fractional knapsack is greedy by value per weight.",
-      "Other greedy classics: jump game (track the farthest reach), gas station, task scheduler, Huffman coding, Kruskal and Prim for spanning trees."
-    ])],
-  ["Code",codeBlk(["def merge(intervals):", "    out = []", "    for s, e in sorted(intervals):", "        if out and s <= out[-1][1]:", "            out[-1][1] = max(out[-1][1], e)", "        else:", "            out.append([s, e])", "    return out", "", "import heapq", "def rooms(meetings):", "    ends = []                       # min-heap of end times", "    for s, e in sorted(meetings):", "        if ends and ends[0] <= s:", "            heapq.heappop(ends)     # a room frees up", "        heapq.heappush(ends, e)", "    return len(ends)"])],
-  ["Say it",
-    ul([
-      "&ldquo;Sort by start to merge; sort by end to fit the most intervals.&rdquo;",
-      "&ldquo;Greedy works here because taking the earliest end leaves the most room for the rest.&rdquo;"
-    ])]
-]],
-
-["sd-al-dp","Dynamic programming","state, transition, order; the classic tables","aldp",[
-  ["Animation: coin change",vis("aldp")],
-  ["Recipe",
-    "<ol><li><b>State:</b> say what <code>dp[i]</code> (or <code>dp[i][j]</code>) means in words.</li><li><b>Transition:</b> build it from smaller states.</li><li><b>Base cases:</b> the smallest inputs.</li><li><b>Order:</b> fill so every cell&rsquo;s inputs are ready (or memoize a recursion).</li><li><b>Answer:</b> name the cell that holds it.</li></ol>"],
-  ["Classic problems",
-    table(["Problem","State","Transition","Cost"],[
-      ["Climbing stairs","ways to reach step i","dp[i−1] + dp[i−2]","O(n), O(1) space"],
-      ["House robber","best total up to house i","max(dp[i−1], dp[i−2] + v[i])","O(n)"],
-      ["Coin change, fewest coins","fewest coins for amount a","1 + min(dp[a − c])","O(amount × coins)"],
-      ["Coin change, number of ways","ways to make a","coins in the outer loop: dp[a] += dp[a − c]","O(amount × coins)"],
-      ["0/1 knapsack","best value within capacity w","capacity loop downward: max(dp[w], dp[w − wt] + val)","O(n × W)"],
-      ["Longest increasing subsequence","LIS ending at i","1 + max dp[j] for j &lt; i, a[j] &lt; a[i]","O(n²); O(n log n) with tails + binary search"],
-      ["Longest common subsequence","LCS of a[:i], b[:j]","equal: diagonal + 1; else max(up, left)","O(m × n)"],
-      ["Edit distance","edits to turn a[:i] into b[:j]","equal: diagonal; else 1 + min(diagonal, up, left)","O(m × n)"],
-      ["Grid paths","paths to cell (i, j)","up + left","O(m × n)"],
-      ["Word break","can s[:i] be split","any dp[j] with s[j:i] in the dictionary","O(n²)"]
-    ])],
-  ["Top-down or bottom-up",
-    ul([
-      "<b>Top-down</b>: a recursion plus a cache (<code>@lru_cache</code>). Quick to write; only visits states it needs; deep inputs can hit the recursion limit.",
-      "<b>Bottom-up</b>: loops over a table. No recursion; you can keep just the last row to cut memory.",
-      "Spot DP when the question says &ldquo;count the ways&rdquo;, &ldquo;min or max cost&rdquo; or &ldquo;is it possible&rdquo;, and the same subproblem comes up on different paths."
-    ])],
-  ["Code",codeBlk(["from functools import lru_cache", "", "def coin_change(coins, amount):     # bottom-up", "    INF = float('inf')", "    dp = [0] + [INF] * amount", "    for a in range(1, amount + 1):", "        for c in coins:", "            if c <= a:", "                dp[a] = min(dp[a], dp[a - c] + 1)", "    return dp[amount] if dp[amount] != INF else -1", "", "def edit_distance(a, b):            # top-down", "    @lru_cache(maxsize=None)", "    def go(i, j):                   # edits to turn a[:i] into b[:j]", "        if i == 0 or j == 0:", "            return i + j", "        if a[i - 1] == b[j - 1]:", "            return go(i - 1, j - 1)", "        return 1 + min(go(i - 1, j - 1),   # replace", "                       go(i - 1, j),       # delete", "                       go(i, j - 1))       # insert", "    return go(len(a), len(b))"])],
-  ["Say it",
-    ul([
-      "&ldquo;The brute force repeats the same subproblems, so I&rsquo;ll cache them. dp[a] is the fewest coins for amount a.&rdquo;",
-      "&ldquo;There are amount × coins states with O(1) work each, so O(amount × coins) time and O(amount) space.&rdquo;"
-    ])]
-]],
-
-["sd-al-dijkstra","Shortest paths","BFS, Dijkstra, Bellman-Ford, A*, Floyd-Warshall","aldij",[
-  ["Animation: Dijkstra",vis("aldij")],
-  ["Which algorithm",
-    table(["Graph","Algorithm","Cost","Notes"],[
-      ["No weights","BFS","O(V + E)","first arrival is the shortest"],
-      ["Weights 0 or 1","0-1 BFS with a deque","O(V + E)","0-edges to the front, 1-edges to the back"],
-      ["Weights ≥ 0","Dijkstra with a heap","O((V + E) log V)","a popped node is final"],
-      ["Some negative weights","Bellman-Ford","O(V × E)","relax every edge V − 1 times; any change after that means a negative cycle"],
-      ["DAG","topological order, then relax","O(V + E)","handles negative weights"],
-      ["All pairs, small V","Floyd-Warshall","O(V³)","DP over the middle node k"],
-      ["Map with a distance estimate","A*","at most Dijkstra&rsquo;s work","priority = distance so far + estimate; the estimate must never overestimate"]
-    ])],
-  ["Details that come up",
-    ul([
-      "<b>Lazy deletion:</b> push a new entry when a distance improves; when you pop one larger than the best known, skip it.",
-      "Keep <code>prev[node]</code> to rebuild the path, walking back from the target.",
-      "Stop early when the target is popped if you only need one destination.",
-      "Negative edges break Dijkstra: a node already popped could later get cheaper."
-    ])],
-  ["Code",codeBlk(["import heapq", "", "def dijkstra(graph, src):          # graph[u] = [(v, w), ...]", "    dist, prev = {src: 0}, {}", "    pq = [(0, src)]", "    while pq:", "        d, u = heapq.heappop(pq)", "        if d > dist[u]:", "            continue                 # stale entry", "        for v, w in graph[u]:", "            nd = d + w", "            if nd < dist.get(v, float('inf')):", "                dist[v], prev[v] = nd, u", "                heapq.heappush(pq, (nd, v))", "    return dist, prev"])],
-  ["Say it",
-    ul([
-      "&ldquo;Weights are non-negative, so Dijkstra with a min-heap: O((V + E) log V).&rdquo;",
-      "&ldquo;If every edge costs the same, plain BFS is enough and faster.&rdquo;"
-    ])]
-]],
-
-["sd-al-backtrack","Backtracking & recursion","choose, explore, undo; subsets, permutations, N-Queens","alq",[
-  ["Animation: subsets choice tree",vis("alsub")],
-  ["Animation: 4-Queens",vis("alq")],
-  ["Template",codeBlk(["def solve(items):", "    out, path = [], []", "    def backtrack(start):", "        out.append(path[:])            # record a copy", "        for i in range(start, len(items)):", "            if i > start and items[i] == items[i - 1]:", "                continue               # skip duplicates (items sorted)", "            path.append(items[i])      # choose", "            backtrack(i + 1)           # explore", "            path.pop()                 # undo", "    items.sort()", "    backtrack(0)", "    return out"])],
-  ["Classic problems",
-    table(["Problem","Choice at each step","Number of results"],[
-      ["Subsets","take or skip item i","2ⁿ"],
-      ["Permutations","any unused item","n!"],
-      ["Combinations, k of n","the next index after the last one used","C(n, k)"],
-      ["Combination sum","an item (reuse allowed); stop once the sum passes the target","depends on the target"],
-      ["N-Queens","a column for this row that no queen attacks","92 boards for n = 8"],
-      ["Sudoku","a digit for the next empty cell","prune by row, column and box"],
-      ["Word search in a grid","a neighbor cell; mark it visited, unmark on the way back","4 × 3^(L−1) paths per start"]
-    ])],
-  ["Pruning and recursion",
-    ul([
-      "Check constraints before recursing, not at the leaves.",
-      "Keep sets for O(1) conflict checks: N-Queens uses columns, r − c and r + c.",
-      "Sort first so duplicates sit together and can be skipped.",
-      "Recursion depth costs stack memory; Python&rsquo;s default limit is 1,000 frames.",
-      "Backtracking explores choices; divide and conquer splits the input (merge sort); DP caches repeated subproblems."
-    ])],
-  ["Say it",
-    ul([
-      "&ldquo;I&rsquo;ll build the answer one choice at a time and undo each choice after exploring it. There are 2ⁿ subsets, so that is the floor.&rdquo;",
-      "&ldquo;I prune as soon as a partial answer breaks a rule, which cuts most of the tree.&rdquo;"
-    ])]
-]]
-);
 
 function ARt(x1,y1,x2,y2,c){var dx=x2-x1,dy=y2-y1,l=Math.sqrt(dx*dx+dy*dy)||1,r=function(v){return Math.round(v*10)/10};return AR(r(x1+dx*17/l),r(y1+dy*17/l),r(x2-dx*18/l),r(y2-dy*18/l),c)}
 function ARq(x1,y1,cx,cy,x2,y2,c){var a=Math.atan2(y2-cy,x2-cx),s=8,f=function(v){return v.toFixed(1)};return '<path class="ln '+(c||"")+'" d="M'+x1+' '+y1+' Q'+cx+' '+cy+' '+x2+' '+y2+'"/><path class="ah '+(c||"")+'" d="M'+x2+' '+y2+' L'+f(x2-s*Math.cos(a-0.4))+' '+f(y2-s*Math.sin(a-0.4))+' L'+f(x2-s*Math.cos(a+0.4))+' '+f(y2-s*Math.sin(a+0.4))+' Z"/>'}
@@ -6162,390 +5502,7 @@ VIS.alpre=function(){
   return FR(F,2.8,210,"Prefix sums: build once, then any range sum is a subtraction");
 };
 
-DOCS.push(
-["sd-al-mono","Monotonic stack","next greater element, daily temperatures, largest rectangle","almono",[
-  ["Animation: next greater element",vis("almono")],
-  ["When to use it",
-    table(["Problem","The stack keeps","Pop when"],[
-      ["Next greater element, daily temperatures","decreasing values, waiting for a bigger one","the new value is bigger: the top&rsquo;s answer is the new value"],
-      ["Next smaller element","increasing values","the new value is smaller"],
-      ["Previous greater or smaller","the same stacks","after popping, the top left on the stack is the answer"],
-      ["Stock span","decreasing prices with their spans","the new price is &ge; the top: absorb its span"],
-      ["Largest rectangle in a histogram","increasing heights","a shorter bar arrives: the popped bar&rsquo;s rectangle ends here"],
-      ["Trapping rain water","decreasing heights","a taller bar arrives: water fills above the popped bar"],
-      ["Remove k digits for the smallest number","increasing digits","the new digit is smaller and k &gt; 0"],
-      ["Sliding window maximum","a decreasing deque","pop the back while smaller; pop the front when it leaves the window"]
-    ])],
-  ["Why it is O(n)",
-    ul([
-      "Each index is pushed once and popped at most once: 2n operations in total, even with the inner while loop.",
-      "Store indexes, not values: widths and distances need positions.",
-      "Brute force is O(n&sup2;): for each item, scan right until something bigger appears."
-    ])],
-  ["Code",codeBlk(["def next_greater(nums):              # -1 when there is none", "    ans, stack = [-1] * len(nums), []    # stack holds indexes", "    for i, x in enumerate(nums):", "        while stack and nums[stack[-1]] < x:", "            ans[stack.pop()] = x", "        stack.append(i)", "    return ans", "", "def largest_rectangle(h):", "    best, stack = 0, []              # indexes, heights increasing", "    for i, x in enumerate(h + [0]):  # the 0 flushes the stack", "        while stack and h[stack[-1]] > x:", "            height = h[stack.pop()]", "            left = stack[-1] + 1 if stack else 0", "            best = max(best, height * (i - left))", "        stack.append(i)", "    return best"])],
-  ["Say it",
-    ul([
-      "&ldquo;I keep a stack of indexes still waiting for a bigger value; each new value resolves every smaller one it beats.&rdquo;",
-      "&ldquo;Every index is pushed and popped at most once, so it is O(n) despite the nested loop.&rdquo;"
-    ])]
-]],
 
-["sd-al-mst","Minimum spanning tree","Kruskal with union-find, Prim with a heap","alkrus",[
-  ["Animation: Kruskal",vis("alkrus")],
-  ["Kruskal or Prim",
-    table(["","Kruskal","Prim"],[
-      ["Idea","the cheapest edge anywhere that joins two different groups","the cheapest edge leaving the tree built so far"],
-      ["Keeps","edges sorted by weight, plus union-find","a min-heap of (weight, node)"],
-      ["Cost","O(E log E)","O(E log V)"],
-      ["Best for","sparse graphs, an edge list","dense graphs, an adjacency list"]
-    ])],
-  ["Facts",
-    ul([
-      "A spanning tree of V nodes has exactly V &minus; 1 edges and no cycle.",
-      "Cut property: the cheapest edge crossing any split of the nodes is always safe to take. Both algorithms rely on it.",
-      "Not the same as shortest paths: an MST minimizes the total weight, not the distance from one node.",
-      "Uses: the cheapest network, road or cable layout; clustering (stop k &minus; 1 edges early); an approximate travelling salesman tour.",
-      "On a disconnected graph Kruskal returns a forest, so check the edge count."
-    ])],
-  ["Code",codeBlk(["def kruskal(n, edges):               # edges: (w, a, b)", "    parent = list(range(n))", "    def find(x):", "        while parent[x] != x:", "            parent[x] = parent[parent[x]]    # path halving", "            x = parent[x]", "        return x", "    total, used = 0, []", "    for w, a, b in sorted(edges):", "        ra, rb = find(a), find(b)", "        if ra != rb:                 # different groups: no cycle", "            parent[ra] = rb", "            total += w", "            used.append((a, b, w))", "            if len(used) == n - 1:", "                break", "    return total, used", "", "import heapq", "", "def prim(n, adj, start=0):           # adj[u] = [(v, w), ...]", "    seen, total = set(), 0", "    pq = [(0, start)]", "    while pq and len(seen) < n:", "        w, u = heapq.heappop(pq)", "        if u in seen:", "            continue                 # stale entry", "        seen.add(u)", "        total += w", "        for v, wv in adj[u]:", "            if v not in seen:", "                heapq.heappush(pq, (wv, v))", "    return total"])],
-  ["Say it",
-    ul([
-      "&ldquo;Kruskal: sort the edges and take each one that joins two components, checked with union-find. O(E log E).&rdquo;",
-      "&ldquo;Prim grows one tree with a heap of edges leaving it, like Dijkstra but keyed on the edge weight alone.&rdquo;"
-    ])]
-]],
-
-["sd-al-prefix","Prefix sums","range sums in O(1), subarray sum equals k, difference arrays","alpre",[
-  ["Animation",vis("alpre")],
-  ["Patterns",
-    table(["Problem","Trick","Cost"],[
-      ["Sum of a[l..r], many queries","P[r + 1] &minus; P[l]","O(n) build, O(1) per query"],
-      ["Count subarrays that sum to k","hash map of how often each P has appeared; add count[P &minus; k]","O(n)"],
-      ["Longest subarray that sums to k","hash map of the first index of each P","O(n)"],
-      ["Subarray sums divisible by k","count each P mod k","O(n)"],
-      ["Equal numbers of 0s and 1s","count 0 as &minus;1, then look for equal P values","O(n)"],
-      ["Many range additions, read once at the end","difference array: d[l] += v, d[r + 1] &minus;= v, then prefix-sum it","O(n + q)"],
-      ["2-D region sums","P[r][c] with inclusion-exclusion","O(1) per query"],
-      ["Product of all except self","prefix products times suffix products","O(n)"]
-    ])],
-  ["Notes",
-    ul([
-      "Make P one longer than the array with P[0] = 0; that removes the special case for l = 0.",
-      "Works with negative numbers, where a sliding window does not: a window needs all-positive values.",
-      "Updates between queries? Use a Fenwick tree or segment tree (see Data structures)."
-    ])],
-  ["Code",codeBlk(["from itertools import accumulate", "from collections import defaultdict", "", "a = [3, 1, 4, 1, 5, 9, 2]", "P = [0] + list(accumulate(a))        # [0, 3, 4, 8, 9, 14, 23, 25]", "", "def range_sum(l, r):                 # inclusive, O(1)", "    return P[r + 1] - P[l]", "", "def count_sum_k(nums, k):            # subarrays summing to k, O(n)", "    seen, s, count = defaultdict(int), 0, 0", "    seen[0] = 1", "    for x in nums:", "        s += x", "        count += seen[s - k]", "        seen[s] += 1", "    return count", "", "def apply_ranges(n, updates):        # difference array", "    d = [0] * (n + 1)", "    for l, r, v in updates:", "        d[l] += v", "        d[r + 1] -= v", "    return list(accumulate(d))[:n]"])],
-  ["Say it",
-    ul([
-      "&ldquo;I precompute prefix sums in O(n), so every range sum is one subtraction.&rdquo;",
-      "&ldquo;For subarrays summing to k I store how often each prefix sum appeared, then look up the current sum minus k.&rdquo;"
-    ])]
-]]
-);
-
-DOCS.push(
-["sd-l-approach","LLD: how to approach it","steps, UML in one table, which pattern when","classes",[
-  ["Steps (say them out loud)",
-    ol(["<b>Clarify</b> requirements and scope. Ask what is out of scope. Write 3 to 5 use cases (&ldquo;park a car&rdquo;, &ldquo;pay and exit&rdquo;).","<b>Find the nouns</b>: they become classes (<code>Vehicle</code>, <code>Spot</code>, <code>Ticket</code>). <b>Find the verbs</b>: they become methods.","<b>Draw relationships</b> (table below). Prefer composition over inheritance.","<b>Pick patterns only where they remove an <code>if/else</code> on a type</b> (price rules, states, notification channels).","<b>Write the core method first</b> (<code>park()</code>), then the edge cases.","<b>Say what you would add next</b>: concurrency, persistence, extension points."])],
-  ["UML relationships in one table",
-    table(["Relationship","Meaning","Example","In code"],[
-      ["Inheritance (is-a)","Subtype can stand in for the base","<code>Car</code> is a <code>Vehicle</code>","<code>class Car(Vehicle)</code>"],
-      ["Implements","Class fulfils an interface","<code>Email</code> implements <code>Notifier</code>","subclass of an abstract base"],
-      ["Composition (owns)","Part dies with the whole","<code>Order</code> owns its <code>OrderItem</code>s","created and stored inside"],
-      ["Aggregation (has)","Part lives on its own","<code>Team</code> has <code>Player</code>s","passed in, stored"],
-      ["Association / uses","Calls it, does not own it","<code>Checkout</code> uses <code>Discount</code>","held reference or argument"]
-    ])],
-  ["Which pattern when",
-    table(["You see&hellip;","Reach for","Why"],[
-      ["<code>if type == &hellip;</code> choosing an algorithm","Strategy","Swap behavior without touching callers"],
-      ["Behavior changes with a status field","State","One class per state; no giant switch"],
-      ["Creating objects by a name or config","Factory","One place knows the concrete classes"],
-      ["Many optional constructor arguments","Builder","Readable, step by step, validates at <code>build()</code>"],
-      ["Add features without subclass explosion","Decorator","Wrap and stack"],
-      ["Old API does not match the new interface","Adapter","Translate at the boundary"],
-      ["One event, many interested parties","Observer","Publisher does not know subscribers"],
-      ["Undo, queue or log actions","Command","Action becomes an object"],
-      ["Exactly one shared instance","Singleton","Use sparingly; hurts testing"]
-    ])],
-  ["Rules of thumb",
-    ul(["Small classes with one reason to change. Many small beats one big.","Depend on interfaces, build objects in one place (constructor injection).","Money in integer cents, time from an injected clock: both make tests easy.","Start with the simplest design that works, then add one extension point if asked.","Name classes after the domain (<code>Ticket</code>), not the pattern (<code>TicketFactoryManager</code>)."])],
-  ["Common mistakes",
-    ul(["Drawing classes before asking requirements.","Patterns for show: a Strategy with one implementation is just indirection.","A <code>Manager</code> or <code>Util</code> class that does everything.","Forgetting concurrency when two users can act at once (two cars, one spot).","Public mutable fields; any caller can break an invariant."])],
-  ["Say it",
-    ul(["&ldquo;Nouns become classes, verbs become methods; I will use patterns only to remove type checks.&rdquo;","&ldquo;Composition over inheritance, depend on interfaces, inject dependencies.&rdquo;","&ldquo;Core flow first, then edge cases, then what I would extend.&rdquo;"])]
-]],
-
-["sd-l-solid","SOLID and design principles","five rules, the smell each fixes, and code","solid",[
-  ["The five, with the smell and the fix",
-    table(["Principle","Rule","Smell","Fix"],[
-      ["<b>S</b> Single responsibility","A class has one reason to change","One class does pricing, saving and emailing","Split by responsibility"],
-      ["<b>O</b> Open / closed","Open to extension, closed to modification","Editing an <code>if/elif</code> chain for every new case","Add a new class behind an interface"],
-      ["<b>L</b> Liskov substitution","A subtype works anywhere its base does","Subclass throws &ldquo;not supported&rdquo; or breaks callers","Fix the hierarchy; prefer composition"],
-      ["<b>I</b> Interface segregation","Many small interfaces beat one fat one","Implementers leave methods empty","Split into focused interfaces"],
-      ["<b>D</b> Dependency inversion","Depend on abstractions, not concrete classes","<code>new MySqlDb()</code> inside business logic","Pass the dependency in (injection)"]
-    ])],
-  ["Open / closed and dependency inversion in code",
-    codeBlk(["# Open/closed + dependency inversion: add a discount without editing Checkout", "class Discount:                                  # abstraction", "    def apply(self, total): raise NotImplementedError", "", "class NoDiscount(Discount):", "    def apply(self, total): return total", "", "class Percent(Discount):", "    def __init__(self, pct): self.pct = pct", "    def apply(self, total): return total * (1 - self.pct / 100)", "", "class Checkout:", "    def __init__(self, discount: Discount):      # depends on the abstraction", "        self.discount = discount", "    def total(self, prices): return self.discount.apply(sum(prices))"])+'<p>A new discount is a new class. <code>Checkout</code> never changes, and tests pass a fake <code>Discount</code>.</p>'],
-  ["Liskov: the classic trap",
-    ul(["<code>Square</code> as a subclass of <code>Rectangle</code>: setting width also changes height, so code that sets width then height gets a wrong area.","A subtype may not demand more (stricter inputs) or promise less (weaker results) than its base.","Fix: do not model it as is-a; make both implement a <code>Shape</code> with <code>area()</code>."])],
-  ["Interface segregation",
-    ul(["A <code>Worker</code> interface with <code>work()</code> and <code>eat()</code> forces a robot to implement <code>eat()</code>.","Split into <code>Workable</code> and <code>Feedable</code>; classes take only what they use.","In Python this is small abstract bases or duck typing with a <code>Protocol</code>."])],
-  ["Other principles worth naming",
-    table(["Principle","One line"],[
-      ["DRY","One source of truth for each rule. But two similar things are not always duplicates."],
-      ["KISS","Simplest design that meets the requirements."],
-      ["YAGNI","Do not build what nobody asked for yet."],
-      ["Law of Demeter","Talk to friends only: <code>a.b.c.d()</code> chains mean a leaky design."],
-      ["Composition over inheritance","Hold a collaborator and delegate; inherit only for real is-a."],
-      ["Tell, don&rsquo;t ask","Ask an object to do the work instead of reading its fields and deciding."]
-    ])],
-  ["Say it",
-    ul(["&ldquo;Single job per class; extend by adding classes, not editing; subtypes must be substitutable.&rdquo;","&ldquo;Small interfaces, and depend on abstractions that are injected.&rdquo;","&ldquo;I apply these when I see a smell, not up front.&rdquo;"])]
-]],
-
-["sd-l-creational","Creational patterns","Singleton, Factory, Abstract Factory, Builder, Prototype","factory",[
-  ["At a glance",
-    table(["Pattern","Use when","Idea","Watch out"],[
-      ["Singleton","Exactly one shared instance (config, registry)","Class holds its only instance","Global state; hard to test; make it thread-safe"],
-      ["Factory Method / simple factory","Caller should not name concrete classes","One function or method returns the right subtype","Do not add one for a single class"],
-      ["Abstract Factory","Create families of related objects (light and dark widgets)","Factory of factories","Heavy; only for real families"],
-      ["Builder","Many optional parts, step by step","Fluent setters then <code>build()</code>","Overkill for 3 fields; a dataclass is enough"],
-      ["Prototype","Copying is cheaper than creating","<code>copy.deepcopy(obj)</code>","Shallow versus deep copy"]
-    ])],
-  ["Factory",
-    codeBlk(["class Notifier:", "    def send(self, msg): raise NotImplementedError", "", "class Email(Notifier):", "    def send(self, msg): return \"email:\" + msg", "", "class Sms(Notifier):", "    def send(self, msg): return \"sms:\" + msg", "", "def make_notifier(kind):                         # simple factory", "    return {\"email\": Email, \"sms\": Sms}[kind]()  # add a type = add one entry"])+'<p>New channel: add one dictionary entry. Callers ask for <code>"sms"</code> and get a <code>Notifier</code>.</p>'],
-  ["Builder",
-    codeBlk(["class Pizza:", "    def __init__(self, size, toppings, cheese):", "        self.size, self.toppings, self.cheese = size, toppings, cheese", "", "class PizzaBuilder:", "    def __init__(self):", "        self._size, self._toppings, self._cheese = \"M\", [], True", "    def size(self, s):      self._size = s; return self", "    def topping(self, t):   self._toppings.append(t); return self", "    def no_cheese(self):    self._cheese = False; return self", "    def build(self):        return Pizza(self._size, list(self._toppings), self._cheese)", "", "# PizzaBuilder().size(\"L\").topping(\"olives\").no_cheese().build()"])+'<p>Each setter returns <code>self</code>, so calls chain. <code>build()</code> is the place to validate.</p>'],
-  ["Singleton (thread-safe)",
-    codeBlk(["import threading", "", "class Config:", "    _inst = None", "    _lock = threading.Lock()", "", "    def __new__(cls):", "        if cls._inst is None:                    # fast path, no lock", "            with cls._lock:", "                if cls._inst is None:            # double-checked", "                    cls._inst = super().__new__(cls)", "        return cls._inst"])+'<p>The lock is only taken on the first call. In Python, a module-level object is often simpler and just as global.</p>'],
-  ["Say it",
-    ul(["&ldquo;Factory when callers should not know concrete types; builder for many optional parts.&rdquo;","&ldquo;Singleton only for truly shared state, thread-safe, and I prefer injecting it.&rdquo;"])]
-]],
-
-["sd-l-structural","Structural patterns","Adapter, Decorator, Facade, Proxy, Composite, Bridge, Flyweight","wrap",[
-  ["At a glance",
-    table(["Pattern","Use when","Idea","Example"],[
-      ["Adapter","An existing class has the wrong interface","Wrap it and translate calls","Old printer API behind your <code>print()</code>"],
-      ["Decorator","Add behavior dynamically, stackable","Wrapper with the same interface as the thing it wraps","Coffee + milk + sugar; logging or caching around a service"],
-      ["Facade","Hide a messy subsystem behind one simple API","One class with a few friendly methods","<code>VideoConverter.convert(file)</code>"],
-      ["Proxy","Control access to an object","Same interface, adds lazy load, cache, auth or remote call","Lazy image loader; remote stub"],
-      ["Composite","Treat one and many alike (tree)","Leaf and group share an interface","Folder contains files and folders; total size"],
-      ["Bridge","Two dimensions vary independently","Abstraction holds an implementation","Shape &times; renderer"],
-      ["Flyweight","Millions of similar objects","Share the common part, keep the rest outside","Characters in a text editor"]
-    ])],
-  ["Decorator",
-    codeBlk(["class Coffee:", "    def cost(self): return 3.0", "", "class Milk:                                      # wraps any drink", "    def __init__(self, inner): self.inner = inner", "    def cost(self): return self.inner.cost() + 0.5", "", "class Sugar:", "    def __init__(self, inner): self.inner = inner", "    def cost(self): return self.inner.cost() + 0.2", "", "# Sugar(Milk(Coffee())).cost()  ->  3.7"])+'<p>Wrappers stack in any order. Compare: a subclass for every combination would be 2<sup>n</sup> classes.</p>'],
-  ["Adapter",
-    codeBlk(["class LegacyPrinter:                             # cannot change this class", "    def print_text(self, s): return s.upper()", "", "class PrinterAdapter:                            # the interface your code expects", "    def __init__(self, legacy): self.legacy = legacy", "    def print(self, text): return self.legacy.print_text(text)"])+'<p>You cannot change the legacy class, so translate at the boundary. The rest of your code only sees <code>print()</code>.</p>'],
-  ["Telling the lookalikes apart",
-    table(["Pattern","Interface compared with the wrapped object","Intent"],[
-      ["Adapter","Different","Make it fit"],
-      ["Decorator","Same","Add behavior"],
-      ["Proxy","Same","Control access"],
-      ["Facade","New, simpler","Hide complexity"]
-    ])],
-  ["Say it",
-    ul(["&ldquo;Adapter changes the interface, decorator adds behavior, proxy controls access, facade simplifies.&rdquo;","&ldquo;Composite when the data is a tree and callers should not care whether it is one item or many.&rdquo;"])]
-]],
-
-["sd-l-behavioral","Behavioral patterns","Strategy, Observer, State, Command, Template, Chain, Iterator and more","observer",[
-  ["At a glance",
-    table(["Pattern","Use when","Idea","Example"],[
-      ["Strategy","Swap an algorithm at runtime","Interface + interchangeable classes, injected","Peak versus normal pricing"],
-      ["Observer","One change, many listeners","Subject keeps a list and notifies","Order placed: email, metrics, audit"],
-      ["State","Behavior depends on status","One class per state, context delegates","Vending machine, order status, traffic light"],
-      ["Command","Undo, redo, queue, log actions","Action becomes an object with <code>do</code> and <code>undo</code>","Text editor, task queue"],
-      ["Template Method","Same steps, a few differ","Base class defines the skeleton; subclasses fill steps","Data import: read, parse, save"],
-      ["Chain of Responsibility","Pass a request along until handled","Each handler decides or passes on","Support levels, ATM notes, middleware"],
-      ["Iterator","Walk a collection without exposing it","<code>__iter__</code> and <code>__next__</code> or a generator","Paging through results"],
-      ["Mediator","Many objects talk to each other","One hub; others only know the hub","Chat room, air traffic control"],
-      ["Memento","Save and restore state","Snapshot object","Editor undo snapshots"],
-      ["Visitor","New operations on a stable class tree","Operation lives outside, each node accepts it","Compiler passes over a syntax tree"]
-    ])],
-  ["Strategy",
-    codeBlk(["class Regular:", "    def price(self, km): return km * 10", "", "class Peak:", "    def price(self, km): return km * 10 * 1.5", "", "class Ride:", "    def __init__(self, pricing): self.pricing = pricing    # injected behavior", "    def fare(self, km): return self.pricing.price(km)", "", "# Ride(Peak()).fare(4) -> 60.0 ; swap the strategy at runtime, no if/else"])+'<p>The <code>if peak: &hellip; else: &hellip;</code> disappears. A weekend or surge price is one new class.</p>'],
-  ["Observer",
-    vis("observer")+codeBlk(["class Subject:", "    def __init__(self): self._observers = []", "    def subscribe(self, fn): self._observers.append(fn)", "    def unsubscribe(self, fn): self._observers.remove(fn)", "    def publish(self, event):", "        for fn in list(self._observers):         # copy: observers may unsubscribe", "            fn(event)", "", "# orders = Subject(); orders.subscribe(send_email); orders.publish({\"id\": 7})"])+'<p>Iterate a <em>copy</em> of the list, because a listener may unsubscribe while being called. For async, put events on a queue instead.</p>'],
-  ["Command",
-    codeBlk(["class Editor:", "    def __init__(self): self.text, self.history = \"\", []", "    def run(self, cmd):", "        cmd.do(self); self.history.append(cmd)", "    def undo(self):", "        if self.history: self.history.pop().undo(self)", "", "class Append:                                    # a command = action + its undo", "    def __init__(self, s): self.s = s", "    def do(self, ed):   ed.text += self.s", "    def undo(self, ed): ed.text = ed.text[:-len(self.s)]"])+'<p>The history list is the undo stack. For redo, keep a second stack.</p>'],
-  ["State versus Strategy",
-    table(["","Strategy","State"],[
-      ["Who chooses","The caller, from outside","The object itself, on events"],
-      ["Changes over time","Rarely","Constantly, by transitions"],
-      ["Classes know each other","No","Yes: each state names the next"]
-    ])],
-  ["Say it",
-    ul(["&ldquo;Strategy removes type checks; State models a lifecycle; Observer decouples publisher from subscribers.&rdquo;","&ldquo;Command makes an action an object, so it can be undone, queued or logged.&rdquo;"])]
-]],
-
-["sd-l-concurrency","Concurrency in class design","races, locks, deadlock, producer and consumer","threads",[
-  ["The words",
-    table(["Term","Meaning","Fix"],[
-      ["Race condition","Result depends on thread timing (<code>count += 1</code> is read, add, write)","Lock, atomic type, or avoid shared state"],
-      ["Deadlock","A holds X wants Y; B holds Y wants X","Always take locks in the same order; use timeouts"],
-      ["Starvation","One thread never gets a turn","Fair locks, bounded queues"],
-      ["Thread-safe","Safe if called from many threads","Immutable data, locks, thread-safe collections"],
-      ["Semaphore","Allows N holders","Limit connections or concurrent jobs"],
-      ["Reader-writer lock","Many readers or one writer","Read-heavy shared data"]
-    ])],
-  ["When it matters in LLD",
-    ul(["Two cars choose the same parking spot.","Two users buy the last seat or the last item.","Two withdrawals read the same balance.","A cache evicts while another thread reads."])],
-  ["Pattern: lock the critical section, keep it small",
-    ul(["Take the lock, check, change, release. Never hold it during a slow call (network, disk).","Prefer immutable objects and passing messages over sharing and locking.","For cross-process or multi-machine safety a lock in memory is not enough: use a database transaction, a conditional update, or a distributed lock."])],
-  ["Producer and consumer (bounded queue)",
-    codeBlk(["import queue, threading", "", "buf = queue.Queue(maxsize=100)                   # bounded, thread-safe buffer", "", "def producer(items):", "    for x in items:", "        buf.put(x)                               # blocks when full (back pressure)", "    buf.put(None)                                # poison pill: tell consumer to stop", "", "def consumer(handle):", "    while (x := buf.get()) is not None:          # blocks when empty", "        handle(x)", "", "lock = threading.Lock()", "count = 0", "def increment():", "    global count", "    with lock:                                   # read-modify-write must be atomic", "        count += 1"])+'<p>A full queue slows the producer down (back pressure). The <code>None</code> poison pill ends the consumer cleanly.</p>'],
-  ["Python note",
-    ul(["The GIL stops two threads running Python bytecode at once, but <code>count += 1</code> is still not atomic. Use a lock.","Threads help with waiting (I/O); for CPU-heavy work use processes.","Use <code>queue.Queue</code>, <code>threading.Lock</code>, <code>concurrent.futures.ThreadPoolExecutor</code>."])],
-  ["Say it",
-    ul(["&ldquo;Shared mutable state needs a lock around check-and-change; keep it short and ordered to avoid deadlock.&rdquo;","&ldquo;A bounded queue between producer and consumer gives back pressure.&rdquo;","&ldquo;Across machines I would use a transaction or conditional write, not an in-memory lock.&rdquo;"])]
-]]
-);
-DOCS.push(
-["sd-l-parking","LLD: parking lot","classic first LLD question","lot",[
-  ["1 Requirements",
-    REQ(["Several spot sizes (small, medium, large); a vehicle takes the smallest free spot that fits.","Park returns a ticket; unpark takes the ticket and returns the fee.","Fee by time (hourly, rounded up)."],
-        ["Two cars must never get the same spot.","Pricing rules can change without touching the lot code."])],
-  ["2 Classes",
-    table(["Class","Holds","Does"],[
-      ["<code>Vehicle</code>","plate, size","&mdash;"],
-      ["<code>Spot</code>","id, size, vehicle","<code>fits(vehicle)</code>"],
-      ["<code>Ticket</code>","id, spot, vehicle, entry time","&mdash;"],
-      ["<code>HourlyPricing</code> (a strategy)","rate","<code>fee(seconds)</code>"],
-      ["<code>ParkingLot</code>","spots, tickets, pricing, lock","<code>park()</code>, <code>unpark()</code>"]
-    ])],
-  ["3 Code",codeBlk(["import math, threading, time", "from enum import IntEnum", "", "class Size(IntEnum):", "    SMALL = 1; MEDIUM = 2; LARGE = 3", "", "class Vehicle:", "    def __init__(self, plate, size): self.plate, self.size = plate, size", "", "class Spot:", "    def __init__(self, spot_id, size):", "        self.id, self.size, self.vehicle = spot_id, size, None", "    def fits(self, v): return self.vehicle is None and self.size >= v.size", "", "class Ticket:", "    def __init__(self, tid, spot, vehicle):", "        self.id, self.spot, self.vehicle, self.entry = tid, spot, vehicle, time.time()", "", "class HourlyPricing:                             # strategy: swap for weekend, EV...", "    def __init__(self, rate): self.rate = rate", "    def fee(self, seconds): return max(1, math.ceil(seconds / 3600)) * self.rate", "", "class ParkingLot:", "    def __init__(self, spots, pricing):", "        self.spots, self.pricing = spots, pricing", "        self.tickets, self.lock, self._next = {}, threading.Lock(), 1", "", "    def park(self, v):", "        with self.lock:                          # two cars must not get one spot", "            fits = [s for s in self.spots if s.fits(v)]", "            if not fits: raise RuntimeError(\"lot full\")", "            spot = min(fits, key=lambda s: s.size)      # smallest spot that fits", "            spot.vehicle = v", "            t = Ticket(self._next, spot, v); self._next += 1", "            self.tickets[t.id] = t", "            return t", "", "    def unpark(self, ticket_id, now=None):", "        with self.lock:", "            t = self.tickets.pop(ticket_id)      # KeyError = invalid or reused ticket", "            t.spot.vehicle = None", "            return self.pricing.fee((now or time.time()) - t.entry)"])],
-  ["4 Patterns used",
-    ul(["<b>Strategy</b>: pricing is injected; add weekend or EV pricing as a new class.","<b>Lock</b>: <code>park</code> checks and assigns inside one critical section.","Enum <code>Size</code> with ordering gives &ldquo;fits&rdquo; as a simple comparison."])],
-  ["5 Edge cases and extensions",
-    ul(["Lot full: raise or return a clear error.","Lost or reused ticket: <code>pop</code> fails on the second use.","Many floors or gates: group spots by floor; keep a free-spot set per size to avoid scanning (O(1) park).","Reservations, EV chargers, handicapped spots: extra spot types and a filter.","Persist tickets in a database; payments as a separate service."])],
-  ["Say it",
-    ul(["&ldquo;Vehicle, Spot, Ticket, ParkingLot, with pricing as an injected strategy.&rdquo;","&ldquo;Smallest fitting spot, assigned under a lock, so two cars never share one.&rdquo;","&ldquo;To scale I keep free spots per size in a set.&rdquo;"])]
-]],
-
-["sd-l-elevator","LLD: elevator system","state, scheduling and dispatch","elev",[
-  ["1 Requirements",
-    REQ(["N elevators, F floors; hall buttons (up, down) and cabin buttons (floor).","Each car moves, opens its doors, and serves stops in a sensible order.","A controller picks which car answers a hall call."],
-        ["Few direction changes (do not zig-zag).","Add a new scheduling rule without rewriting the cars."])],
-  ["2 Classes",
-    table(["Class","Holds","Does"],[
-      ["<code>Elevator</code>","floor, direction (up, down, idle), set of stops","<code>add_stop()</code>, <code>step()</code>"],
-      ["<code>Controller</code>","list of elevators","<code>request(floor, direction)</code> picks a car"],
-      ["Request","floor, direction","&mdash;"]
-    ])],
-  ["3 Code",codeBlk(["class Elevator:", "    def __init__(self, eid):", "        self.id, self.floor, self.dir, self.stops = eid, 0, 0, set()   # dir: 1 up, -1 down, 0 idle", "", "    def add_stop(self, floor): self.stops.add(floor)", "", "    def step(self):                              # one tick = move one floor", "        self.stops.discard(self.floor)           # doors open for this floor", "        if not self.stops:", "            self.dir = 0; return", "        ahead = [f for f in self.stops if (f - self.floor) * self.dir > 0]", "        if not ahead:                            # nothing ahead: turn toward nearest", "            nearest = min(self.stops, key=lambda f: abs(f - self.floor))", "            self.dir = 1 if nearest > self.floor else -1", "        self.floor += self.dir                   # keeps going until stops run out (SCAN)", "", "class Controller:", "    def __init__(self, n): self.cars = [Elevator(i) for i in range(n)]", "", "    def request(self, floor, direction):         # hall button press", "        def cost(e):", "            dist = abs(e.floor - floor)", "            on_the_way = e.dir == 0 or (e.dir == direction and (floor - e.floor) * e.dir >= 0)", "            return dist if on_the_way else dist + 100", "        car = min(self.cars, key=cost)", "        car.add_stop(floor)", "        return car.id"])],
-  ["4 Algorithm in words",
-    ul(["<b>SCAN (the &ldquo;elevator algorithm&rdquo;)</b>: keep going in the current direction, serving stops on the way, reverse only when nothing is ahead.","<b>Dispatch</b>: cost = distance, plus a big penalty if the car is moving away or in the wrong direction; choose the cheapest.","Idle cars take the nearest request."])],
-  ["5 Patterns used",
-    ul(["<b>Strategy</b>: the dispatch rule (<code>cost</code>) is swappable (nearest car, zoning, least loaded).","<b>State</b>: moving up, moving down, idle, doors open (here a direction field; use state classes if behavior grows).","<b>Observer</b>: floor displays subscribe to a car&rsquo;s position."])],
-  ["6 Edge cases and extensions",
-    ul(["Overload and emergency stop: reject stops when full; a stop-all command.","Maintenance mode: the controller skips that car.","Peak hours: park idle cars at the lobby; zone cars to floor ranges.","Concurrency: one thread per car; requests arrive on a thread-safe queue."])],
-  ["Say it",
-    ul(["&ldquo;Elevator holds a set of stops and a direction; each step moves one floor and serves stops on the way (SCAN).&rdquo;","&ldquo;Controller dispatches by cost, with the rule swappable as a strategy.&rdquo;"])]
-]],
-
-["sd-l-vending","LLD: vending machine","State pattern in action","state",[
-  ["1 Requirements",
-    REQ(["Insert money, choose an item, get the item and change.","Refuse when money is short or the item is sold out.","Operator can restock."],
-        ["Adding a state (maintenance, out of order) should not mean editing every method."])],
-  ["2 Animation: the states",vis("state")],
-  ["3 Classes",
-    table(["Class","Holds","Does"],[
-      ["<code>VendingMachine</code> (context)","stock, prices, balance, current state","delegates <code>insert</code> and <code>select</code> to the state"],
-      ["<code>Idle</code> (state)","&mdash;","insert &rarr; go to HasMoney; select &rarr; &ldquo;insert money first&rdquo;"],
-      ["<code>HasMoney</code> (state)","&mdash;","insert adds; select checks stock and price, dispenses, returns to Idle"]
-    ])],
-  ["4 Code",codeBlk(["class Idle:", "    def insert(self, m, cents):", "        m.balance += cents; m.state = HasMoney(); return \"ok\"", "    def select(self, m, item):", "        return \"insert money first\"", "", "class HasMoney:", "    def insert(self, m, cents):", "        m.balance += cents; return \"ok\"", "    def select(self, m, item):", "        if m.stock.get(item, 0) == 0: return \"sold out\"", "        price = m.prices[item]", "        if m.balance < price: return \"need %d more\" % (price - m.balance)", "        m.stock[item] -= 1", "        change, m.balance, m.state = m.balance - price, 0, Idle()", "        return \"dispensed %s, change %d\" % (item, change)", "", "class VendingMachine:", "    def __init__(self, stock, prices):", "        self.stock, self.prices, self.balance, self.state = stock, prices, 0, Idle()", "    def insert(self, cents): return self.state.insert(self, cents)   # delegate", "    def select(self, item):  return self.state.select(self, item)"])+'<p>Each state decides what an action means. No <code>if state == &hellip;</code> anywhere in the machine.</p>'],
-  ["5 Edge cases and extensions",
-    ul(["Exact change, refunds, cancel button: a <code>cancel</code> method on each state.","Money in integer cents (never floats).","Sold out: check before taking the money, or refund.","Add <code>OutOfOrder</code> as one new class; existing states stay untouched.","Payment methods (cash, card) as a strategy."])],
-  ["Say it",
-    ul(["&ldquo;State pattern: the machine delegates to a current state object; states transition by replacing it.&rdquo;","&ldquo;Adding a state is adding a class, not editing conditionals.&rdquo;"])]
-]],
-
-["sd-l-lru","LLD: LRU cache","hash map + doubly linked list, O(1) get and put","lrulist",[
-  ["1 Requirements",
-    REQ(["<code>get(key)</code> and <code>put(key, value)</code>, both O(1).","Fixed capacity; evict the <b>least recently used</b> entry when full.","Reading a key makes it most recent."],
-        ["Thread-safe if shared."])],
-  ["2 Idea",
-    ul(["<b>Hash map</b> from key to node: find any entry in O(1).","<b>Doubly linked list</b> ordered by recency: front = newest, back = oldest. Move to front or remove from the back in O(1) because we hold the node.","<b>Sentinel</b> head and tail nodes remove all the empty and one-element special cases."])],
-  ["3 Animation",vis("lrulist")],
-  ["4 Code",codeBlk(["class Node:", "    def __init__(self, k=None, v=None):", "        self.k, self.v, self.prev, self.next = k, v, None, None", "", "class LRUCache:", "    def __init__(self, capacity):", "        self.cap, self.map = capacity, {}", "        self.head, self.tail = Node(), Node()    # sentinels: no edge cases", "        self.head.next, self.tail.prev = self.tail, self.head", "", "    def _unlink(self, n):", "        n.prev.next, n.next.prev = n.next, n.prev", "", "    def _push_front(self, n):                    # front = most recently used", "        n.next, n.prev = self.head.next, self.head", "        self.head.next.prev = n", "        self.head.next = n", "", "    def get(self, k):", "        if k not in self.map: return -1", "        n = self.map[k]", "        self._unlink(n); self._push_front(n)", "        return n.v", "", "    def put(self, k, v):", "        if k in self.map:", "            n = self.map[k]; n.v = v", "            self._unlink(n)", "        else:", "            if len(self.map) == self.cap:", "                lru = self.tail.prev             # least recently used", "                self._unlink(lru); del self.map[lru.k]", "            n = self.map[k] = Node(k, v)", "        self._push_front(n)"])],
-  ["5 Edge cases and extensions",
-    ul(["Capacity 0 or 1; updating an existing key (does not grow the cache).","Thread safety: wrap <code>get</code> and <code>put</code> in one lock (get also mutates the list).","TTL expiry: store a timestamp; drop on read or with a sweep.","Other policies (LFU, FIFO): make the eviction policy a strategy.","Python shortcut: <code>collections.OrderedDict</code> with <code>move_to_end</code> and <code>popitem(last=False)</code>; say you know it, but write the list in an interview."])],
-  ["Say it",
-    ul(["&ldquo;A hash map for lookup plus a doubly linked list for recency; both operations are O(1).&rdquo;","&ldquo;Sentinel nodes avoid edge cases; one lock makes it thread-safe.&rdquo;"])]
-]],
-
-["sd-l-atm","LLD: ATM","Chain of Responsibility, plan then commit","chain",[
-  ["1 Requirements",
-    REQ(["Check the PIN, withdraw an amount in notes (100, 50, 20), debit the account.","Dispense using the largest notes first; fail if the exact amount cannot be made.","Track cash left in the machine."],
-        ["Never debit money without dispensing it, or dispense without debiting.","Add a new denomination without rewriting the logic."])],
-  ["2 Classes",
-    table(["Class","Holds","Does"],[
-      ["<code>Atm</code>","dispenser chain, bank","<code>withdraw(account, pin, amount)</code>"],
-      ["<code>Dispenser</code> (chain link)","denomination, count, next","<code>plan()</code> decides notes, <code>commit()</code> removes them"],
-      ["Bank (interface)","&mdash;","<code>check_pin</code>, <code>debit</code>"]
-    ])],
-  ["3 Animation",vis("chain")],
-  ["4 Code",codeBlk(["class Dispenser:                                 # chain: 100 -> 50 -> 20", "    def __init__(self, denom, count, nxt=None):", "        self.denom, self.count, self.nxt = denom, count, nxt", "", "    def plan(self, amount, out):                 # decide, do not change stock yet", "        n = min(amount // self.denom, self.count)", "        if n: out[self.denom] = n", "        amount -= n * self.denom", "        return self.nxt.plan(amount, out) if self.nxt else amount", "", "    def commit(self, out):", "        self.count -= out.get(self.denom, 0)", "        if self.nxt: self.nxt.commit(out)", "", "class Atm:", "    def __init__(self, chain, bank):             # bank: object with check_pin, debit", "        self.chain, self.bank = chain, bank", "", "    def withdraw(self, account, pin, amount):", "        if not self.bank.check_pin(account, pin): raise PermissionError(\"bad pin\")", "        notes = {}", "        if self.chain.plan(amount, notes) != 0:", "            raise ValueError(\"cannot dispense that amount\")", "        self.bank.debit(account, amount)         # fails if balance too low", "        self.chain.commit(notes)                 # only now touch the cash", "        return notes"])+'<p>Order matters: <b>plan</b> the notes (no change), <b>debit</b> the account, then <b>commit</b> the cash. A failure early on leaves everything untouched.</p>'],
-  ["5 Edge cases and extensions",
-    ul(["Amount not payable with the notes left: report it, do not debit.","Card state: idle, card inserted, authenticated (a State machine); lock the card after 3 wrong PINs.","Daily limit and fraud checks as extra steps before the debit.","Concurrency: the bank&rsquo;s debit must be atomic (a conditional update); the ATM serves one customer at a time.","Greedy works for 100/50/20; unusual note sets may need dynamic programming."])],
-  ["Say it",
-    ul(["&ldquo;A chain of dispensers, largest note first; plan, then debit, then commit.&rdquo;","&ldquo;Bank is an interface so it is easy to fake in tests.&rdquo;"])]
-]],
-
-["sd-l-tictactoe","LLD: tic-tac-toe","O(1) win check, extends to N&times;N","ttt",[
-  ["1 Requirements",
-    REQ(["Two players alternate on an N&times;N board; three-in-a-row (N in a row) wins.","Reject moves on a taken cell or after the game is over.","Detect a draw."],
-        ["Win check should not scan the board every move."])],
-  ["2 Idea",
-    ul(["Keep a counter per row, per column and for both diagonals.","Player 1 adds +1, player 2 adds &minus;1 to the counters their cell touches.","If any counter reaches &plusmn;N, that player has N in a line. That is O(1) per move."])],
-  ["3 Animation",vis("ttt")],
-  ["4 Code",codeBlk(["class TicTacToe:", "    def __init__(self, n=3):", "        self.n = n", "        self.rows, self.cols = [0] * n, [0] * n", "        self.diag = self.anti = 0", "        self.turn, self.winner, self.moves, self.taken = 1, 0, 0, set()", "", "    def move(self, r, c):", "        if self.winner or (r, c) in self.taken: raise ValueError(\"invalid move\")", "        self.taken.add((r, c)); self.moves += 1", "        d = 1 if self.turn == 1 else -1          # player 1 = +1, player 2 = -1", "        self.rows[r] += d; self.cols[c] += d", "        if r == c: self.diag += d", "        if r + c == self.n - 1: self.anti += d", "        if self.n in (abs(self.rows[r]), abs(self.cols[c]),", "                      abs(self.diag), abs(self.anti)):", "            self.winner = self.turn              # O(1) check, no board scan", "        self.turn = 2 if self.turn == 1 else 1", "        return self.winner", "", "    def is_draw(self): return not self.winner and self.moves == self.n * self.n"])],
-  ["5 Edge cases and extensions",
-    ul(["Out-of-range coordinates: validate and raise.","Draw: <code>moves == N*N</code> with no winner.","Undo: keep a move stack (Command pattern) and reverse the counters.","Computer opponent: minimax (3&times;3) or a heuristic; the player is a strategy.","UI separate from rules: the board class has no printing."])],
-  ["Say it",
-    ul(["&ldquo;Counters per row, column and diagonal; win when one reaches N in magnitude.&rdquo;","&ldquo;Constant work per move, and it generalizes to any board size.&rdquo;"])]
-]],
-
-["sd-l-splitwise","LLD: expense sharing (Splitwise)","ledger, splits, settling up","ledger",[
-  ["1 Requirements",
-    REQ(["Add an expense: who paid, how much, who shares it (equal, exact amounts, or percentages).","Show each person&rsquo;s balance.","Settle up with as few payments as practical."],
-        ["Money must be exact: no lost cents.","Adding a split type should not change the ledger."])],
-  ["2 Classes",
-    table(["Class","Holds","Does"],[
-      ["<code>Ledger</code>","net balance per person in cents","<code>add_expense()</code>, <code>settle_up()</code>"],
-      ["Split strategy (equal, exact, percent)","&mdash;","returns an amount per person"],
-      ["Expense (optional record)","payer, total, shares, date","for history and audit"]
-    ])],
-  ["3 Animation",vis("ledger")],
-  ["4 Code",codeBlk(["from collections import defaultdict", "", "class Ledger:", "    def __init__(self): self.net = defaultdict(int)   # cents; + is owed to them", "", "    def add_expense(self, payer, cents, people):      # equal split, no lost cents", "        base, extra = divmod(cents, len(people))", "        for i, p in enumerate(people):", "            self.net[p] -= base + (1 if i < extra else 0)", "        self.net[payer] += cents", "", "    def settle_up(self):                              # fewest-ish transfers", "        cred = sorted(([v, p] for p, v in self.net.items() if v > 0), reverse=True)", "        debt = sorted(([-v, p] for p, v in self.net.items() if v < 0), reverse=True)", "        out, i, j = [], 0, 0", "        while i < len(debt) and j < len(cred):", "            pay = min(debt[i][0], cred[j][0])", "            out.append((debt[i][1], cred[j][1], pay))   # (from, to, cents)", "            debt[i][0] -= pay; cred[j][0] -= pay", "            if debt[i][0] == 0: i += 1", "            if cred[j][0] == 0: j += 1", "        return out"])+'<p>Balances: positive means others owe them; negative means they owe. They always sum to zero. <code>divmod</code> hands the leftover cents to the first few people, so shares add up exactly.</p>'],
-  ["5 Edge cases and extensions",
-    ul(["Never use floats for money: integer cents.","Rounding: spread the remainder (as above) so the total is exact.","Groups: one ledger per group; a person-to-person balance matrix if the app needs it.","Settle-up algorithm: match the biggest debtor with the biggest creditor; it is simple and good enough. The true minimum is NP-hard, so say &ldquo;at most N&minus;1 payments&rdquo;.","Currencies, recurring expenses, deleting an expense (reverse its entries)."])],
-  ["Say it",
-    ul(["&ldquo;Keep one net balance per person in cents; positive means owed, and they sum to zero.&rdquo;","&ldquo;Split types are strategies; settling matches biggest debtor with biggest creditor.&rdquo;"])]
-]],
-
-["sd-l-logger","LLD: logging library","levels, handlers, a registry","logs",[
-  ["1 Requirements",
-    REQ(["Log levels: DEBUG, INFO, WARN, ERROR; messages below the threshold are dropped.","Send lines to one or more destinations (console, file, memory).","Get a named logger from anywhere."],
-        ["Cheap when disabled.","Add a destination without changing the logger."])],
-  ["2 Classes",
-    table(["Class","Holds","Does"],[
-      ["<code>Level</code> (enum)","ordered numbers","compare with <code>&lt;</code>"],
-      ["<code>Handler</code> (interface)","own minimum level","<code>emit(line)</code>"],
-      ["<code>ConsoleHandler</code>, <code>MemoryHandler</code>","&mdash;","where lines go"],
-      ["<code>Logger</code>","name, level, handlers","<code>log()</code>, <code>info()</code>, <code>error()</code>; registry by name"]
-    ])],
-  ["3 Animation",vis("logs")],
-  ["4 Code",codeBlk(["from enum import IntEnum", "", "class Level(IntEnum):", "    DEBUG = 10; INFO = 20; WARN = 30; ERROR = 40", "", "class Handler:                                   # strategy: where lines go", "    def __init__(self, level=Level.DEBUG): self.level = level", "    def emit(self, line): raise NotImplementedError", "", "class ConsoleHandler(Handler):", "    def emit(self, line): print(line)", "", "class MemoryHandler(Handler):", "    def __init__(self, level=Level.DEBUG): super().__init__(level); self.lines = []", "    def emit(self, line): self.lines.append(line)", "", "class Logger:", "    _registry = {}                               # one logger per name", "", "    @classmethod", "    def get(cls, name):", "        if name not in cls._registry: cls._registry[name] = Logger(name)", "        return cls._registry[name]", "", "    def __init__(self, name):", "        self.name, self.level, self.handlers = name, Level.INFO, []", "", "    def log(self, level, msg):", "        if level < self.level: return            # cheap filter first", "        line = \"%s %s: %s\" % (level.name, self.name, msg)", "        for h in self.handlers:", "            if level >= h.level: h.emit(line)", "", "    def info(self, msg):  self.log(Level.INFO, msg)", "    def error(self, msg): self.log(Level.ERROR, msg)"])],
-  ["5 Patterns used",
-    ul(["<b>Strategy / Observer</b>: handlers are interchangeable destinations that every line is sent to.","<b>Registry (a kind of singleton)</b>: <code>Logger.get(name)</code> returns the same instance.","<b>Chain</b> (optional): logger &rarr; parent logger, as in real libraries."])],
-  ["6 Edge cases and extensions",
-    ul(["Thread safety: lock inside file handlers so lines do not interleave.","Async logging: handler puts lines on a queue; a background thread writes (do not block the request).","Formatters (JSON, timestamps) as another strategy.","File rotation by size or day; lazy message formatting to skip work when disabled."])],
-  ["Say it",
-    ul(["&ldquo;Logger filters by level, then hands the line to each handler; handlers are strategies.&rdquo;","&ldquo;A registry gives one logger per name; async handlers keep logging off the hot path.&rdquo;"])]
-]]
-);
 
 var LANGS=[["python","Python"],["java","Java"],["scala","Scala"],["go","Go"],["cpp","C++"]];
 var CGROUPS=[
@@ -6575,7 +5532,7 @@ var LGROUPS=[
 ];
 var SUGGEST=["concurrency vs parallelism","binary search","reverse a string","hash map","sort by key","itertools","functools","lru_cache","closure","decorator","generator","lambda","try catch","bfs","heap","two pointers","type check"];
 var TABINTRO={
-  dsa:["Which technique fits?","Every data structure and algorithm as an animated diagram, with what it can do and what it costs. Not sure where to start? Open <a href=\"#sd-al-pick\">Pick the technique</a>: the clue in the problem points to the tool.",["binary search","sliding window","dynamic programming","topological sort","dijkstra","heap","trie","union find","monotonic stack","backtracking","prefix sums"]],
+  dsa:["Which technique fits?","Short pages with animations. Not sure where to start? Open <a href=\"#sd-al-pick\">Pick the technique</a>: the clue in the problem points to the tool.",["binary search","sliding window","dynamic programming","topological sort","dijkstra","heap","trie","union find","monotonic stack","backtracking","prefix sums"]],
   design:["How do you want to design it?","Short pages with animations. Start with the approach, then the building blocks, then full designs.",["load balancer","cache","CDN","rate limit","CAP theorem","sharding","queue","gRPC","JWT","retries","URL shortener","news feed","chat"]],
   lld:["Design the classes","The approach and principles, the patterns you will name, concurrency, then the classic class-design problems with code.",["SOLID","strategy","observer","factory","singleton","threads vs async","race condition","deadlock","parking lot","LRU cache","elevator"]]
 };
@@ -8898,6 +7855,1586 @@ VIS.kvw=function(){
   ],2.8,240,"A write goes to three replicas, succeeds when two answer, and is handed to the third when it returns");
 };
 
+// Data structures & algorithms: the same short page shape as System design.
+function py(s){return codeBlk(s.split("\n"))}
+
+DOCS.push(
+sp("sd-al-pick","Algorithms: pick the technique","the clue in the problem points to the technique","",
+  "Read the problem for its clue, and the input size for the speed you need.",[
+  ["Clue to technique",
+    table(["If the problem says","Reach for","Cost"],[
+      ["Sorted array; find a value or a boundary","<b>Binary search</b>","O(log n)"],
+      ["Smallest X that works, and bigger X still works","<b>Binary search on the answer</b>","O(n log range)"],
+      ["Pair with a target sum in a sorted array","<b>Two pointers</b>","O(n)"],
+      ["Longest or shortest contiguous run","<b>Sliding window</b>","O(n)"],
+      ["Many range sums","<b>Prefix sums</b>","O(1) each"],
+      ["Next greater or smaller element","<b>Monotonic stack</b>","O(n)"],
+      ["Top k, k-th largest, running median","<b>Heap</b>","O(n log k)"],
+      ["Prefix lookup, autocomplete","<b>Trie</b>","O(word length)"],
+      ["Fewest steps, no weights","<b>BFS</b>","O(V + E)"],
+      ["Cheapest path, weights &ge; 0","<b>Dijkstra</b>","O((V + E) log V)"],
+      ["Tasks with dependencies","<b>Topological sort</b>","O(V + E)"],
+      ["Groups that keep merging","<b>Union-find</b>","about O(1) each"],
+      ["Intervals: merge, rooms, schedule","<b>Sort, then greedy</b>","O(n log n)"],
+      ["Count the ways, min or max cost","<b>Dynamic programming</b>","states &times; work"],
+      ["All combinations or board fills","<b>Backtracking</b>","exponential"]
+    ])],
+  ["Size to speed",
+    table(["n up to","Aim for"],[
+      ["12","O(n!): permutations"],
+      ["25","O(2&#8319;): subsets, bitmask DP"],
+      ["500","O(n&sup3;): triple loop, interval DP"],
+      ["5,000","O(n&sup2;): double loop, 2-D DP"],
+      ["1,000,000","O(n log n) or O(n): sort, heap, hash map"],
+      ["1,000,000,000 and up","O(log n) or O(1): binary search, math"]
+    ])],
+  sayIt("Brute force first, with its cost. Then I name the repeated work and pick the structure that removes it.")
+]),
+
+sp("sd-ds-linear","Arrays, lists, stacks, queues","index vs insert, pointers, LIFO, FIFO","dslist",
+  "Four ways to keep items in a line. They differ in where adding and removing is cheap.",[
+  ["Animation: array",vis("dsarray")],
+  ["Animation: linked list",vis("dslist")],
+  ["Animation: stack",vis("dsstack")],
+  ["Animation: queue",vis("dsqueue")],
+  ["Which one",
+    table(["Structure","Cheap, O(1)","Slow, O(n)","Use it for"],[
+      ["<b>Array</b> (Python list)","index, add or remove at the end","insert in the middle or front, search","the default; sorting; binary search"],
+      ["<b>Linked list</b>","insert or delete at a node you hold","index, search","LRU cache, splicing"],
+      ["<b>Stack</b>","push, pop, peek on top","search","undo, DFS, matching brackets"],
+      ["<b>Queue</b>","add at the back, take from the front","search","BFS, job queues, buffering"],
+      ["<b>Deque</b>","add and remove at both ends","index in the middle","sliding window maximum"]
+    ])],
+  ["In Python",
+    py(`from collections import deque
+
+a = [1, 2, 3]
+a.append(4)          # O(1): add at the end
+a.insert(1, 9)       # O(n): everything after index 1 shifts
+a.pop()              # O(1): remove the end
+a.pop(0)             # O(n): avoid; use a deque
+
+stack = [1, 2]
+top = stack[-1]      # peek
+stack.pop()          # LIFO
+
+q = deque(["A", "B"])
+q.append("C")        # join at the back
+q.popleft()          # leave from the front, O(1)`)],
+  sayIt("Arrays win on reads. A linked list only wins when I already hold the node. In Python a list is my stack and a deque is my queue.")
+]),
+
+sp("sd-ds-hash","Hash maps & sets","buckets, collisions, resize, what to key on","dshash",
+  "A hash map turns a key into a slot number, so a lookup takes one step on average. The keys have no order.",[
+  ["Animation",vis("dshash")],
+  ["How it works",
+    ul(["<b>Hash</b> the key, take it modulo the number of slots, go there.",
+        "<b>Collision</b> (two keys, one slot): keep a small list per slot, or probe the next free slot. Python probes.",
+        "<b>Resize</b>: at about two-thirds full, double the table. Averaged over all inserts it is still O(1).",
+        "Keys must not change: numbers, strings, tuples. A list cannot be a key."])],
+  ["Use it to",
+    table(["Job","How"],[
+      ["Count","<code>Counter</code>, or <code>m[k] = m.get(k, 0) + 1</code>"],
+      ["Group","the key is what items share, such as a sorted word for anagrams"],
+      ["Remove duplicates, test membership","a <b>set</b>: a hash map with keys only"],
+      ["Two-sum","store what you have seen and look up the missing half: O(n), not O(n&sup2;)"],
+      ["Min, max, ranges","<b>not</b> a hash map; use a heap or an ordered tree"]
+    ])],
+  ["In Python",
+    py(`from collections import Counter, defaultdict
+
+m = {"cat": 1}
+m.get("dog", 0)              # 0: get with a default
+"cat" in m                   # True, O(1) average
+
+count = Counter("banana")    # a: 3, n: 2, b: 1
+
+groups = defaultdict(list)
+for w in ["eat", "tea", "tan"]:
+    groups["".join(sorted(w))].append(w)    # group anagrams
+
+def two_sum(nums, target):
+    seen = {}
+    for i, x in enumerate(nums):
+        if target - x in seen:
+            return seen[target - x], i
+        seen[x] = i`)],
+  sayIt("A hash map gives up ordering for O(1) average lookups. I reach for it to count, group, remove duplicates or find a complement.")
+]),
+
+sp("sd-ds-heap","Heaps & priority queues","min-heap, sift up and down, top k, running median, scheduling","dsheappush",
+  "A heap keeps the smallest (or largest) item on top. It does not keep the rest sorted.",[
+  ["Animation: push",vis("dsheappush")],
+  ["Animation: pop",vis("dsheappop")],
+  ["Animation: top k with a size-k heap",vis("altopk")],
+  ["Animation: running median with two heaps",vis("almed")],
+  ["Costs",
+    table(["Operation","Cost"],[
+      ["Look at the top","O(1)"],
+      ["Push or pop","O(log n)"],
+      ["Build from a list (heapify)","O(n)"],
+      ["Find or delete some other item","O(n); mark it and skip it later instead"]
+    ])+'<p>It is a tree stored in an array: the children of <code>i</code> are <code>2i+1</code> and <code>2i+2</code>, and its parent is <code>(i-1)//2</code>.</p>'],
+  ["Where it shows up",
+    table(["Problem","The heap holds"],[
+      ["Top k largest, k-th largest","a min-heap of size k: O(n log k)"],
+      ["K closest points","a max-heap of size k, by distance"],
+      ["Merge k sorted lists","the next item of each list"],
+      ["Running median","a max-heap of the low half and a min-heap of the high half"],
+      ["Meeting rooms, schedulers, retry timers","end times or due times; the soonest is on top"],
+      ["Dijkstra, Prim","(cost, node): expand the cheapest next"]
+    ])+'<p>Need everything in order once? Just sort. Need only the k-th, with all data in memory? Quickselect is O(n) on average.</p>'],
+  ["In Python",
+    py(`import heapq               # a min-heap
+
+h = [9, 4, 7, 1]
+heapq.heapify(h)           # O(n)
+heapq.heappush(h, 3)
+heapq.heappop(h)           # 1, the smallest
+# max-heap: push -x. Ties: push (priority, counter, item)
+
+def top_k(nums, k):        # the k largest
+    h = []
+    for x in nums:
+        heapq.heappush(h, x)
+        if len(h) > k:
+            heapq.heappop(h)       # drop the smallest
+    return sorted(h, reverse=True)
+
+class Median:
+    def __init__(self):
+        self.lo, self.hi = [], []  # lo holds negatives
+    def add(self, x):
+        heapq.heappush(self.lo, -x)
+        heapq.heappush(self.hi, -heapq.heappop(self.lo))
+        if len(self.hi) > len(self.lo):
+            heapq.heappush(self.lo, -heapq.heappop(self.hi))
+    def median(self):
+        if len(self.lo) > len(self.hi):
+            return -self.lo[0]
+        return (-self.lo[0] + self.hi[0]) / 2`)],
+  sayIt("For the top k I keep a min-heap of size k: anything below its root can be ignored, so it is O(n log k) time and O(k) memory.")
+]),
+
+sp("sd-ds-bst","BST & AVL trees","ordered map, rotations, balanced trees","dsavl",
+  "A binary search tree keeps keys in order: smaller to the left, larger to the right. Balancing keeps it fast.",[
+  ["Animation: BST search and insert",vis("dsbst")],
+  ["Animation: AVL single rotation",vis("dsavl")],
+  ["Animation: AVL double rotation",vis("dsavl2")],
+  ["When to use it",
+    table(["Operation","Balanced tree","Plain tree, bad luck","Hash map"],[
+      ["Find, insert, delete","O(log n)","O(n)","O(1) average"],
+      ["Min, max, next larger key","O(log n)","O(n)","no order"],
+      ["All keys from a to b","O(log n + k)","O(n)","no order"]
+    ])+'<p>Pick it when you need <b>order</b>. Otherwise use a hash map.</p>'],
+  ["Keeping it balanced",
+    ul(["Sorted inserts turn a plain tree into a list.",
+        "<b>AVL</b>: two child heights differ by at most 1. Left-left and right-right need one rotation; left-right and right-left need two.",
+        "<b>Red-black</b> trees balance more loosely and rotate less. Java <code>TreeMap</code> and C++ <code>std::map</code> use them.",
+        "Python has none built in: use <code>bisect</code> on a sorted list, or <code>sortedcontainers</code>."])],
+  ["In Python",
+    py(`class Node:
+    def __init__(self, key):
+        self.key, self.left, self.right = key, None, None
+
+def insert(node, key):
+    if node is None:
+        return Node(key)
+    if key < node.key:
+        node.left = insert(node.left, key)
+    elif key > node.key:
+        node.right = insert(node.right, key)
+    return node
+
+def inorder(node):           # yields keys in sorted order
+    if node:
+        yield from inorder(node.left)
+        yield node.key
+        yield from inorder(node.right)
+
+def rotate_right(y):         # AVL: the left child moves up
+    x = y.left
+    y.left, x.right = x.right, y
+    return x`)],
+  sayIt("A plain search tree is only as fast as it is short. AVL and red-black trees rotate to keep the height at O(log n).")
+]),
+
+sp("sd-ds-btree","B-trees & B+ trees","wide nodes, page splits, database indexes, range scans","dsbtree",
+  "The tree behind most database indexes. Each node is one wide disk page, so any row is 3 or 4 reads away.",[
+  ["Animation: B-tree insert and split",vis("dsbtree")],
+  ["Animation: B+ tree range scan",vis("dsbplus")],
+  ["Why wide",
+    ul(["Disk reads are slow, so the tree is short: about 500 keys per page means 3 levels cover 125 million rows.",
+        "A binary tree would need about 27 levels for the same rows.",
+        "A full page splits and pushes its middle key up, so every leaf stays at the same depth."])],
+  ["B-tree or B+ tree",
+    table(["","B-tree","B+ tree"],[
+      ["Values live in","every node","leaves only, so inner pages hold more keys"],
+      ["Leaves linked","no","yes: a range scan just walks along"],
+      ["Used by","some file systems","most SQL indexes"]
+    ])],
+  ["Index behavior to know",
+    ul(["An index on <code>(a, b)</code> helps filters on <code>a</code>, or <code>a</code> and <code>b</code>, but not <code>b</code> alone.",
+        "In MySQL InnoDB the primary key tree holds the rows; a second index needs two lookups.",
+        "Random keys (UUIDv4) split pages all over. Increasing IDs append at the end.",
+        "Every index slows writes. Index what you query.",
+        "<b>LSM trees</b> (Cassandra, RocksDB) write faster and may read several files. See <a href='#sd-data'>databases</a>."])],
+  ["In SQL",
+    py(`CREATE INDEX idx ON orders (user_id, created_at);
+
+-- one descent, then walk the leaves (already sorted)
+SELECT * FROM orders
+WHERE user_id = 42
+ORDER BY created_at DESC LIMIT 20;
+
+-- skips user_id, so this index does not help much
+SELECT * FROM orders WHERE created_at >= '2026-11-01';`)],
+  sayIt("A B+ tree is wide and shallow, sized to a disk page, with linked leaves: a few reads find a row, and a range is one descent plus a walk.")
+]),
+
+sp("sd-ds-trie","Tries","prefix search, autocomplete, shared prefixes","dstrie",
+  "A tree of letters. Words that start the same share a path, so “what starts with this?” is fast.",[
+  ["Animation",vis("dstrie")],
+  ["Costs",
+    table(["Operation","Cost (L = word length)"],[
+      ["Add, find, or test a prefix","O(L), however many words are stored"],
+      ["Autocomplete","O(L + words returned)"],
+      ["Delete","O(L): unmark the end, prune empty nodes"]
+    ])],
+  ["Good to know",
+    ul(["A hash map says whether a word exists; a trie also says what starts with it.",
+        "The cost is memory. A <b>radix tree</b> merges single-child chains.",
+        "Used in autocomplete, spell check and IP routing."])],
+  ["In Python",
+    py(`class Trie:
+    def __init__(self):
+        self.kids, self.end = {}, False
+
+    def insert(self, word):
+        node = self
+        for ch in word:
+            node = node.kids.setdefault(ch, Trie())
+        node.end = True
+
+    def walk(self, prefix):
+        node = self
+        for ch in prefix:
+            node = node.kids.get(ch)
+            if node is None:
+                return None
+        return node
+
+    def complete(self, prefix):
+        out = []
+        def dfs(node, word):
+            if node.end:
+                out.append(word)
+            for ch in sorted(node.kids):
+                dfs(node.kids[ch], word + ch)
+        start = self.walk(prefix)
+        if start:
+            dfs(start, prefix)
+        return out`)],
+  sayIt("A trie costs the length of the word, whatever the dictionary size. For autocomplete I walk to the prefix and collect what is below.")
+]),
+
+sp("sd-ds-range","Segment tree & Fenwick tree","range sums, point updates, range min and max","dsseg",
+  "For range questions on data that keeps changing. Each node stores the answer for one block of the array.",[
+  ["Animation: segment tree",vis("dsseg")],
+  ["Which one",
+    table(["Question","Prefix sums","Fenwick","Segment tree"],[
+      ["Sum of a range","O(1)","O(log n)","O(log n)"],
+      ["Change one value","O(n) rebuild","O(log n)","O(log n)"],
+      ["Range min or max","no","not for any range","O(log n)"],
+      ["Add to a whole range","O(n)","O(log n) with a trick","O(log n), lazy"]
+    ])+'<p>No updates: prefix sums. Sums with updates: Fenwick. Min, max or range updates: segment tree.</p>'],
+  ["How they work",
+    ul(["<b>Segment tree</b>: each node covers a range and its children split it. An update fixes one leaf and its ancestors.",
+        "<b>Fenwick tree</b>: one array. <code>i &amp; -i</code> (the lowest set bit) says how big a block each slot sums."])],
+  ["In Python",
+    py(`class Fenwick:                 # sums with updates
+    def __init__(self, n):
+        self.t = [0] * (n + 1)
+
+    def add(self, i, delta):   # a[i] += delta
+        i += 1
+        while i < len(self.t):
+            self.t[i] += delta
+            i += i & -i
+
+    def prefix(self, i):       # a[0] + ... + a[i]
+        i, s = i + 1, 0
+        while i > 0:
+            s += self.t[i]
+            i -= i & -i
+        return s
+
+class SegTree:                 # shown for sums; swap in min or max
+    def __init__(self, a):
+        self.n = len(a)
+        self.t = [0] * self.n + list(a)
+        for i in range(self.n - 1, 0, -1):
+            self.t[i] = self.t[2*i] + self.t[2*i + 1]
+
+    def update(self, i, v):
+        i += self.n
+        self.t[i] = v
+        while i > 1:
+            i //= 2
+            self.t[i] = self.t[2*i] + self.t[2*i + 1]
+
+    def query(self, l, r):     # a[l] ... a[r]
+        s, l, r = 0, l + self.n, r + self.n + 1
+        while l < r:
+            if l & 1:
+                s += self.t[l]; l += 1
+            if r & 1:
+                r -= 1; s += self.t[r]
+            l //= 2; r //= 2
+        return s`)],
+  sayIt("When values change, prefix sums go stale. A Fenwick or segment tree keeps both the query and the update at O(log n).")
+]),
+
+sp("sd-ds-uf","Union-find","disjoint sets, connectivity, Kruskal, cycle detection","dsuf",
+  "Tracks which items are in the same group while groups keep merging.",[
+  ["Animation",vis("dsuf")],
+  ["Costs",
+    ul(["<code>find</code> (which group?) and <code>union</code> (merge two) are close to O(1).",
+        "Two tricks make it so: <b>path compression</b> and <b>union by size</b>.",
+        "It can merge groups but never split them."])],
+  ["Use it for",
+    ul(["Connected groups as edges arrive: friends, networks, islands.",
+        "A cycle in an undirected graph: the two ends are already connected.",
+        "<a href='#sd-al-mst'>Kruskal's spanning tree</a>.",
+        "Merging accounts that share an email."])],
+  ["In Python",
+    py(`class UnionFind:
+    def __init__(self, n):
+        self.parent = list(range(n))
+        self.size = [1] * n
+
+    def find(self, x):
+        while self.parent[x] != x:
+            self.parent[x] = self.parent[self.parent[x]]
+            x = self.parent[x]
+        return x
+
+    def union(self, a, b):     # False if already together
+        a, b = self.find(a), self.find(b)
+        if a == b:
+            return False
+        if self.size[a] < self.size[b]:
+            a, b = b, a
+        self.parent[b] = a     # smaller under larger
+        self.size[a] += self.size[b]
+        return True`)],
+  sayIt("Union-find answers “are these connected?” as edges arrive, in nearly constant time.")
+]),
+
+sp("sd-ds-graph","Graphs: BFS, DFS, grids, topo sort","adjacency lists, shortest hops, mazes and islands, dependency order, cycle detection","dsbfs",
+  "Dots joined by lines. A grid is a graph too: each cell is a node with up to four neighbors.",[
+  ["Animation: BFS",vis("dsbfs")],
+  ["Animation: DFS",vis("dsdfs")],
+  ["Animation: BFS through a maze",vis("algrid")],
+  ["Animation: counting islands",vis("alisland")],
+  ["Animation: Kahn&rsquo;s algorithm",vis("alkahn")],
+  ["Animation: DFS order and cycles",vis("altopodfs")],
+  ["Which tool",
+    table(["Task","Use"],[
+      ["Fewest steps, no weights","<b>BFS</b>"],
+      ["Cheapest path with weights","<a href='#sd-al-dijkstra'><b>Dijkstra</b></a>"],
+      ["Connected parts, islands","<b>BFS or DFS</b>, or union-find"],
+      ["Cycle detection","<b>DFS</b>"],
+      ["Order by dependencies","<b>Topological sort</b>"]
+    ])+'<p>All of these are O(V + E), except Dijkstra. Store the graph as a list of neighbors, and keep a visited set.</p>'],
+  ["BFS or DFS",
+    table(["","BFS","DFS"],[
+      ["Uses","a queue","a stack or recursion"],
+      ["Visits","level by level","one path to the end, then back"],
+      ["Best for","nearest, fewest steps","cycles, paths, ordering"]
+    ])],
+  ["Grids",
+    ul(["Mark a cell visited when you <b>add</b> it to the queue, not when you take it out.",
+        "Nearest X for every cell: put all the X cells in the queue at step 0.",
+        "Deep recursion overflows on big grids. Use a stack or BFS."])],
+  ["Topological sort",
+    ul(["Lists tasks so every arrow points forward. Course schedules and build systems.",
+        "<b>Kahn</b>: take any node with nothing left before it. If some never come out, there is a cycle.",
+        "<b>DFS</b>: reverse the order in which nodes finish."])],
+  ["In Python",
+    py(`from collections import deque
+
+def bfs(graph, start):                 # steps to each node
+    dist, q = {start: 0}, deque([start])
+    while q:
+        u = q.popleft()
+        for v in graph[u]:
+            if v not in dist:
+                dist[v] = dist[u] + 1
+                q.append(v)
+    return dist
+
+def kahn(n, edges):                    # (a, b): a before b
+    out, indeg = [[] for _ in range(n)], [0] * n
+    for a, b in edges:
+        out[a].append(b)
+        indeg[b] += 1
+    q = deque(i for i in range(n) if indeg[i] == 0)
+    order = []
+    while q:
+        u = q.popleft()
+        order.append(u)
+        for v in out[u]:
+            indeg[v] -= 1
+            if indeg[v] == 0:
+                q.append(v)
+    return order if len(order) == n else None   # None: cycle
+
+def islands(grid):                     # lists of "1" and "0"
+    count = 0
+    for r in range(len(grid)):
+        for c in range(len(grid[0])):
+            if grid[r][c] != "1":
+                continue
+            count += 1
+            stack = [(r, c)]
+            while stack:
+                i, j = stack.pop()
+                if 0 <= i < len(grid) and 0 <= j < len(grid[0]) and grid[i][j] == "1":
+                    grid[i][j] = "0"
+                    stack += [(i+1, j), (i-1, j), (i, j+1), (i, j-1)]
+    return count`)],
+  sayIt("BFS gives the fewest steps when edges have no weights; DFS suits cycles and ordering. Weighted edges need Dijkstra.")
+]),
+
+sp("sd-al-sort","Sorting","insertion, merge, quick, heap; stability; what each language uses","almerge",
+  "Use the built-in sort. Know how the main ones work and what they cost.",[
+  ["Animation: insertion sort",vis("alins")],
+  ["Animation: merge sort",vis("almerge")],
+  ["Animation: quick sort partition",vis("alquick")],
+  ["Compare",
+    table(["Sort","Average","Worst","Extra space","Stable"],[
+      ["Insertion","O(n&sup2;)","O(n&sup2;)","O(1)","yes"],
+      ["Merge","O(n log n)","O(n log n)","O(n)","yes"],
+      ["Quick","O(n log n)","O(n&sup2;)","O(log n)","no"],
+      ["Heap","O(n log n)","O(n log n)","O(1)","no"],
+      ["Counting, radix","O(n + k)","O(n + k)","O(n + k)","yes"]
+    ])+'<p><b>Stable</b> means equal items keep their order.</p>'],
+  ["Which one",
+    ul(["<b>Tiny or nearly sorted</b>: insertion sort (O(n) when already sorted).",
+        "<b>Stable, linked lists, or too big for memory</b>: merge sort.",
+        "<b>Fast in place</b>: quick sort with a random pivot.",
+        "<b>Small whole numbers</b>: counting or radix. Comparing sorts cannot beat O(n log n)."])],
+  ["What libraries use",
+    ul(["Python <code>sorted</code> and Java object sorts: <b>Timsort</b>, stable.",
+        "Java <code>int[]</code>: quicksort. C++ <code>std::sort</code> and Go <code>slices.Sort</code>: not stable; both have a stable version."])],
+  ["In Python",
+    py(`def merge_sort(a):
+    if len(a) <= 1:
+        return a
+    mid = len(a) // 2
+    left, right = merge_sort(a[:mid]), merge_sort(a[mid:])
+    out, i, j = [], 0, 0
+    while i < len(left) and j < len(right):
+        if left[i] <= right[j]:      # <= keeps it stable
+            out.append(left[i]); i += 1
+        else:
+            out.append(right[j]); j += 1
+    return out + left[i:] + right[j:]
+
+def partition(a, lo, hi):            # quick sort step
+    pivot, i = a[hi], lo
+    for j in range(lo, hi):
+        if a[j] < pivot:
+            a[i], a[j] = a[j], a[i]
+            i += 1
+    a[i], a[hi] = a[hi], a[i]
+    return i                         # pivot is in place`)],
+  sayIt("The built-in sort is O(n log n). Merge sort is always that but needs extra space; quick sort works in place but a bad pivot costs O(n²).")
+]),
+
+sp("sd-al-bsearch","Binary search","exact match, lower bound, search on the answer, rotated arrays","albs",
+  "On sorted data, check the middle and throw half away. The same idea finds the smallest value that passes a yes/no test.",[
+  ["Animation",vis("albs")],
+  ["Pick the form",
+    table(["Looking for","Loop","Move"],[
+      ["An exact value","<code>lo &lt;= hi</code>","lo = mid + 1, or hi = mid &minus; 1"],
+      ["First item &ge; t (lower bound)","<code>lo &lt; hi</code>, hi = n","if a[mid] &lt; t: lo = mid + 1, else hi = mid"],
+      ["First item &gt; t (upper bound)","<code>lo &lt; hi</code>, hi = n","if a[mid] &le; t: lo = mid + 1, else hi = mid"],
+      ["Smallest x that works","<code>lo &lt; hi</code>","if ok(mid): hi = mid, else lo = mid + 1"],
+      ["A value in a rotated array","<code>lo &lt;= hi</code>","one half is sorted; go there only if t is inside it"]
+    ])],
+  ["Avoid the bugs",
+    ul(["Every pass must shrink the range, or it loops forever.",
+        "In Java, C++ and Go, write <code>lo + (hi - lo) / 2</code> to avoid overflow.",
+        "How many equal t? Upper bound minus lower bound.",
+        "Built in: Python <code>bisect</code>, C++ <code>lower_bound</code>, Go <code>slices.BinarySearch</code>."])],
+  ["In Python",
+    py(`def lower_bound(a, t):           # first i with a[i] >= t
+    lo, hi = 0, len(a)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if a[mid] < t:
+            lo = mid + 1
+        else:
+            hi = mid
+    return lo
+
+def ship_within(weights, days):  # smallest ship that works
+    def ok(cap):
+        used, load = 1, 0
+        for w in weights:
+            if load + w > cap:
+                used, load = used + 1, 0
+            load += w
+        return used <= days
+    lo, hi = max(weights), sum(weights)
+    while lo < hi:
+        mid = (lo + hi) // 2
+        if ok(mid):
+            hi = mid
+        else:
+            lo = mid + 1
+    return lo`)],
+  sayIt("The input is sorted, or the check flips from no to yes only once, so I can halve the range each time: O(log n) steps.")
+]),
+
+sp("sd-al-twoptr","Two pointers & sliding window","opposite ends, fast and slow, fixed and variable windows","alwin",
+  "Two positions that only move forward, so a double loop becomes one pass.",[
+  ["Animation: two pointers",vis("altwo")],
+  ["Animation: sliding window",vis("alwin")],
+  ["Patterns",
+    table(["Pattern","How they move","Problems"],[
+      ["Opposite ends","from both ends inward","pair sum, 3Sum, most water, palindrome"],
+      ["Fast and slow","one step and two steps","linked list cycle, middle node"],
+      ["Read and write","write keeps what stays","remove duplicates, move zeros"],
+      ["Fixed window","add one, drop one","max sum of k items"],
+      ["Variable window","grow right, shrink left","longest substring without repeats"]
+    ])],
+  ["Good to know",
+    ul(["It is O(n) because each pointer moves at most n times.",
+        "Keep the window's counts in a hash map.",
+        "Negative numbers break “shrink while too big”. Use <a href='#sd-al-prefix'>prefix sums</a>."])],
+  ["In Python",
+    py(`def longest_unique(s):            # no repeated characters
+    last, left, best = {}, 0, 0
+    for right, ch in enumerate(s):
+        if last.get(ch, -1) >= left:
+            left = last[ch] + 1       # jump past the repeat
+        last[ch] = right
+        best = max(best, right - left + 1)
+    return best
+
+def pair_sum(a, target):          # a is sorted
+    lo, hi = 0, len(a) - 1
+    while lo < hi:
+        s = a[lo] + a[hi]
+        if s == target:
+            return lo, hi
+        if s < target:
+            lo += 1
+        else:
+            hi -= 1`)],
+  sayIt("A contiguous range with a rule means a sliding window: each item enters and leaves once, so O(n).")
+]),
+
+sp("sd-al-prefix","Prefix sums","range sums in O(1), subarray sum equals k, difference arrays","alpre",
+  "Add up the array once. Then the sum of any slice is one subtraction.",[
+  ["Animation",vis("alpre")],
+  ["Patterns",
+    table(["Problem","Trick"],[
+      ["Sum of a[l..r], many times","<code>P[r+1] - P[l]</code>, with P[0] = 0"],
+      ["Count subarrays that sum to k","count earlier sums equal to <code>P - k</code> in a hash map"],
+      ["Longest subarray that sums to k","remember the first index of each sum"],
+      ["Equal 0s and 1s","count 0 as &minus;1 and look for equal sums"],
+      ["Many range additions","difference array: <code>d[l] += v</code>, <code>d[r+1] -= v</code>, then add up"],
+      ["Rectangle sums in a grid","a 2-D table with inclusion and exclusion"]
+    ])+'<p>It works with negative numbers. If values change between queries, use a <a href=\'#sd-ds-range\'>Fenwick tree</a>.</p>'],
+  ["In Python",
+    py(`from itertools import accumulate
+from collections import defaultdict
+
+a = [3, 1, 4, 1, 5]
+P = [0] + list(accumulate(a))      # [0, 3, 4, 8, 9, 14]
+P[4] - P[1]                        # a[1..3] = 6
+
+def count_sum_k(nums, k):          # subarrays summing to k
+    seen, total, count = defaultdict(int), 0, 0
+    seen[0] = 1
+    for x in nums:
+        total += x
+        count += seen[total - k]
+        seen[total] += 1
+    return count
+
+def apply_ranges(n, updates):      # (l, r, v) additions
+    d = [0] * (n + 1)
+    for l, r, v in updates:
+        d[l] += v
+        d[r + 1] -= v
+    return list(accumulate(d))[:n]`)],
+  sayIt("I build the prefix sums once in O(n), and every range sum after that is one subtraction.")
+]),
+
+sp("sd-al-mono","Monotonic stack","next greater element, daily temperatures, largest rectangle","almono",
+  "A stack of items still waiting for a bigger one. Each new value settles every smaller item it meets.",[
+  ["Animation: next greater element",vis("almono")],
+  ["Where it shows up",
+    table(["Problem","Pop when"],[
+      ["Next greater element, daily temperatures","the new value is bigger than the top"],
+      ["Next smaller element","the new value is smaller"],
+      ["Largest rectangle in a histogram","a shorter bar arrives"],
+      ["Trapping rain water","a taller bar arrives"],
+      ["Sliding window maximum","use a deque: drop smaller from the back, old from the front"]
+    ])+'<p>Store <b>indexes</b>, not values. Each is pushed once and popped once, so it is O(n).</p>'],
+  ["In Python",
+    py(`def next_greater(nums):            # -1 when there is none
+    ans, stack = [-1] * len(nums), []
+    for i, x in enumerate(nums):
+        while stack and nums[stack[-1]] < x:
+            ans[stack.pop()] = x
+        stack.append(i)
+    return ans
+
+def largest_rectangle(heights):
+    best, stack = 0, []
+    for i, x in enumerate(heights + [0]):   # 0 empties it
+        while stack and heights[stack[-1]] > x:
+            h = heights[stack.pop()]
+            left = stack[-1] + 1 if stack else 0
+            best = max(best, h * (i - left))
+        stack.append(i)
+    return best`)],
+  sayIt("I keep a stack of indexes waiting for a bigger value. Every index is pushed and popped at most once, so it is O(n).")
+]),
+
+sp("sd-al-greedy","Greedy & intervals","merge, schedule, meeting rooms; when greedy is safe","alint",
+  "Take the best choice now and never undo it. It works only when you can show that is safe.",[
+  ["Animation: merge intervals",vis("alint")],
+  ["Intervals",
+    table(["Problem","Sort by","Then"],[
+      ["Merge overlaps","start","extend the last block while they touch"],
+      ["Most that do not overlap","end","take each one that starts after the last ends"],
+      ["Fewest to remove","end","n minus the most you can keep"],
+      ["Meeting rooms needed","start","a min-heap of end times; its largest size"]
+    ])],
+  ["Is greedy safe?",
+    ul(["Show that swapping any best answer to your greedy choice makes it no worse.",
+        "It fails for coins 1, 3, 4 making 6: greedy uses 4+1+1, but 3+3 is better. Use <a href='#sd-al-dp'>DP</a>.",
+        "Other greedy classics: jump game, gas station, Huffman coding, spanning trees."])],
+  ["In Python",
+    py(`import heapq
+
+def merge(intervals):
+    out = []
+    for s, e in sorted(intervals):
+        if out and s <= out[-1][1]:
+            out[-1][1] = max(out[-1][1], e)
+        else:
+            out.append([s, e])
+    return out
+
+def rooms(meetings):
+    ends = []                       # min-heap of end times
+    for s, e in sorted(meetings):
+        if ends and ends[0] <= s:
+            heapq.heappop(ends)     # a room frees up
+        heapq.heappush(ends, e)
+    return len(ends)`)],
+  sayIt("Sort by start to merge, by end to fit the most. Taking the earliest end leaves the most room for the rest.")
+]),
+
+sp("sd-al-backtrack","Backtracking & recursion","choose, explore, undo; subsets, permutations, N-Queens","alq",
+  "Build an answer one choice at a time, and undo each choice after trying it.",[
+  ["Animation: subsets choice tree",vis("alsub")],
+  ["Animation: 4-Queens",vis("alq")],
+  ["Classic problems",
+    table(["Problem","Choice at each step","Answers"],[
+      ["Subsets","take item i or skip it","2&#8319;"],
+      ["Permutations","any unused item","n!"],
+      ["Combinations of k","an item after the last one taken","C(n, k)"],
+      ["Combination sum","an item, reuse allowed; stop past the target","varies"],
+      ["N-Queens, Sudoku, word search","a safe column, digit or next cell","varies"]
+    ])],
+  ["Prune",
+    ul(["Check the rule before you go deeper, not at the end.",
+        "Sort first, so duplicates sit together and can be skipped.",
+        "Python stops at about 1,000 nested calls."])],
+  ["In Python",
+    py(`def subsets(items):                  # no duplicate subsets
+    items = sorted(items)
+    out, path = [], []
+
+    def go(start):
+        out.append(path[:])          # save a copy
+        for i in range(start, len(items)):
+            if i > start and items[i] == items[i - 1]:
+                continue
+            path.append(items[i])    # choose
+            go(i + 1)                # explore
+            path.pop()               # undo
+
+    go(0)
+    return out`)],
+  sayIt("I build the answer one choice at a time, undo it after exploring, and prune as soon as a partial answer breaks a rule.")
+]),
+
+sp("sd-al-dp","Dynamic programming","state, transition, order; the classic tables","aldp",
+  "When the same small problem comes up again and again, solve it once and keep the answer.",[
+  ["Animation: coin change",vis("aldp")],
+  ["Five steps",
+    ol(["<b>State</b>: say in words what <code>dp[i]</code> means.",
+        "<b>Transition</b>: build it from smaller states.",
+        "<b>Base case</b>: the smallest inputs.",
+        "<b>Order</b>: fill so that inputs are ready.",
+        "<b>Answer</b>: name the cell that holds it."])],
+  ["Classics",
+    table(["Problem","dp means","Built from"],[
+      ["Climbing stairs","ways to reach step i","dp[i&minus;1] + dp[i&minus;2]"],
+      ["House robber","best up to house i","max(dp[i&minus;1], dp[i&minus;2] + v[i])"],
+      ["Coin change, fewest","fewest coins for a","1 + min(dp[a &minus; coin])"],
+      ["Coin change, ways","ways to make a","coins in the outer loop"],
+      ["0/1 knapsack","best value in capacity w","loop w downward"],
+      ["Longest increasing subsequence","best ending at i","1 + best smaller before it"],
+      ["Longest common subsequence","for two prefixes","diagonal + 1, or max(up, left)"],
+      ["Edit distance","edits for two prefixes","diagonal, or 1 + min of three"]
+    ])],
+  ["Two ways",
+    ul(["<b>Top-down</b>: recursion with a cache. Quick to write.",
+        "<b>Bottom-up</b>: loops over a table. No recursion, and often only the last row is needed."])],
+  ["In Python",
+    py(`from functools import lru_cache
+
+def coin_change(coins, amount):        # bottom-up
+    INF = float("inf")
+    dp = [0] + [INF] * amount
+    for a in range(1, amount + 1):
+        for c in coins:
+            if c <= a:
+                dp[a] = min(dp[a], dp[a - c] + 1)
+    return dp[amount] if dp[amount] != INF else -1
+
+def edit_distance(a, b):               # top-down
+    @lru_cache(maxsize=None)
+    def go(i, j):
+        if i == 0 or j == 0:
+            return i + j
+        if a[i - 1] == b[j - 1]:
+            return go(i - 1, j - 1)
+        return 1 + min(go(i - 1, j - 1), go(i - 1, j), go(i, j - 1))
+    return go(len(a), len(b))`)],
+  sayIt("The brute force repeats the same subproblems, so I cache them. The cost is the number of states times the work for each.")
+]),
+
+sp("sd-al-dijkstra","Shortest paths","BFS, Dijkstra, Bellman-Ford, A*, Floyd-Warshall","aldij",
+  "Pick the method by looking at the edge weights.",[
+  ["Animation: Dijkstra",vis("aldij")],
+  ["Which one",
+    table(["Graph","Use","Cost"],[
+      ["No weights","<b>BFS</b>","O(V + E)"],
+      ["Weights 0 or 1","<b>BFS with a deque</b>: 0 to the front","O(V + E)"],
+      ["Weights &ge; 0","<b>Dijkstra</b>","O((V + E) log V)"],
+      ["Some negative","<b>Bellman-Ford</b>; also finds negative cycles","O(V &times; E)"],
+      ["No cycles (DAG)","<b>topological order</b>, then relax","O(V + E)"],
+      ["Every pair, small graph","<b>Floyd-Warshall</b>","O(V&sup3;)"],
+      ["A map with a distance guess","<b>A*</b>: the guess must never be too high","no worse than Dijkstra"]
+    ])],
+  ["Details that come up",
+    ul(["Push a new entry when a distance improves, and skip stale ones when popped.",
+        "Keep <code>prev[node]</code> to rebuild the path.",
+        "Stop when the target is popped.",
+        "Negative edges break Dijkstra: a finished node could still get cheaper."])],
+  ["In Python",
+    py(`import heapq
+
+def dijkstra(graph, src):          # graph[u] = [(v, w), ...]
+    dist, prev = {src: 0}, {}
+    pq = [(0, src)]
+    while pq:
+        d, u = heapq.heappop(pq)
+        if d > dist[u]:
+            continue               # stale entry
+        for v, w in graph[u]:
+            nd = d + w
+            if nd < dist.get(v, float("inf")):
+                dist[v], prev[v] = nd, u
+                heapq.heappush(pq, (nd, v))
+    return dist, prev`)],
+  sayIt("The weights are not negative, so I use Dijkstra with a min-heap. If every edge costs the same, plain BFS is enough.")
+]),
+
+sp("sd-al-mst","Minimum spanning tree","Kruskal with union-find, Prim with a heap","alkrus",
+  "The cheapest set of edges that connects every node: V &minus; 1 edges and no cycle.",[
+  ["Animation: Kruskal",vis("alkrus")],
+  ["Kruskal or Prim",
+    table(["","Kruskal","Prim"],[
+      ["Takes","the cheapest edge that joins two groups","the cheapest edge leaving the tree"],
+      ["Needs","sorted edges and union-find","a min-heap"],
+      ["Cost","O(E log E)","O(E log V)"],
+      ["Best for","few edges","many edges"]
+    ])],
+  ["Good to know",
+    ul(["The cheapest edge across any split of the nodes is always safe to take.",
+        "It is not shortest paths: it makes the total small, not each distance.",
+        "Used for cable and road layouts, and for clustering."])],
+  ["In Python",
+    py(`import heapq
+
+def kruskal(n, edges):               # edges: (w, a, b)
+    parent = list(range(n))
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+    total = 0
+    for w, a, b in sorted(edges):
+        ra, rb = find(a), find(b)
+        if ra != rb:                 # no cycle
+            parent[ra] = rb
+            total += w
+    return total
+
+def prim(adj, start=0):              # adj[u] = [(v, w), ...]
+    seen, total, pq = set(), 0, [(0, start)]
+    while pq:
+        w, u = heapq.heappop(pq)
+        if u in seen:
+            continue
+        seen.add(u)
+        total += w
+        for v, wv in adj[u]:
+            if v not in seen:
+                heapq.heappush(pq, (wv, v))
+    return total`)],
+  sayIt("Kruskal sorts the edges and takes each one that joins two groups. Prim grows one tree using a heap of the edges leaving it.")
+])
+);
+
+// Low-level design: the same short page shape.
+DOCS.push(
+sp("sd-l-approach","LLD: how to approach it","steps, UML in one table, which pattern when","classes",
+  "Ask first. Turn nouns into classes and verbs into methods. Then write the most important method.",[
+  ["Animation: the classes",vis("classes")],
+  ["Steps",
+    ol(["<b>Clarify</b>: write 3 to 5 use cases, and ask what is out of scope.",
+        "<b>Nouns</b> become classes (<code>Spot</code>, <code>Ticket</code>); <b>verbs</b> become methods.",
+        "<b>Connect</b> the classes. Prefer holding an object over inheriting from it.",
+        "<b>Add a pattern</b> only where it removes an <code>if</code> on a type.",
+        "<b>Code the core method</b>, then the edge cases.",
+        "<b>Say what is next</b>: concurrency, storage, new features."])],
+  ["How classes connect",
+    table(["Relationship","Example","Meaning"],[
+      ["<b>Is-a</b> (inheritance)","<code>Car</code> is a <code>Vehicle</code>","can stand in for the base"],
+      ["<b>Implements</b>","<code>Email</code> is a <code>Notifier</code>","keeps an interface's promise"],
+      ["<b>Owns</b> (composition)","<code>Order</code> owns its items","the parts die with it"],
+      ["<b>Has</b> (aggregation)","<code>Team</code> has players","the parts live on"],
+      ["<b>Uses</b>","<code>Checkout</code> uses a <code>Discount</code>","calls it, does not own it"]
+    ])],
+  ["Which pattern when",
+    table(["You see","Reach for"],[
+      ["<code>if type ==</code> choosing a rule","<b>Strategy</b>"],
+      ["Behavior that changes with a status","<b>State</b>"],
+      ["Creating objects by name","<b>Factory</b>"],
+      ["Many optional settings","<b>Builder</b>"],
+      ["Add features without more subclasses","<b>Decorator</b>"],
+      ["An interface that does not fit","<b>Adapter</b>"],
+      ["One event, many listeners","<b>Observer</b>"],
+      ["Undo or queue actions","<b>Command</b>"]
+    ])],
+  ["Common mistakes",
+    ul(["Drawing classes before asking questions.",
+        "A pattern with only one implementation.",
+        "A <code>Manager</code> class that does everything.",
+        "Forgetting that two users can act at once.",
+        "Money as a float. Use whole cents."])],
+  sayIt("Nouns become classes and verbs become methods. Core flow first, then edge cases, then what I would extend.")
+]),
+
+sp("sd-l-solid","SOLID and design principles","five rules, the smell each fixes, and code","solid",
+  "Five rules for code you can change without breaking it.",[
+  ["Animation: the five rules",vis("solid")],
+  ["The five",
+    table(["Rule","Meaning","Warning sign"],[
+      ["<b>S</b>ingle responsibility","one reason to change","one class prices, saves and emails"],
+      ["<b>O</b>pen / closed","add code, do not edit it","a growing <code>if/elif</code> chain"],
+      ["<b>L</b>iskov substitution","a subtype works wherever the base does","a method that throws “not supported”"],
+      ["<b>I</b>nterface segregation","small interfaces","methods left empty"],
+      ["<b>D</b>ependency inversion","depend on an interface, pass it in","<code>new MySqlDb()</code> inside the logic"]
+    ])],
+  ["In code",
+    py(`class NoDiscount:
+    def apply(self, total):
+        return total
+
+class Percent:
+    def __init__(self, pct):
+        self.pct = pct
+    def apply(self, total):
+        return total * (100 - self.pct) / 100
+
+class Checkout:
+    def __init__(self, discount):     # passed in
+        self.discount = discount
+    def total(self, prices):
+        return self.discount.apply(sum(prices))
+
+# a new discount is a new class; Checkout never changes`)],
+  ["The classic traps",
+    ul(["A <code>Square</code> that extends <code>Rectangle</code> breaks code that sets width and height separately.",
+        "A <code>Worker</code> with <code>work()</code> and <code>eat()</code> forces a robot to eat. Split it."])],
+  ["Also worth naming",
+    ul(["<b>DRY</b>: one source of truth for each rule.",
+        "<b>KISS</b> and <b>YAGNI</b>: simplest thing that works; nothing nobody asked for.",
+        "<b>Composition over inheritance</b>: hold a helper and hand it the work.",
+        "<b>Tell, don't ask</b>: let the object that has the data do the job."])],
+  sayIt("One job per class, extend by adding classes, and depend on small interfaces that are passed in.")
+]),
+
+sp("sd-l-creational","Creational patterns","Singleton, Factory, Abstract Factory, Builder, Prototype","factory",
+  "Ways to make objects without tying the caller to a concrete class.",[
+  ["Animation: a factory",vis("factory")],
+  ["At a glance",
+    table(["Pattern","Use when","Watch out"],[
+      ["<b>Factory</b>","the caller should not name the class","not for a single class"],
+      ["<b>Abstract factory</b>","you create matching families (light, dark)","heavy"],
+      ["<b>Builder</b>","many optional parts","overkill for three fields"],
+      ["<b>Singleton</b>","exactly one shared instance","global state, hard to test"],
+      ["<b>Prototype</b>","copying is cheaper than creating","shallow or deep copy"]
+    ])],
+  ["In code",
+    py(`import threading
+
+class Email:
+    def send(self, msg): return "email:" + msg
+class Sms:
+    def send(self, msg): return "sms:" + msg
+
+def make_notifier(kind):                  # factory
+    return {"email": Email, "sms": Sms}[kind]()
+
+class Pizza:                              # builder
+    def __init__(self):
+        self.toppings = []
+    def add(self, topping):
+        self.toppings.append(topping)
+        return self                       # so calls chain
+
+class Config:                             # singleton
+    _one, _lock = None, threading.Lock()
+
+    @classmethod
+    def get(cls):
+        if cls._one is None:
+            with cls._lock:
+                if cls._one is None:      # check again
+                    cls._one = cls()
+        return cls._one`)],
+  sayIt("A factory when callers should not know the concrete type, a builder for many optional parts, a singleton only for truly shared state.")
+]),
+
+sp("sd-l-structural","Structural patterns","Adapter, Decorator, Facade, Proxy, Composite, Bridge, Flyweight","wrap",
+  "Ways to fit objects together. Most of them wrap one object in another.",[
+  ["Animation: wrapping an object",vis("wrap")],
+  ["At a glance",
+    table(["Pattern","Use when","Example"],[
+      ["<b>Adapter</b>","the interface does not fit","an old printer behind your <code>print()</code>"],
+      ["<b>Decorator</b>","add features that stack","logging or caching around a service"],
+      ["<b>Facade</b>","a messy system needs one simple door","<code>VideoConverter.convert()</code>"],
+      ["<b>Proxy</b>","control access","lazy loading, permission checks"],
+      ["<b>Composite</b>","treat one and many alike","files and folders"],
+      ["<b>Bridge</b>","two things vary on their own","shapes and renderers"],
+      ["<b>Flyweight</b>","millions of similar objects","share the letter shapes in an editor"]
+    ])],
+  ["Telling lookalikes apart",
+    table(["Pattern","Interface","Purpose"],[
+      ["Adapter","different","make it fit"],
+      ["Decorator","same","add behavior"],
+      ["Proxy","same","control access"],
+      ["Facade","new and simpler","hide complexity"]
+    ])],
+  ["In code",
+    py(`class Coffee:
+    def cost(self): return 3.0
+
+class Milk:                          # decorator: same interface
+    def __init__(self, drink): self.drink = drink
+    def cost(self): return self.drink.cost() + 0.5
+
+class LegacyPrinter:                 # cannot change this
+    def print_text(self, s): return s.upper()
+
+class PrinterAdapter:                # adapter: new interface
+    def __init__(self, old): self.old = old
+    def print(self, text): return self.old.print_text(text)
+
+Milk(Milk(Coffee())).cost()          # 4.0`)],
+  sayIt("An adapter changes the interface, a decorator adds behavior, a proxy controls access and a facade simplifies.")
+]),
+
+sp("sd-l-behavioral","Behavioral patterns","Strategy, Observer, State, Command, Template, Chain, Iterator and more","observer",
+  "Ways to decide who does what, and who gets told.",[
+  ["Animation: observer",vis("observer")],
+  ["At a glance",
+    table(["Pattern","Use when","Example"],[
+      ["<b>Strategy</b>","swap a rule at run time","peak or normal pricing"],
+      ["<b>Observer</b>","one change, many listeners","order placed: email, metrics"],
+      ["<b>State</b>","behavior depends on status","vending machine"],
+      ["<b>Command</b>","undo, queue or log actions","text editor"],
+      ["<b>Template method</b>","same steps, a few differ","read, parse, save"],
+      ["<b>Chain of responsibility</b>","pass it on until handled","ATM notes, middleware"],
+      ["<b>Iterator</b>","walk a collection","paging through results"],
+      ["<b>Mediator</b>","many objects talk to each other","a chat room"],
+      ["<b>Memento</b>","save and restore","editor snapshots"],
+      ["<b>Visitor</b>","new operations on a fixed tree","a compiler pass"]
+    ])+'<p><b>Strategy or State?</b> With Strategy the caller picks. With State the object changes itself as things happen.</p>'],
+  ["In code",
+    py(`class Ride:                                  # strategy
+    def __init__(self, pricing): self.pricing = pricing
+    def fare(self, km): return self.pricing(km)
+
+Ride(lambda km: km * 15).fare(4)             # 60
+
+class Subject:                               # observer
+    def __init__(self): self.listeners = []
+    def subscribe(self, fn): self.listeners.append(fn)
+    def publish(self, event):
+        for fn in list(self.listeners):      # a copy
+            fn(event)
+
+class Editor:                                # command
+    def __init__(self): self.text, self.history = "", []
+    def type(self, s):
+        old = self.text
+        self.history.append(lambda: setattr(self, "text", old))
+        self.text += s
+    def undo(self):
+        if self.history: self.history.pop()()`)],
+  sayIt("Strategy removes type checks, State models a life cycle, Observer separates the publisher from its listeners.")
+]),
+
+sp("sd-conpar","Concurrency, parallelism, threads & async","the ideas vs the tools: multithreading, async/await, multiprocessing","conpar",
+  "Concurrency is many tasks in progress, taking turns, even on one core. Parallelism is many tasks running at the same instant, on several cores.",[
+  ["Animation: concurrency vs parallelism",vis("conpar")],
+  ["Animation: threads vs async vs processes",vis("cmodels")],
+  ["Animation: shared state and races",vis("crace")],
+  ["Waiting or computing?",
+    table(["The work","Reach for"],[
+      ["Waiting: network, disk, database","<b>Concurrency</b>: async, threads, goroutines"],
+      ["Computing: images, video, hashing","<b>Parallelism</b>: one worker per core"],
+      ["Both: fetch pages, then parse them","async for fetching, a process pool for parsing"]
+    ])],
+  ["Threads, async or processes",
+    table(["","Threads","Async / await","Processes"],[
+      ["Who switches","the OS, any time","your code, at <code>await</code>","the OS"],
+      ["Several cores in Python","no (the GIL)","no","yes"],
+      ["Memory","shared: races need locks","shared, far fewer races","separate: data is copied"],
+      ["Cost per task","about 1 MB of stack","a few KB","tens of MB"],
+      ["Main trap","races and deadlocks","one blocking call stalls all","copying cost"]
+    ])+'<p>Java, Go and C++ threads do use several cores. Python 3.13 added an optional build without the GIL.</p>'],
+  ["By language",
+    table(["Language","For waiting","For computing"],[
+      ["Python","<code>asyncio</code>, threads","<code>ProcessPoolExecutor</code>"],
+      ["Java","virtual threads, <code>CompletableFuture</code>","parallel streams, a pool per core"],
+      ["Go","goroutines and channels","the same goroutines, across cores"],
+      ["C++","<code>std::async</code>, coroutines","threads, one per core"],
+      ["JavaScript","promises, <code>await</code>","worker threads"]
+    ])],
+  ["Traps",
+    ul(["<b>Amdahl's law</b>: if 10% of the job cannot be split, you never get more than 10&times; faster.",
+        "More threads than cores does not help computing work.",
+        "A normal blocking call inside <code>async</code> code freezes every task."])],
+  ["In Python",
+    py(`import asyncio, time
+from concurrent.futures import ThreadPoolExecutor, ProcessPoolExecutor
+
+async def fetch(n):
+    await asyncio.sleep(1)           # frees the one thread
+    return n
+
+async def main():                    # about 1 s, not 3 s
+    return await asyncio.gather(fetch(1), fetch(2), fetch(3))
+
+def slow(n):                         # an ordinary blocking call
+    time.sleep(1)
+    return n
+
+def crunch(n):                       # CPU work
+    return sum(i * i for i in range(n))
+
+if __name__ == "__main__":
+    print(asyncio.run(main()))
+    with ThreadPoolExecutor(8) as pool:      # overlap waits
+        print(list(pool.map(slow, range(8))))
+    with ProcessPoolExecutor() as pool:      # use the cores
+        print(list(pool.map(crunch, [10**6] * 4)))`)],
+  sayIt("I first check whether the job is waiting or computing. Waiting, I overlap it with async or threads; computing, I add processes or cores.")
+]),
+
+sp("sd-l-concurrency","Concurrency in class design","races, locks, deadlock, producer and consumer","threads",
+  "When two users can act at once, lock the check and the change together.",[
+  ["Animation: a race",vis("threads")],
+  ["Where it bites",
+    ul(["Two cars choose the same parking spot.",
+        "Two people buy the last seat.",
+        "Two withdrawals read the same balance."])],
+  ["The words",
+    table(["Term","Meaning","Fix"],[
+      ["<b>Race</b>","the result depends on timing","a lock or an atomic type"],
+      ["<b>Deadlock</b>","each holds what the other wants","lock in the same order; time out"],
+      ["<b>Starvation</b>","a thread never gets a turn","fair locks"],
+      ["<b>Semaphore</b>","at most N at a time","to limit connections"],
+      ["<b>Read-write lock</b>","many readers or one writer","for read-heavy data"]
+    ])],
+  ["The rule",
+    ul(["Lock, check, change, release. Keep it short, with no network or disk inside.",
+        "Better still, share less: unchanging objects and messages.",
+        "<code>count += 1</code> is not safe, even with Python's GIL.",
+        "Across machines, a lock in memory is useless: use a database transaction or conditional write."])],
+  ["Producer and consumer",
+    py(`import queue, threading
+
+buf = queue.Queue(maxsize=100)     # bounded and thread-safe
+
+def producer(items):
+    for x in items:
+        buf.put(x)                 # waits when full
+    buf.put(None)                  # tells the consumer to stop
+
+def consumer(handle):
+    while (x := buf.get()) is not None:
+        handle(x)
+
+lock, count = threading.Lock(), 0
+
+def increment():
+    global count
+    with lock:                     # read, add, write as one
+        count += 1`)],
+  sayIt("Shared data that changes needs a short lock around check-and-change. A bounded queue gives back pressure.")
+]),
+
+sp("sd-l-parking","LLD: parking lot","classic first LLD question","lot",
+  "Give each car the smallest free spot that fits, and never give one spot twice.",[
+  ["Animation: parking a car",vis("lot")],
+  ["Requirements",
+    ul(["Small, medium and large spots.",
+        "Park returns a ticket; leaving returns the fee, by the hour.",
+        "Two cars never get the same spot.",
+        "Pricing can change without touching the lot."])],
+  ["Classes",
+    table(["Class","Job"],[
+      ["<code>Vehicle</code>, <code>Spot</code>","sizes; a spot knows whether a car fits"],
+      ["<code>Ticket</code>","spot, car and entry time"],
+      ["<code>HourlyPricing</code>","turns time into a fee (a <b>strategy</b>)"],
+      ["<code>ParkingLot</code>","<code>park()</code> and <code>unpark()</code>, under a lock"]
+    ])],
+  ["Code",
+    py(`import math, threading, time
+from enum import IntEnum
+
+class Size(IntEnum):
+    SMALL = 1; MEDIUM = 2; LARGE = 3
+
+class Vehicle:
+    def __init__(self, plate, size):
+        self.plate, self.size = plate, size
+
+class Spot:
+    def __init__(self, spot_id, size):
+        self.id, self.size, self.vehicle = spot_id, size, None
+    def fits(self, v):
+        return self.vehicle is None and self.size >= v.size
+
+class Ticket:
+    def __init__(self, tid, spot):
+        self.id, self.spot, self.entry = tid, spot, time.time()
+
+class HourlyPricing:
+    def __init__(self, rate): self.rate = rate
+    def fee(self, seconds):
+        return max(1, math.ceil(seconds / 3600)) * self.rate
+
+class ParkingLot:
+    def __init__(self, spots, pricing):
+        self.spots, self.pricing = spots, pricing
+        self.tickets, self.lock, self.next_id = {}, threading.Lock(), 1
+
+    def park(self, v):
+        with self.lock:               # one car per spot
+            free = [s for s in self.spots if s.fits(v)]
+            if not free:
+                raise RuntimeError("lot full")
+            spot = min(free, key=lambda s: s.size)
+            spot.vehicle = v
+            ticket = Ticket(self.next_id, spot)
+            self.next_id += 1
+            self.tickets[ticket.id] = ticket
+            return ticket
+
+    def unpark(self, ticket_id, now=None):
+        with self.lock:
+            t = self.tickets.pop(ticket_id)   # fails if reused
+            t.spot.vehicle = None
+            return self.pricing.fee((now or time.time()) - t.entry)`)],
+  ["Next steps",
+    ul(["Keep a set of free spots per size, so parking is O(1).",
+        "More floors, EV chargers, reservations: new spot types.",
+        "Store tickets in a database; take payment in its own service."])],
+  sayIt("Vehicle, Spot, Ticket and ParkingLot, with pricing passed in, and the spot chosen and taken under one lock.")
+]),
+
+sp("sd-l-elevator","LLD: elevator system","state, scheduling and dispatch","elev",
+  "A car keeps going one way while there are stops ahead. A controller picks which car answers a call.",[
+  ["Animation: serving calls",vis("elev")],
+  ["Requirements",
+    ul(["Several cars and floors, with hall buttons and cabin buttons.",
+        "Do not zig-zag.",
+        "The dispatch rule must be easy to change."])],
+  ["Classes",
+    table(["Class","Job"],[
+      ["<code>Elevator</code>","floor, direction and stops; <code>step()</code> moves one floor"],
+      ["<code>Controller</code>","gives each hall call to the cheapest car"]
+    ])],
+  ["Code",
+    py(`class Elevator:
+    def __init__(self, eid):
+        self.id, self.floor, self.dir = eid, 0, 0   # 1 up, -1 down, 0 idle
+        self.stops = set()
+
+    def step(self):
+        self.stops.discard(self.floor)      # open the doors here
+        if not self.stops:
+            self.dir = 0
+            return
+        if not any((f - self.floor) * self.dir > 0 for f in self.stops):
+            nearest = min(self.stops, key=lambda f: abs(f - self.floor))
+            self.dir = 1 if nearest > self.floor else -1
+        self.floor += self.dir              # keep going (SCAN)
+
+class Controller:
+    def __init__(self, n):
+        self.cars = [Elevator(i) for i in range(n)]
+
+    def request(self, floor, direction):
+        def cost(e):
+            on_way = e.dir == 0 or (e.dir == direction
+                                    and (floor - e.floor) * e.dir >= 0)
+            return abs(e.floor - floor) + (0 if on_way else 100)
+        car = min(self.cars, key=cost)
+        car.stops.add(floor)
+        return car.id`)],
+  ["Next steps",
+    ul(["The dispatch rule as a <b>strategy</b>: nearest, zoned, least loaded.",
+        "Full cars, emergency stop and maintenance mode.",
+        "A thread-safe queue for incoming calls.",
+        "Floor displays as <b>observers</b>."])],
+  sayIt("Each car holds a set of stops and a direction and serves what is on the way; the controller picks a car by cost.")
+]),
+
+sp("sd-l-vending","LLD: vending machine","State pattern in action","state",
+  "The machine hands every action to its current state, so there is no long if-chain.",[
+  ["Animation: the states",vis("state")],
+  ["Requirements",
+    ul(["Take money, take a choice, give the item and change.",
+        "Refuse if money is short or the item is sold out.",
+        "A new state should not mean editing every method."])],
+  ["Classes",
+    table(["Class","Job"],[
+      ["<code>VendingMachine</code>","holds stock, prices, balance and the current state"],
+      ["<code>Idle</code>","money moves it to <code>HasMoney</code>"],
+      ["<code>HasMoney</code>","checks stock and price, dispenses (the animation shows that as its own step), goes back to <code>Idle</code>"]
+    ])],
+  ["Code",
+    py(`class Idle:
+    def insert(self, m, cents):
+        m.balance += cents
+        m.state = HasMoney()
+        return "ok"
+    def select(self, m, item):
+        return "insert money first"
+
+class HasMoney:
+    def insert(self, m, cents):
+        m.balance += cents
+        return "ok"
+    def select(self, m, item):
+        if m.stock.get(item, 0) == 0:
+            return "sold out"
+        price = m.prices[item]
+        if m.balance < price:
+            return "need %d more" % (price - m.balance)
+        m.stock[item] -= 1
+        change, m.balance, m.state = m.balance - price, 0, Idle()
+        return "dispensed %s, change %d" % (item, change)
+
+class VendingMachine:
+    def __init__(self, stock, prices):
+        self.stock, self.prices = stock, prices
+        self.balance, self.state = 0, Idle()
+    def insert(self, cents): return self.state.insert(self, cents)
+    def select(self, item):  return self.state.select(self, item)`)],
+  ["Next steps",
+    ul(["Cancel and refund: a <code>cancel</code> method on each state.",
+        "Money in whole cents, never floats.",
+        "Out of order is one new class.",
+        "Cash or card as a <b>strategy</b>."])],
+  sayIt("The machine delegates to a state object and changes state by replacing it, so a new state is a new class.")
+]),
+
+sp("sd-l-lru","LLD: LRU cache","hash map + doubly linked list, O(1) get and put","lrulist",
+  "A hash map finds the entry; a doubly linked list keeps the order of use. Both operations are O(1).",[
+  ["Animation",vis("lrulist")],
+  ["Requirements",
+    ul(["<code>get</code> and <code>put</code> in O(1), with a fixed capacity.",
+        "When full, drop the entry used longest ago.",
+        "Reading an entry makes it the newest."])],
+  ["Code",
+    py(`class Node:
+    def __init__(self, k=None, v=None):
+        self.k, self.v, self.prev, self.next = k, v, None, None
+
+class LRUCache:
+    def __init__(self, capacity):
+        self.cap, self.map = capacity, {}
+        self.head, self.tail = Node(), Node()   # dummy ends
+        self.head.next, self.tail.prev = self.tail, self.head
+
+    def _unlink(self, n):
+        n.prev.next, n.next.prev = n.next, n.prev
+
+    def _push_front(self, n):                   # newest
+        n.next, n.prev = self.head.next, self.head
+        self.head.next.prev = n
+        self.head.next = n
+
+    def get(self, k):
+        if k not in self.map:
+            return -1
+        n = self.map[k]
+        self._unlink(n)
+        self._push_front(n)
+        return n.v
+
+    def put(self, k, v):
+        if self.cap <= 0:
+            return
+        if k in self.map:
+            n = self.map[k]
+            n.v = v
+            self._unlink(n)
+        else:
+            if len(self.map) == self.cap:
+                old = self.tail.prev            # oldest
+                self._unlink(old)
+                del self.map[old.k]
+            n = self.map[k] = Node(k, v)
+        self._push_front(n)`)],
+  ["Next steps",
+    ul(["The dummy ends remove the empty and one-item special cases.",
+        "Shared use: one lock around both (<code>get</code> changes the list too).",
+        "Expiry: store a time and drop old entries.",
+        "Python has <code>OrderedDict</code>; say so, then write the list."])],
+  sayIt("A hash map for lookup and a doubly linked list for recency, so both get and put are O(1).")
+]),
+
+sp("sd-l-atm","LLD: ATM","Chain of Responsibility, plan then commit","chain",
+  "Work out the notes first, take the money from the account, and only then hand out cash.",[
+  ["Animation: the chain of notes",vis("chain")],
+  ["Requirements",
+    ul(["Check the PIN, then pay out in 100s, 50s and 20s, largest first.",
+        "Never debit without paying, or pay without debiting."])],
+  ["Classes",
+    table(["Class","Job"],[
+      ["<code>Dispenser</code>","one note size, linked to the next: a <b>chain</b>"],
+      ["<code>Atm</code>","<code>withdraw()</code>"],
+      ["Bank (interface)","<code>check_pin</code> and <code>debit</code>; easy to fake in tests"]
+    ])],
+  ["Code",
+    py(`class Dispenser:                       # 100 -> 50 -> 20
+    def __init__(self, note, count, nxt=None):
+        self.note, self.count, self.nxt = note, count, nxt
+
+    def plan(self, amount, out):       # decide, change nothing
+        n = min(amount // self.note, self.count)
+        if n:
+            out[self.note] = n
+        amount -= n * self.note
+        return self.nxt.plan(amount, out) if self.nxt else amount
+
+    def commit(self, out):             # now remove the notes
+        self.count -= out.get(self.note, 0)
+        if self.nxt:
+            self.nxt.commit(out)
+
+class Atm:
+    def __init__(self, chain, bank):
+        self.chain, self.bank = chain, bank
+
+    def withdraw(self, account, pin, amount):
+        if not self.bank.check_pin(account, pin):
+            raise PermissionError("bad pin")
+        notes = {}
+        if self.chain.plan(amount, notes) != 0:
+            raise ValueError("cannot pay that amount")
+        self.bank.debit(account, amount)    # may refuse
+        self.chain.commit(notes)
+        return notes`)],
+  ["Next steps",
+    ul(["Card states, and a lock after three wrong PINs.",
+        "Daily limits and fraud checks before the debit.",
+        "The bank's debit must be atomic.",
+        "Largest-first can miss an answer: 60 from 50s and 20s needs three 20s. Search all choices to fix it."])],
+  sayIt("A chain of dispensers, largest note first: plan, then debit, then commit.")
+]),
+
+sp("sd-l-tictactoe","LLD: tic-tac-toe","O(1) win check, extends to N&times;N","ttt",
+  "Keep a running total for each row, column and diagonal, so you never scan the board.",[
+  ["Animation: counting a win",vis("ttt")],
+  ["Requirements",
+    ul(["Two players on an N &times; N board; N in a line wins.",
+        "Refuse a taken cell or a move after the end; detect a draw."])],
+  ["The idea",
+    ul(["Player 1 adds +1, player 2 adds &minus;1 to every line their cell is on.",
+        "A total of +N or &minus;N wins. That is O(1) per move."])],
+  ["Code",
+    py(`class TicTacToe:
+    def __init__(self, n=3):
+        self.n = n
+        self.rows, self.cols = [0] * n, [0] * n
+        self.diag = self.anti = 0
+        self.turn, self.winner, self.taken = 1, 0, set()
+
+    def move(self, r, c):
+        if self.winner or (r, c) in self.taken \\
+                or not (0 <= r < self.n and 0 <= c < self.n):
+            raise ValueError("invalid move")
+        self.taken.add((r, c))
+        d = 1 if self.turn == 1 else -1
+        self.rows[r] += d
+        self.cols[c] += d
+        if r == c:
+            self.diag += d
+        if r + c == self.n - 1:
+            self.anti += d
+        if self.n in map(abs, (self.rows[r], self.cols[c],
+                               self.diag, self.anti)):
+            self.winner = self.turn
+        self.turn = 3 - self.turn
+        return self.winner
+
+    def is_draw(self):
+        return not self.winner and len(self.taken) == self.n ** 2`)],
+  ["Next steps",
+    ul(["Undo: keep the moves and subtract them again.",
+        "A computer player as a <b>strategy</b>.",
+        "Keep drawing the board out of the rules."])],
+  sayIt("Counters per row, column and diagonal: constant work per move on any board size.")
+]),
+
+sp("sd-l-splitwise","LLD: expense sharing (Splitwise)","ledger, splits, settling up","ledger",
+  "Keep one balance per person, in whole cents. The balances always add up to zero.",[
+  ["Animation: the ledger",vis("ledger")],
+  ["Requirements",
+    ul(["Add an expense and split it: equal, exact or by percent.",
+        "Show balances and settle up in few payments.",
+        "Not a single cent may be lost."])],
+  ["Classes",
+    table(["Class","Job"],[
+      ["<code>Ledger</code>","net balance per person; <code>add_expense</code>, <code>settle_up</code>"],
+      ["Split rule","a <b>strategy</b> that returns what each person owes"]
+    ])],
+  ["Code",
+    py(`from collections import defaultdict
+
+class Ledger:
+    def __init__(self):
+        self.net = defaultdict(int)       # + means owed to them
+
+    def add_expense(self, payer, cents, people):    # equal split
+        base, extra = divmod(cents, len(people))
+        for i, p in enumerate(people):
+            self.net[p] -= base + (1 if i < extra else 0)
+        self.net[payer] += cents
+
+    def settle_up(self):                  # (from, to, cents)
+        owed = sorted(([v, p] for p, v in self.net.items() if v > 0), reverse=True)
+        owes = sorted(([-v, p] for p, v in self.net.items() if v < 0), reverse=True)
+        out, i, j = [], 0, 0
+        while i < len(owes) and j < len(owed):
+            pay = min(owes[i][0], owed[j][0])
+            out.append((owes[i][1], owed[j][1], pay))
+            owes[i][0] -= pay
+            owed[j][0] -= pay
+            if owes[i][0] == 0: i += 1
+            if owed[j][0] == 0: j += 1
+        return out`)],
+  ["Next steps",
+    ul(["Never use floats for money.",
+        "Settling this way takes at most N &minus; 1 payments. The true minimum is much harder (NP-hard).",
+        "One ledger per group; undo an expense by reversing its entries."])],
+  sayIt("One net balance per person in cents, split rules as strategies, and the biggest debtor pays the biggest creditor.")
+]),
+
+sp("sd-l-logger","LLD: logging library","levels, handlers, a registry","logs",
+  "A logger drops messages below its level, then passes the rest to each destination.",[
+  ["Animation: where a line goes",vis("logs")],
+  ["Requirements",
+    ul(["Levels DEBUG, INFO, WARN, ERROR.",
+        "Several destinations, and new ones without changing the logger.",
+        "Get a logger by name from anywhere; cheap when switched off."])],
+  ["Classes",
+    table(["Class","Job"],[
+      ["<code>Level</code>","ordered values"],
+      ["<code>Handler</code>","one destination with its own level (a <b>strategy</b>)"],
+      ["<code>Logger</code>","filters, then hands the line to each handler"]
+    ])],
+  ["Code",
+    py(`from enum import IntEnum
+
+class Level(IntEnum):
+    DEBUG = 10; INFO = 20; WARN = 30; ERROR = 40
+
+class Handler:
+    def __init__(self, level=Level.DEBUG): self.level = level
+    def emit(self, line): raise NotImplementedError
+
+class ConsoleHandler(Handler):
+    def emit(self, line): print(line)
+
+class MemoryHandler(Handler):
+    def __init__(self, level=Level.DEBUG):
+        super().__init__(level)
+        self.lines = []
+    def emit(self, line): self.lines.append(line)
+
+class Logger:
+    _registry = {}                       # one per name
+
+    @classmethod
+    def get(cls, name):
+        if name not in cls._registry:
+            cls._registry[name] = cls(name)
+        return cls._registry[name]
+
+    def __init__(self, name):
+        self.name, self.level, self.handlers = name, Level.INFO, []
+
+    def log(self, level, msg):
+        if level < self.level:
+            return                       # cheap check first
+        line = "%s %s: %s" % (level.name, self.name, msg)
+        for h in self.handlers:
+            if level >= h.level:
+                h.emit(line)`)],
+  ["Next steps",
+    ul(["Lock inside file handlers so lines do not mix.",
+        "Write from a background thread through a queue.",
+        "Formatters (JSON, time stamps) and file rotation."])],
+  sayIt("The logger filters by level and hands each line to its handlers; a registry gives one logger per name.")
+])
+);
+
 function lab(n){return '<div class="lab" data-lab="'+n+'"></div>'}
 var LABINFO={
   estimate:["Back-of-envelope estimator","Pick a preset or type your own numbers. Every result shows its math, so you can say it out loud."],
@@ -9146,20 +9683,13 @@ function renderTopic(id){
   var t=TOPICS[id];
   var h='<h2 class="t">'+t.title+'</h2><p class="sub">'+cap(plain(t.tag))+'</p>';
   if(t.kind==="table") return h+t.html+pager(id);
-  if(LEAD[id]){
+  if(t.kind==="doc"){
     var sh='<div class="short"><h2 class="t">'+t.title+'</h2><p class="lead">'+LEAD[id]+'</p>';
     DBLK.filter(function(b){return b.topic===id}).forEach(function(b){
       var bare=/^(Animation|Try it(?! elsewhere))/.test(b.labelPlain);
       sh+='<section id="b-'+id+'-'+b.idx+'">'+(bare?'':'<h3>'+b.label+'</h3>')+'<div class="docb">'+b.html+'</div></section>';
     });
     return sh+'</div>'+pager(id);
-  }
-  if(t.kind==="doc"){
-    var gl=GIST[id];
-    if(gl) h+='<div class="keys"><b>Key points</b><ul>'+gl.map(function(x){return '<li>'+esc(x)+'</li>'}).join("")+'</ul></div>';
-    h+='<div class="exp"><button type="button" data-exp="1">Expand all</button><button type="button" data-exp="0">Collapse all</button></div>';
-    DBLK.filter(function(b){return b.topic===id}).forEach(function(b){h+=blockHtml(b,[],false,b.idx===0&&/^Animation/.test(b.labelPlain))});
-    return h+pager(id);
   }
   blocksFor(lang).filter(function(b){return b.topic===id}).forEach(function(b){h+=blockHtml(b,[],false)});
   return h+pager(id);
@@ -15716,8 +16246,6 @@ document.getElementById("main").addEventListener("click",function(e){
   if(lb){setLang(lb.getAttribute("data-lang"));return}
   var qb=e.target.closest("button[data-q]");
   if(qb){setQuery(qb.getAttribute("data-q"));return}
-  var eb=e.target.closest("button[data-exp]");
-  if(eb){var on=eb.getAttribute("data-exp")==="1";var ds=document.querySelectorAll("details.blk");for(var di=0;di<ds.length;di++)ds[di].open=on;return}
   if(e.target.id==="more"){limit+=30;route();return}
   var cb=e.target.closest(".copy");
   if(cb){
