@@ -6261,6 +6261,59 @@ VIS.zmzones=function(){
   ],4,220,"Media servers in different regions linked together");
 };
 
+/* ---- How long things take ---- */
+VIS.ltmap=function(){
+  var X0=176,PER=62;
+  function x(us){return Math.round(X0+(Math.log(us)/Math.LN10+1)*PER)}
+  var R=[
+    ["Memory read",0.1,0.12,"ok"],
+    ["SSD read",20,200,"ok"],
+    ["Hop, same zone",200,1000,"ok"],
+    ["Redis, Memcached",200,1000,"acc"],
+    ["DynamoDB by key",1000,10000,"acc"],
+    ["MongoDB by index",1000,10000,"acc"],
+    ["SQL by index",1000,10000,"acc"],
+    ["File from S3",20000,200000,"bad"],
+    ["Across the world",150000,300000,"bad"],
+    ["Outside company API",100000,1000000,"bad"]
+  ];
+  function scene(n){
+    var b="";
+    [[0.1,"100 ns"],[1,"1 µs"],[10,"10 µs"],[100,"100 µs"],[1000,"1 ms"],[10000,"10 ms"],[100000,"100 ms"],[1000000,"1 s"]].forEach(function(t){
+      b+=L("M"+x(t[0])+" 22 L"+x(t[0])+" 228","d")+T(x(t[0]),16,t[1],"s","middle");
+    });
+    R.forEach(function(r,i){
+      if(i>=n) return;
+      var y=28+i*20,a=x(r[1]),w=Math.max(6,x(r[2])-a);
+      b+=T(12,y+12,r[0],"s")+'<rect class="nd '+r[3]+'" x="'+a+'" y="'+y+'" width="'+w+'" height="16" rx="3"/>';
+    });
+    return b;
+  }
+  return FR([
+    [scene(3),"Each step right is 10 times slower. Memory is far faster than any network."],
+    [scene(4),"A cache answers in under 1 ms. Most of that is the trip, not the cache."],
+    [scene(7),"A database lookup by key or index: a few milliseconds."],
+    [scene(10),"Far away, or someone else’s service: hundreds of milliseconds."]
+  ],3.8,262,"Typical times from memory to the other side of the world, on a scale where each step is ten times longer");
+};
+VIS.ltquery=function(){
+  function scene(o){
+    var b=B(20,12,120,34,"Your app","",o.app)+B(500,12,120,34,"Database","",o.db)+L("M80 48 L80 212","d")+L("M560 48 L560 212","d");
+    (o.msgs||[]).forEach(function(m){
+      var y=m[0],right=m[1]===1;
+      b+=AR(right?82:558,y,right?558:82,y+14,m[3]||"acc")+T(320,y,m[2],"s","middle");
+    });
+    if(o.work) b+=B(430,o.work[0],118,26,o.work[1],"","acc");
+    return b;
+  }
+  return FR([
+    [scene({app:"acc",msgs:[[62,1,"hello (TCP)"],[90,-1,"hello back"]]}),"A new connection starts with a round trip just to say hello."],
+    [scene({msgs:[[62,1,"hello (TCP)","d"],[82,-1,"hello back","d"],[112,1,"set up encryption (TLS)"],[134,-1,"agreed"],[164,1,"sign in"],[186,-1,"welcome"]]}),"Then encryption and sign-in: more round trips before any question."],
+    [scene({db:"acc",msgs:[[70,1,"query"],[158,-1,"rows"]],work:[106,"look it up"]}),"The query itself: a trip there, the work, and a trip back."],
+    [scene({app:"ok",db:"ok",msgs:[[70,1,"query","ok"],[102,-1,"rows","ok"],[132,1,"next query","ok"],[164,-1,"rows","ok"]]}),"A connection pool keeps connections open, so only the query is paid for."]
+  ],3.8,246,"What happens during one database call");
+};
+
 function vis(n){return '<div class="vis" data-vis="'+n+'"></div>'}
 function expandVis(h){return h.replace(/<div class="vis" data-vis="(\w+)"><\/div>/g,function(m,n){return '<div class="vis">'+VIS[n]()+'</div><div class="vctl"></div>'})}
 
@@ -6812,7 +6865,7 @@ var AGROUPS=[
   ["Graphs",["sd-ds-graph","sd-al-dijkstra","sd-al-mst"]]
 ];
 var DGROUPS=[
-  ["Start here",["sd-approach","sd-pick","sd-terms"]],
+  ["Start here",["sd-approach","sd-pick","sd-latency","sd-terms"]],
   ["Building blocks",["sd-v-lb","sd-v-cache","sd-v-rate","sd-data","sd-consistency","sd-v-queue","sd-kafka","sd-api","sd-http","sd-security","sd-reliability","sd-arch","sd-micro"]],
   ["Cloud and infrastructure",["sd-datacenter","sd-docker","sd-eks","sd-cloudauth"]],
   ["Databases",["sd-db-index","sd-db-sql","sd-db-dynamo","sd-db-mongo","sd-db-cassandra","sd-db-redis","sd-db-memcached"]],
@@ -6831,6 +6884,7 @@ var TABINTRO={
   lld:["Design the classes","The approach and principles, the patterns you will name, concurrency, then the classic class-design problems with code.",["SOLID","strategy","observer","factory","singleton","threads vs async","race condition","deadlock","parking lot","LRU cache","elevator"]]
 };
 var GIST={
+  "sd-latency":["Cache under 1 ms","Database a few ms","Across the world 200 ms"],
   "sd-approach":["Clarify, estimate, define, draw, go deep","Questions to ask first","Numbers worth knowing"],
   "sd-pick":["Which database, queue and compute","L7, L4, DNS, CDN or gateway","Add a box only when needed"],
   "sd-terms":["Polyglot, split brain, CQRS","One plain line each","Watch the tricky ones"],
@@ -8390,8 +8444,7 @@ sp("sd-approach","How to answer","the six steps, the questions and the numbers",
     table(["What","About"],[
       ["Requests per second","requests a day &divide; 86,400; peak is 2 to 3 times that"],
       ["1 million, 100 million, 1 billion a day","12, 1,200 and 11,600 per second"],
-      ["Memory, SSD, hop in a data center","100 ns, 100 &micro;s, 0.5 ms"],
-      ["Disk seek, across an ocean","10 ms, 50 to 150 ms"],
+      ["How long a call takes","cache under 1 ms, database a few ms: <a href='#sd-latency'>the list</a>"],
       ["One app server, one SQL database","1,000 to 10,000 requests per second"],
       ["One Redis node","about 100,000 operations per second"],
       ["99.9% and 99.99% available","down 8.8 hours and 53 minutes a year"]
@@ -8854,14 +8907,8 @@ sp("sd-datacenter","How data centers work","power, cooling, network and racks","
   ["Where the cloud fits",
     ul(["An <b>availability zone</b> is one or more data centers with their own power and network.",
         "A <b>region</b> has several zones, far enough apart not to fail together, close enough to copy data quickly.",
-        "How to survive losing one: see <a href='#sd-reliability'>Reliability</a>."])],
-  ["Distance costs time",
-    table(["Between","Round trip, roughly"],[
-      ["servers in one data center","under 1 ms"],
-      ["zones in a region","about 1 to 2 ms"],
-      ["across a continent","tens of ms"],
-      ["across the world","200 ms or more"]
-    ])],
+        "How to survive losing one: see <a href='#sd-reliability'>Reliability</a>.",
+        "Distance costs time: see <a href='#sd-latency'>How long things take</a>."])],
   sayIt("Redundant power and cooling, racks with a top-of-rack switch in a leaf and spine network, and several buildings grouped into zones and regions so one failure does not take everything.")
 ]),
 
@@ -11231,8 +11278,8 @@ scale:[
 ["Reverse proxy","A server in front of your servers. It receives requests and passes them on, often adding TLS, caching or routing.",{}],
 ["Autoscaling","Adds or removes servers on its own as load rises and falls.",{p:"sd-v-lb",v:"auto"}],
 ["Service discovery","How services find each other's current addresses as machines come and go.",{p:"sd-micro"}],
-["Connection pool","A set of open connections that requests borrow and return, so each one does not pay to connect.",{}],
-["Latency","How long one request takes.",{p:"sd-approach",see:"Throughput"}],
+["Connection pool","A set of open connections that requests borrow and return, so each one does not pay to connect.",{p:"sd-latency",v:"ltquery"}],
+["Latency","How long one request takes.",{p:"sd-latency",v:"ltmap",lab:"ltsum",see:"Throughput"}],
 ["Throughput","How much work gets done in a unit of time, such as requests per second.",{p:"sd-approach",see:"Latency"}],
 ["QPS","Queries per second: the usual measure of load.",{aka:"requests per second, RPS",p:"sd-approach",lab:"estimate"}],
 ["p99","The time that 99 out of 100 requests beat. It shows what your unlucky users feel.",{aka:"percentile latency",p:"sd-approach",v:"qps"}],
@@ -11384,6 +11431,8 @@ api:[
 ["Long polling","The server holds the request open until there is something to say.",{p:"sd-api"}],
 ["Server-sent events","The server pushes a one-way stream to the browser over HTTP.",{aka:"SSE",p:"sd-api"}],
 ["WebSocket","A connection that stays open so both sides can send at any time.",{p:"sd-w-chat",v:"chat"}],
+["Round trip","The time for a message to reach the other side and the reply to come back.",{aka:"RTT",p:"sd-latency",v:"ltquery"}],
+["N+1 query","One query for a list, then one more for every item in it, instead of a single query.",{p:"sd-latency",lab:"ltsum"}],
 ["SFU","Selective forwarding unit: a server that passes each viewer the video streams it needs, without re-encoding.",{p:"sd-zoom",v:"zmtopo"}],
 ["MCU","Multipoint control unit: a server that mixes all video into one stream.",{p:"sd-zoom",v:"zmtopo"}],
 ["Simulcast and SVC","Sending video at several qualities, as separate streams or as layers.",{p:"sd-zoom",v:"zmlayers"}],
@@ -11533,6 +11582,56 @@ struct:[
 ]};
 
 DOCS.push(
+sp("sd-latency","How long things take","network, cache and database call times","ltmap",
+  "Rough times to keep in your head. Real ones depend on size, load, distance and indexes, so quote them as “about”, then measure.",[
+  ["Animation: from nanoseconds to seconds",vis("ltmap")],
+  ["Animation: one database call",vis("ltquery")],
+  ["Typical times",
+    table(["What","About"],[
+      ["Network round trip, same zone","0.2 to 1 ms"],
+      ["Between zones in a region","1 to 2 ms"],
+      ["Across a continent","tens of ms"],
+      ["Across the world","150 to 300 ms"],
+      ["<b>Redis, Memcached</b> read or write","under 1 ms"],
+      ["<b>DynamoDB</b> by key","a few ms"],
+      ["<b>DynamoDB</b> from its DAX cache","microseconds"],
+      ["<b>MongoDB</b> by index","1 to 10 ms"],
+      ["<b>SQL</b> by key or index","1 to 10 ms"],
+      ["<b>SQL</b> big join or report","tens of ms to seconds"],
+      ["<b>Cassandra</b> by partition key","a few ms"],
+      ["<b>Search engine</b> query","10 to 100 ms"],
+      ["<b>Kafka</b> publish","a few ms"],
+      ["<b>S3</b> file, first byte","tens of ms, up to 200"],
+      ["<b>Another company\u2019s API</b>","100 ms to seconds"]
+    ])],
+  ["Make it faster",
+    table(["Problem","Fix"],[
+      ["No index, so every row is read","add the right index"],
+      ["<b>N+1</b>: one query, then one more per row","one join or one batched query"],
+      ["A new connection for every request","a connection pool"],
+      ["The same read again and again","<a href='#sd-v-cache'>cache it</a>"],
+      ["Calls that wait in a line","make independent calls together"],
+      ["Data far from the user","a copy nearby, or a CDN"]
+    ])+'<p>A request that waits for many calls is as slow as the slowest one. If 1 call in 100 is slow and a request makes 100, about 63 in 100 requests hit a slow one: see <a href="#sd-search">Search</a>.</p>'],
+  ["Measure it",
+    codeBlk(["# a web call: seconds from the start to each stage",
+      "curl -s -o /dev/null https://example.com \\",
+      "  -w 'dns %{time_namelookup}  connect %{time_connect}  tls %{time_appconnect}  first byte %{time_starttransfer}  total %{time_total}\\n'",
+      "",
+      "# Redis: round trips, then slow commands",
+      "redis-cli --latency",
+      "redis-cli SLOWLOG GET 10",
+      "",
+      "-- SQL (this runs the query)",
+      "EXPLAIN ANALYZE SELECT * FROM orders WHERE user_id = 42;",
+      "",
+      "// MongoDB",
+      "db.orders.find({ userId: 42 }).explain(\"executionStats\")"])
+    +'<p>DynamoDB: watch <code>SuccessfulRequestLatency</code> in CloudWatch. Report <b>p50</b> and <b>p99</b>, not only the average.</p>'],
+  ["About these numbers",
+    '<p>Rules of thumb for small requests on a healthy system. AWS publishes the DynamoDB, DAX and S3 figures; the rest are common estimates.</p>'],
+  sayIt("Memory is about 100 nanoseconds, a round trip in a data center under a millisecond, a cache read about a millisecond or less, an indexed database read a few milliseconds, and crossing the world a couple of hundred. So I cache, index, batch, and keep data close.")
+]),
 sp("sd-terms","Terms","every system design word in one plain line","polyglot",
   "Find a word, read one plain line, and watch it where that helps.",[
   ["Glossary",'<div class="terms"></div>'],
@@ -11857,6 +11956,7 @@ var LABINFO={
   xcauth:["From sign-in to API call","Follow the path, then open the policy check."],
   zmbw:["Bandwidth per person","Change how many people join and compare the three designs."],
   xzoom:["Inside a meeting service","Open your app and the media server."],
+  ltsum:["Add up a request","Choose the calls, where the data is, and how the calls are made."],
   rate:["Inside a rate limiter","Start with the whole path, then open the gateway, the rules, the algorithms, the counter store or the 429 reply. Each level steps through what happens and lists the metrics to watch."],
   ratelab:["Rate limiter lab: six algorithms","Send single requests, a burst of 10 or a burst that straddles a window edge, and watch six algorithms decide on the same traffic. Compare what each accepts, refuses and lets through in any second."],
   lru:["LRU cache","Click keys to access them and watch what gets evicted. The table runs the same sequence through FIFO and LFU."],
@@ -11909,7 +12009,7 @@ var LABINFO={
   dct:["Compress a block","An 8 by 8 block goes through a real DCT and quantization. Pick a pattern, move the quality slider, and watch how many numbers survive and how close the result is."],
   queens:["N-Queens backtracking","Place queens row by row; when a row has no safe column, undo the last choice. Raise N to see how fast the work grows."]
 };
-var LAB_AT={"sd-zoom":["zmbw","xzoom"],"sd-cloudauth":["cadecide","xcauth"],"sd-datacenter":["dcpow","xdc"],"sd-docker":["dkbuild","xdocker"],"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
+var LAB_AT={"sd-latency":["ltsum"],"sd-zoom":["zmbw","xzoom"],"sd-cloudauth":["cadecide","xcauth"],"sd-datacenter":["dcpow","xdc"],"sd-docker":["dkbuild","xdocker"],"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
   "sd-consistency":["quorum","raft"],"sd-v-queue":["pc"],"sd-reliability":["breaker","retry"],"sd-w-crawler":["bloom"],"sd-w-kv":["ring","quorum"],
   "sd-video":["stream","abrsim","codec","gop","dct"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"],"sd-ride":["ride","dispatch"],"sd-notify":["push","pushlab"],"sd-comments":["comments","ranklab","pagelab"],"sd-reviews":["reviews","ratinglab","fakelab"],"sd-ads":["ads","auction","pacing"],
   "sd-l-lru":["lru","lfu"],"sd-l-concurrency":["race","deadlock"],"sd-conpar":["race","deadlock"],"sd-ds-heap":["heap","topk"],"sd-ds-graph":["grid","topo"],"sd-ds-hash":["hashmap","bloom"],
@@ -19057,6 +19157,56 @@ LABS.zmbw=function(el){
     el.querySelector(".lnote").innerHTML="Made-up round numbers: a large video is "+HI+" Mbps, a small one "+LO+" Mbps. The forwarder shows one large video plus small tiles, at most "+MAX+" on screen."+(others>MAX?" The other "+(others-MAX)+" are not sent to you at all.":"");
   }
   lxBind(el,st,draw);
+  draw();
+};
+
+LABS.ltsum=function(el){
+  var st={cache:4,db:3,out:1,where:"zone",how:"seq"};
+  var HOP={zone:[0.5,"same zone"],az:[1.5,"another zone"],far:[100,"another continent"]};
+  var HOW={seq:"one after another",par:"at the same time",batch:"batched per store"};
+  el.innerHTML=lxRange("cache","Cache reads",0,20,1,4)+lxRange("db","Database queries",0,20,1,3)+lxRange("out","Calls to another company",0,3,1,1)
+    +'<div class="lbtns" role="group" aria-label="Where the data is"><span class="lk">Cache and database in</span>'+Object.keys(HOP).map(function(k){return '<button type="button" data-w="'+k+'">'+HOP[k][1]+'</button>'}).join("")+'</div>'
+    +'<div class="lbtns" role="group" aria-label="How the calls are made"><span class="lk">Calls made</span>'+Object.keys(HOW).map(function(k){return '<button type="button" data-h="'+k+'">'+HOW[k]+'</button>'}).join("")+'</div>'
+    +'<div class="lview"></div><p class="lmsg" aria-live="polite"></p><p class="lk lnote"></p>';
+  /* time for one group of n calls: a round trip plus the work */
+  function group(n,hop,work){
+    if(!n) return 0;
+    if(st.how==="seq") return n*(hop+work);
+    if(st.how==="par") return hop+work;
+    return hop+work*(1+(n-1)*0.1);
+  }
+  function fmt(ms){return ms<10?(Math.round(ms*10)/10)+" ms":Math.round(ms)+" ms"}
+  function draw(){
+    var hop=HOP[st.where][0];
+    var parts=[["Cache",group(st.cache,hop,0.1),"ok"],["Database",group(st.db,hop,3),"acc"],["Outside",st.out?(st.how==="par"?300:st.out*300):0,"bad"]];
+    var APP=5,at=APP,end=APP;
+    var rows=[["Your code",0,APP,""]];
+    parts.forEach(function(p){
+      var from=st.how==="par"?APP:at;
+      rows.push([p[0],from,p[1],p[2]]);
+      at+=p[1];end=Math.max(end,from+p[1]);
+    });
+    var W=240,X=92,s="";
+    rows.forEach(function(r,i){
+      var y=6+i*30,a=X+r[1]/end*W,w=r[2]?Math.max(2,r[2]/end*W):0;
+      s+=T(4,y+16,r[0],"s")+(w?'<rect class="nd '+r[3]+'" x="'+a.toFixed(1)+'" y="'+y+'" width="'+w.toFixed(1)+'" height="22" rx="3"/>':"")+T(396,y+16,r[2]?fmt(r[2]):"none","s","end");
+    });
+    el.querySelector(".lview").innerHTML='<svg viewBox="0 0 400 128" style="max-width:520px" role="img" aria-label="When each group of calls starts and how long it takes">'+s+'</svg>';
+    var big=parts.slice().sort(function(a,b){return b[1]-a[1]})[0];
+    el.querySelector(".lmsg").textContent="The whole request takes about "+fmt(end)+(big[1]>APP?". The biggest part: "+{Cache:"the cache reads.",Database:"the database.",Outside:"the outside call."}[big[0]]:".");
+    el.querySelector(".lnote").innerHTML="Assumed: your code 5 ms, one round trip "+hop+" ms, cache work 0.1 ms, query work 3 ms, outside call 300 ms wherever your data is."
+      +"<br>“At the same time” only works when no call needs another’s answer. Real times vary, so measure.";
+    lxPress(el,"[data-w]",el.querySelector('[data-w="'+st.where+'"]'));
+    lxPress(el,"[data-h]",el.querySelector('[data-h="'+st.how+'"]'));
+  }
+  lxBind(el,st,draw);
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b) return;
+    if(b.hasAttribute("data-w")) st.where=b.getAttribute("data-w");
+    else if(b.hasAttribute("data-h")) st.how=b.getAttribute("data-h");
+    else return;
+    draw();
+  });
   draw();
 };
 LABS.rate=function(el){lxDrill(el,DRILL.rate)};
