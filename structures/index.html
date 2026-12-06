@@ -7235,6 +7235,81 @@ VIS.tkhotel=function(){
   ],4.4,220,"A hotel stay: one room taken from each night in a single transaction, all or nothing");
 };
 
+/* ---- E-commerce website ---- */
+VIS.ecpage=function(){
+  var S=[["Product","must have"],["Price","must have"],["Stock","must have"],["Reviews","nice to have"],["Recommends","nice to have"]];
+  function scene(o){
+    var b=B(20,96,100,44,"Page","service","acc"),i;
+    for(i=0;i<5;i++){
+      var cls="";
+      if(o.ok&&i!==3) cls="ok";
+      if(o.slow&&i===3) cls="bad";
+      b+=B(240,6+i*42,160,38,S[i][0],(o.slow&&i===3)?"slow, timed out":S[i][1],cls);
+      if(o.fan) b+=AR(122,118,238,25+i*42,"acc");
+      if(o.show&&i!==3) b+=AR(402,25+i*42,478,118,"ok");
+    }
+    if(o.show) b+=B(480,96,140,44,"Page shown","without reviews","ok");
+    return b;
+  }
+  return FR([
+    [scene({}),"A product page needs data from five services."],
+    [scene({fan:1}),"The page service calls them all at the same time, not one after another."],
+    [scene({fan:1,ok:1,slow:1}),"Four answer quickly. Reviews are slow."],
+    [scene({ok:1,slow:1,show:1}),"After a short timeout the page ships without reviews. Must-have data is never skipped."]
+  ],4.4,250,"A product page built from five services in parallel, shipped without a slow optional one");
+};
+VIS.eccart=function(){
+  function scene(o){
+    var b=B(20,30,120,50,"Guest","cookie: cart-77")+B(260,30,170,50,"Cart store","fast key-value","acc");
+    b+=AR(142,55,258,55,"acc");
+    if(o.guest) b+=CL(260,100,170,32,"cart-77: 2 shirts");
+    if(o.acct) b+=CL(470,100,150,32,"user-9: 1 mug")+AR(468,116,432,116,"acc");
+    if(o.merged) b+=CL(260,100,170,32,"user-9: 2 shirts, 1 mug","ok");
+    if(o.price) b+=B(20,150,120,44,"Checkout","")+B(260,150,170,44,"Price service","current prices","acc")+AR(258,172,142,172,"ok");
+    return b;
+  }
+  return FR([
+    [scene({guest:1}),"A guest’s cart is saved under a cart id kept in a cookie, so no login is needed."],
+    [scene({guest:1,acct:1}),"On login, the guest cart and the account’s cart are merged."],
+    [scene({merged:1}),"The cart keeps item ids and quantities only, never prices."],
+    [scene({merged:1,price:1}),"At checkout the current price is looked up, and the price paid is saved on the order."]
+  ],4.2,220,"A cart: a guest cart under a cookie id, merged on login, priced only at checkout");
+};
+VIS.ecstock=function(){
+  function scene(c,o){
+    var b=B(20,50,170,56,String(c[0]),"available",o.a||"")+B(230,50,170,56,String(c[1]),"reserved",o.r||"")+B(440,50,170,56,String(c[2]),"sold",o.s||"");
+    b+=T(315,170,"available + reserved + sold = 5","s","middle");
+    if(o.t1) b+=AR(192,78,228,78,"acc");
+    if(o.t2) b+=AR(402,78,438,78,"ok");
+    if(o.back) b+=L("M315 108 V142 H105 V110","acc")+AR(105,132,105,110,"ok");
+    if(o.who) b+=T(o.wx,36,o.who,"s acc","middle");
+    return b;
+  }
+  return FR([
+    [scene([5,0,0],{}),"Five in stock, kept as counts: available, reserved and sold."],
+    [scene([4,1,0],{r:"acc",t1:1,who:"Ann starts checkout",wx:315}),"Starting checkout reserves one for Ann, so nobody else can take it while she pays."],
+    [scene([4,0,1],{s:"ok",t2:1,who:"Ann pays",wx:520}),"Ann pays: the reservation becomes a sale."],
+    [scene([3,1,1],{r:"acc",t1:1,who:"Ben starts checkout, then leaves",wx:315}),"Ben starts checkout and walks away."],
+    [scene([4,0,1],{a:"ok",back:1}),"The reservation times out and the unit is available again."]
+  ],4,222,"Stock as three counts: a checkout reserves one, payment sells it, a timeout returns it");
+};
+VIS.eccheck=function(){
+  var X=[10,170,330,490];
+  function scene(o){
+    var T4=[["Reserve stock",o.r],["Charge card",o.c],["Create order",o.o],["Ship","" ]],b="",i;
+    for(i=0;i<4;i++) if(i<o.n) b+=B(X[i],40,130,50,T4[i][0],i===3?"after payment":"",T4[i][1]||"");
+    for(i=1;i<o.n&&i<4;i++) b+=AR(X[i-1]+132,65,X[i]-2,65,"acc");
+    if(o.rel) b+=B(10,140,130,50,"Release stock","the undo","acc")+AR(235,92,100,138,"bad");
+    return b;
+  }
+  return FR([
+    [scene({n:1,r:"ok"}),"Checkout is a few steps in different services. First, reserve the stock."],
+    [scene({n:2,r:"ok",c:"ok"}),"Then charge the card."],
+    [scene({n:4,r:"ok",c:"ok",o:"ok"}),"Then create the order and hand it to shipping."],
+    [scene({n:2,r:"ok",c:"bad",rel:1}),"If the card is declined, the reservation is released. Every step has an undo."]
+  ],4,214,"Checkout as steps with an undo: reserve, charge, create the order, or release the stock");
+};
+
 function vis(n){return '<div class="vis" data-vis="'+n+'"></div>'}
 function expandVis(h){return h.replace(/<div class="vis" data-vis="(\w+)"><\/div>/g,function(m,n){return '<div class="vis">'+VIS[n]()+'</div><div class="vctl"></div>'})}
 
@@ -7792,7 +7867,7 @@ var DGROUPS=[
   ["AWS services",["sd-aws-map","sd-aws-msg","sd-aws-lambda","sd-aws-data","sd-aws-analytics"]],
   ["Cloud and infrastructure",["sd-datacenter","sd-docker","sd-eks","sd-cloudauth"]],
   ["Databases",["sd-db-index","sd-db-sql","sd-db-dynamo","sd-db-mongo","sd-db-cassandra","sd-db-redis","sd-db-memcached"]],
-  ["Designs",["sd-w-url","sd-w-feed","sd-w-chat","sd-slack","sd-zoom","sd-notify","sd-ride","sd-delivery","sd-ship","sd-geo","sd-search","sd-video","sd-upload","sd-docs","sd-photos","sd-comments","sd-reviews","sd-ads","sd-w-crawler","sd-w-pay","sd-w-ticket","sd-w-kv"]]
+  ["Designs",["sd-w-url","sd-w-feed","sd-w-chat","sd-slack","sd-zoom","sd-notify","sd-ride","sd-delivery","sd-ship","sd-geo","sd-search","sd-video","sd-upload","sd-docs","sd-photos","sd-comments","sd-reviews","sd-ads","sd-w-crawler","sd-w-pay","sd-w-ticket","sd-w-shop","sd-w-kv"]]
 ];
 var LGROUPS=[
   ["Start here",["sd-l-approach","sd-l-solid"]],
@@ -7820,6 +7895,7 @@ var GIST={
   "sd-aws-analytics":["Athena asks, Glue prepares","Redshift is the warehouse","EMR for your own code"],
   "sd-aws-map":["A request through AWS","Control versus convenience","Fewest services that work"],
   "sd-w-ticket":["Waiting room","Atomic hold with expiry","Hotel stay by night, all or nothing"],
+  "sd-w-shop":["Parallel calls with timeouts","Cart holds ids, not prices","Reserve stock, then charge, with undo"],
   "sd-latency":["Cache under 1 ms","Database a few ms","Across the world 200 ms"],
   "sd-approach":["Clarify, estimate, define, draw, go deep","Questions to ask first","Numbers worth knowing"],
   "sd-pick":["Which database, queue and compute","L7, L4, DNS, CDN or gateway","Add a box only when needed"],
@@ -11070,6 +11146,64 @@ sp("sd-w-ticket","Ticket and hotel booking","never sell one seat or room twice",
   ["Watch","<p>Queue length and admit rate, hold success and expiry, payment success, and any seat or night sold twice (must be zero).</p>"],
   sayIt("A waiting room admits the crowd at a safe rate. A hold is one atomic update with an expiry, payment turns it into a sale, and a hotel stay takes a room from every night in one transaction, all or nothing. A unique rule is the backstop.")
 ]),
+sp("sd-w-shop","E-commerce website","from browsing to a delivered order","ecpage",
+  "People browse, fill a cart and pay. The site must stay fast on a busy day, never sell stock it does not have, and never charge twice.",[
+  ["Animation: building a product page",vis("ecpage")],
+  ["Animation: the cart",vis("eccart")],
+  ["Animation: reserving stock",vis("ecstock")],
+  ["Animation: checkout and its undo",vis("eccheck")],
+  ["The parts",
+    table(["Part","Job","Learn more"],[
+      ["<b>Catalog</b>","product data, read very often: cache and CDN","<a href='#sd-v-cache'>caching</a>"],
+      ["<b>Search</b>","find products by words","<a href='#sd-search'>search</a>"],
+      ["<b>Cart</b>","item ids and quantities, fast key-value","<a href='#sd-db-redis'>Redis</a>"],
+      ["<b>Inventory</b>","counts: available, reserved, sold","<a href='#sd-w-ticket'>holds</a>"],
+      ["<b>Orders</b>","a state machine: created, paid, packed, shipped","<a href='#sd-saga'>sagas</a>"],
+      ["<b>Payments</b>","charge once, reconcile","<a href='#sd-w-pay'>payments</a>"],
+      ["<b>Shipping</b>","pack, route, deliver","<a href='#sd-ship'>shipping</a>"],
+      ["<b>Reviews</b>","stars and text","<a href='#sd-reviews'>reviews</a>"]
+    ])],
+  ["Key choices",
+    table(["Choice","Pick"],[
+      ["Product page","cached data, other calls in parallel, a timeout on each"],
+      ["Cart","by cart id; guests by cookie; merge on login"],
+      ["Reserve stock","when checkout starts, not when added to the cart"],
+      ["Price","look it up again at checkout; save the price paid on the order"],
+      ["Order","one state at a time, changed only by a conditional update"],
+      ["Search","an index fed by events from the catalog, a little behind"]
+    ])],
+  ["When a part is down",
+    table(["Down","The page does"],[
+      ["Reviews or recommendations","skip them, or show cached ones"],
+      ["Stock check is slow","show “in stock”, and check again at checkout"],
+      ["Price or product","show a clear error: these are must-haves"],
+      ["Payment is slow","show the order as pending; confirm by webhook"]
+    ])],
+  ["On a big sale day",
+    ul(["Cache catalog pages and images in a CDN, and send emails from a queue.",
+        "Reserve stock with one atomic update, and let reservations expire.",
+        "Scale the cart and catalog reads freely: they are cheap. Protect the order and payment path.",
+        "For a single hot item, use the <a href='#sd-w-ticket'>waiting room</a> idea."])],
+  ["Code",
+    codeBlk(["-- reserve: 0 rows changed means sold out",
+      "UPDATE inventory",
+      "   SET available = available - :qty, reserved = reserved + :qty",
+      " WHERE sku = :sku AND available >= :qty;",
+      "",
+      "-- one order state at a time",
+      "UPDATE orders SET status = 'paid' WHERE id = :id AND status = 'created';"]),
+    codeBlk(["async def optional(call, fallback, seconds=0.3):",
+      "    try:",
+      "        return await asyncio.wait_for(call, seconds)",
+      "    except Exception:",
+      "        return fallback          # nice-to-have: never fail the page",
+      "",
+      "product, price, stock, reviews = await asyncio.gather(",
+      "    get_product(id), get_price(id), get_stock(id),   # must-have",
+      "    optional(get_reviews(id), []))"])],
+  ["Watch","<p>Page speed and fallback rate, checkout success, reservations expiring, payment success, orders stuck in a state, and stock sold twice (must be zero).</p>"],
+  sayIt("The page service calls catalog, price and stock in parallel with timeouts and skips optional parts. The cart stores ids only, stock is reserved at checkout with one atomic update, and checkout is a saga with an undo for each step.")
+]),
 sp("sd-w-kv","Key-value store","build your own DynamoDB","kvw",
   "Put and get by key, over many machines, and stay up when some of them fail.",[
   ["Animation: write to three, wait for two",vis("kvw")],
@@ -12907,6 +13041,10 @@ api:[
 ["Long polling","The server holds the request open until there is something to say.",{p:"sd-api"}],
 ["Server-sent events","The server pushes a one-way stream to the browser over HTTP.",{aka:"SSE",p:"sd-api"}],
 ["WebSocket","A connection that stays open so both sides can send at any time.",{p:"sd-w-chat",v:"chat"}],
+["Stock reservation","A temporary claim on units of stock while a buyer checks out, released if they do not pay.",{p:"sd-w-shop",v:"ecstock"}],
+["Cart merge","Combining a guest cart with the account cart when the shopper logs in.",{p:"sd-w-shop",v:"eccart"}],
+["Fallback","What to show or do when a part fails, such as skipping reviews or using cached data.",{p:"sd-w-shop",v:"ecpage",lab:"ectime"}],
+["Order state machine","An order moves through set states, each change allowed only from the right previous state.",{p:"sd-w-shop",lab:"xshop"}],
 ["Waiting room","A queue in front of a busy system that admits people at a safe rate.",{p:"sd-w-ticket",v:"tkroom"}],
 ["Seat hold","A temporary claim on a seat that expires if the buyer does not pay in time.",{p:"sd-w-ticket",v:"tkhold"}],
 ["Room night","One room for one night: the unit a hotel counts and sells.",{p:"sd-w-ticket",v:"tkhotel",lab:"tkbook"}],
@@ -13516,6 +13654,8 @@ var LABINFO={
   xawmap:["Inside a web app on AWS","Route 53 to the database, with a queue on the side."],
   tkbook:["Book a hotel stay","Pick a stay and book: one room per night, all or nothing."],
   xtick:["Inside a booking system","Waiting room, holds, payment and the inventory database."],
+  ectime:["Build a product page","Slow optional calls, a timeout, and parallel or one after another."],
+  xshop:["Inside an online shop","Page, cart, orders, inventory, payments and shipping."],
   rate:["Inside a rate limiter","Start with the whole path, then open the gateway, the rules, the algorithms, the counter store or the 429 reply. Each level steps through what happens and lists the metrics to watch."],
   ratelab:["Rate limiter lab: six algorithms","Send single requests, a burst of 10 or a burst that straddles a window edge, and watch six algorithms decide on the same traffic. Compare what each accepts, refuses and lets through in any second."],
   lru:["LRU cache","Click keys to access them and watch what gets evicted. The table runs the same sequence through FIFO and LFU."],
@@ -13568,13 +13708,13 @@ var LABINFO={
   dct:["Compress a block","An 8 by 8 block goes through a real DCT and quantization. Pick a pattern, move the quality slider, and watch how many numbers survive and how close the result is."],
   queens:["N-Queens backtracking","Place queens row by row; when a row has no safe column, undo the last choice. Raise N to see how fast the work grows."]
 };
-var LAB_AT={"sd-w-ticket":["tkbook","xtick"],"sd-aws-map":["awcomp","xawmap"],"sd-aws-analytics":["awpick","xawan"],"sd-aws-data":["awcap","xawdata"],"sd-aws-lambda":["lmconc","xlambda"],"sd-aws-msg":["awvis","xawsq"],"sd-ship":["shtrack","xship"],"sd-delivery":["dvsend","xdeliv"],"sd-spark":["sptask","xspark"],"sd-flink":["flwmk","xflink"],"sd-saga":["sarun","xsaga"],"sd-bigfast":["bdscan"],"sd-latency":["ltsum"],"sd-zoom":["zmbw","xzoom"],"sd-cloudauth":["cadecide","xcauth"],"sd-datacenter":["dcpow","xdc"],"sd-docker":["dkbuild","xdocker"],"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
+var LAB_AT={"sd-w-shop":["ectime","xshop"],"sd-w-ticket":["tkbook","xtick"],"sd-aws-map":["awcomp","xawmap"],"sd-aws-analytics":["awpick","xawan"],"sd-aws-data":["awcap","xawdata"],"sd-aws-lambda":["lmconc","xlambda"],"sd-aws-msg":["awvis","xawsq"],"sd-ship":["shtrack","xship"],"sd-delivery":["dvsend","xdeliv"],"sd-spark":["sptask","xspark"],"sd-flink":["flwmk","xflink"],"sd-saga":["sarun","xsaga"],"sd-bigfast":["bdscan"],"sd-latency":["ltsum"],"sd-zoom":["zmbw","xzoom"],"sd-cloudauth":["cadecide","xcauth"],"sd-datacenter":["dcpow","xdc"],"sd-docker":["dkbuild","xdocker"],"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
   "sd-consistency":["quorum","raft"],"sd-v-queue":["pc"],"sd-reliability":["breaker","retry"],"sd-w-crawler":["bloom"],"sd-w-kv":["ring","quorum"],
   "sd-video":["stream","abrsim","codec","gop","dct"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"],"sd-ride":["ride","dispatch"],"sd-notify":["push","pushlab"],"sd-comments":["comments","ranklab","pagelab"],"sd-reviews":["reviews","ratinglab","fakelab"],"sd-ads":["ads","auction","pacing"],
   "sd-l-lru":["lru","lfu"],"sd-l-concurrency":["race","deadlock"],"sd-conpar":["race","deadlock"],"sd-ds-heap":["heap","topk"],"sd-ds-graph":["grid","topo"],"sd-ds-hash":["hashmap","bloom"],
   "sd-al-sort":["sort"],"sd-al-bsearch":["bsearch"],"sd-al-twoptr":["window"],"sd-al-dp":["dp"],"sd-al-dijkstra":["dijkstra"],"sd-al-backtrack":["queens"],
   "sd-al-mono":["mono"],"sd-al-mst":["mst"]};
-var DRL={xtick:1,xawmap:1,xawan:1,xawdata:1,xlambda:1,xawsq:1,xship:1,xdeliv:1,xspark:1,xflink:1,xsaga:1,xzoom:1,xcauth:1,xdc:1,xdocker:1,xchat:1,xslack:1,xkafka:1,xeks:1,xdrive:1,xdocs:1,xphotos:1,xmysql:1,xoracle:1,xdynamo:1,xmongo:1,xcass:1,xredis:1,xmemc:1,codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
+var DRL={xshop:1,xtick:1,xawmap:1,xawan:1,xawdata:1,xlambda:1,xawsq:1,xship:1,xdeliv:1,xspark:1,xflink:1,xsaga:1,xzoom:1,xcauth:1,xdc:1,xdocker:1,xchat:1,xslack:1,xkafka:1,xeks:1,xdrive:1,xdocs:1,xphotos:1,xmysql:1,xoracle:1,xdynamo:1,xmongo:1,xcass:1,xredis:1,xmemc:1,codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
 function labBlock(n,pre){return [(DRL[n]?"Explore: ":(pre||""))+LABINFO[n][0],'<p>'+LABINFO[n][1]+'</p>'+lab(n)]}
 /* The same lab used to sit on several pages. Each lab lives on one page; the others point to it. */
 var LAB_ALSO={"sd-w-kv":{ring:"sd-data",quorum:"sd-consistency"},"sd-l-lru":{lru:"sd-v-cache",lfu:"sd-v-cache"},"sd-w-crawler":{bloom:"sd-ds-hash"},
@@ -21539,6 +21679,76 @@ DRILL.xtick={crumb:"Booking system",h:196,label:"Inside a ticket and hotel booki
   }
 };
 LABS.xtick=function(el){lxDrill(el,DRILL.xtick)};
+
+LABS.ectime=function(el){
+  var st={rev:450,rec:250,to:300,mode:"par"},MUST=[["Product",40],["Price",30],["Stock",25]];
+  el.innerHTML=lxRange("rev","Reviews take (ms)",10,1000,10,450)+lxRange("rec","Recommendations take (ms)",10,1000,10,250)+lxRange("to","Timeout for nice-to-have calls (ms)",50,1000,10,300)
+    +'<div class="lbtns" role="group" aria-label="How the calls are made"><span class="lk">Calls are made</span><button type="button" data-b="par">at the same time</button><button type="button" data-b="seq">one after another</button></div>'
+    +'<div class="lview"></div><p class="lmsg" aria-live="polite"></p><p class="lk lnote"></p>';
+  function calls(){
+    var rows=MUST.map(function(m){return {n:m[0],ms:m[1],cut:false}});
+    rows.push({n:"Reviews",ms:Math.min(st.rev,st.to),cut:st.rev>st.to});
+    rows.push({n:"Recs",ms:Math.min(st.rec,st.to),cut:st.rec>st.to});
+    return rows;
+  }
+  function plan(){
+    var rows=calls(),t=0,total=0;
+    rows.forEach(function(r){
+      if(st.mode==="seq"){r.start=t;t+=r.ms;r.end=t}else{r.start=0;r.end=r.ms}
+      total=Math.max(total,r.end);
+    });
+    return {rows:rows,total:total};
+  }
+  function draw(){
+    var p=plan(),rows=p.rows,seqTotal=rows.reduce(function(a,r){return a+r.ms},0),max=Math.max(seqTotal,1),s="";
+    function X(v){return 62+v/max*326}
+    rows.forEach(function(r,i){
+      var y=4+i*24;
+      s+=T(4,y+14,r.n,"s")+'<rect class="nd '+(r.cut?"bad":"ok")+'" x="'+X(r.start).toFixed(1)+'" y="'+y+'" width="'+Math.max(2,X(r.end)-X(r.start)).toFixed(1)+'" height="16" rx="3"/>';
+    });
+    s+=L("M"+X(p.total).toFixed(1)+" 0 L"+X(p.total).toFixed(1)+" 124","acc d");
+    el.querySelector(".lview").innerHTML='<svg viewBox="0 0 400 128" style="max-width:520px" role="img" aria-label="When each call starts and ends, with the page ready time marked">'+s+'</svg>';
+    var skipped=rows.filter(function(r){return r.cut}).map(function(r){return r.n==="Recs"?"recommendations":"reviews"});
+    el.querySelector(".lmsg").textContent=(st.mode==="par"?"At the same time":"One after another")+": the page is ready in "+p.total+" ms. "+(skipped.length?"Skipped after the timeout: "+skipped.join(" and ")+".":"Everything arrived in time.");
+    el.querySelector(".lnote").innerHTML="Must-have calls here take about 40, 30 and 25 ms. Nice-to-have calls are cut off at the timeout and the page ships without them."
+      +"<br>The dashed line marks when the page is ready. Red bars were cut off.";
+    el.querySelectorAll("[data-b]").forEach(function(b){b.setAttribute("aria-pressed",String(b.getAttribute("data-b")===st.mode))});
+  }
+  lxBind(el,st,draw);
+  el.addEventListener("click",function(e){var b=e.target.closest("button");if(!b||!b.hasAttribute("data-b")) return;st.mode=b.getAttribute("data-b");draw()});
+  draw();
+};
+DRILL.xshop={crumb:"Shop",h:196,label:"Inside an online shop",summary:"The pieces behind a product page, a cart and an order. Click Orders to open the checkout.",
+  nodes:[
+    dbN("web",0,0,"Browser","web or app","Asks for pages and sends checkout."),
+    dbN("page",1,0,"Page service","builds pages","Calls other services in parallel, with timeouts.","acc"),
+    dbN("cart",2,0,"Cart","key-value","Holds item ids and quantities."),
+    dbN("order",3,0,"Orders","state machine","Creates and tracks the order.","acc","order"),
+    dbN("ship",4,0,"Shipping","delivers","Takes paid orders and delivers them."),
+    dbN("search",1,1,"Search","index","Finds products by words."),
+    dbN("cat",2,1,"Catalog","product data","Names, photos and prices, read very often."),
+    dbN("stock",3,1,"Inventory","counts","Available and reserved units."),
+    dbN("pay",4,1,"Payments","provider","Charges the card once.")
+  ],
+  edges:dbEdges("web-page page-cart cart-order order-ship page-search page-cat order-stock order-pay"),
+  steps:dbSteps([["web page","A page is requested."],["page search","Search results come from the index."],["page cat","Product data comes from the catalog."],["page cart","The cart is read."],["cart order","Checkout creates an order."],["order stock","Stock is reserved."],["order pay","The card is charged."],["order ship","A paid order goes to shipping."]]),
+  metrics:[["Page p99 latency","Speed users feel","Within the plan","Rising"],["Fallback rate","How often optional data is skipped","Low","Rising"],["Cart to checkout rate","Shoppers who go on","Steady","Dropping suddenly"],["Checkout success rate","Orders completed","High","Falling"],["Reservations expired","Abandoned checkouts","A steady share","A spike"],["Payment success rate","Money flowing","High","Falling"],["Orders stuck in one state","Pipeline health","Few","Growing"],["Search zero-result rate","Findability","Low","Rising"]],
+  fail:"If a nice-to-have service is down, the page ships without it. If a must-have service is down, show a clear error. If checkout fails midway, undo the earlier steps.",
+  parts:{
+    order:{name:"Orders",h:196,label:"Checkout as a saga",summary:"Steps in order, each with an undo if a later step fails.",
+      nodes:[
+        dbN("res",0,0,"Reserve stock","step 1","Reserve the units. Undo: release them.","acc"),
+        dbN("chg",1,0,"Charge card","step 2","Charge once, with an idempotency key. Undo: refund.","acc"),
+        dbN("crt",2,0,"Create order","step 3","Record the order with the price paid."),
+        dbN("shp",3,0,"Ship","step 4","Hand the paid order to shipping."),
+        dbN("rel",1,1,"Release stock","the undo","Runs if the charge fails.")
+      ],
+      edges:dbEdges("res-chg chg-crt crt-shp chg-rel"),
+      steps:dbSteps([["res chg","Stock is reserved, so charge the card."],["chg crt","Paid: create the order."],["crt shp","Send it to shipping."],["chg rel","Charge failed: release the stock."]])
+    }
+  }
+};
+LABS.xshop=function(el){lxDrill(el,DRILL.xshop)};
 LABS.rate=function(el){lxDrill(el,DRILL.rate)};
 LABS.ratelab=function(el){
   var AL=[["tb","Token bucket"],["lb","Leaky bucket"],["fw","Fixed window"],["sl","Sliding log"],["sc","Two windows"],["cc","Concurrency cap"]];
