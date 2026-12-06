@@ -7310,6 +7310,111 @@ VIS.eccheck=function(){
   ],4,214,"Checkout as steps with an undo: reserve, charge, create the order, or release the stock");
 };
 
+/* ---- Layers and dependency injection ---- */
+VIS.aplayer=function(){
+  var Y=[8,64,120,176],N=[["Web layer","controllers"],["Service layer","the rules"],["Repository","stored objects"],["Database","tables"]];
+  function stack(hi){
+    var b="",i;
+    for(i=0;i<4;i++) b+=B(240,Y[i],160,36,N[i][0],N[i][1],hi===i?"acc":"");
+    for(i=0;i<3;i++) b+=AR(320,Y[i]+38,320,Y[i+1]-2,"acc");
+    return b;
+  }
+  return FR([
+    [stack(-1),"Layers: each one calls only the layer below. The web layer never touches the database."],
+    [stack(1)+T(412,86,"rules only: no HTTP, no SQL","s acc"),"The service layer holds the rules. It knows nothing about the web or about SQL."],
+    [B(240,10,160,36,"Service","the rules")+AR(320,48,320,78,"acc")+B(240,80,160,36,"OrderStore","interface it owns","acc")
+      +B(100,160,170,36,"SqlStore","implements it")+B(370,160,170,36,"FakeStore","for tests","ok")+AR(190,158,290,118,"ok")+AR(450,158,350,118,"ok"),
+     "Dependency inversion: the service owns the interface and the database code implements it."],
+    [L("M250 110 L285 50 L355 50 L390 110 L355 170 L285 170 Z","")+T(320,106,"Core","b","middle")+T(320,124,"the rules","s","middle")
+      +B(20,60,130,34,"Web","adapter")+B(20,126,130,34,"Tests","adapter")+AR(152,77,262,97,"acc")+AR(152,143,262,123,"acc")
+      +B(490,60,130,34,"SQL database","adapter")+B(490,126,130,34,"Fake database","adapter","ok")+AR(378,97,488,77,"ok")+AR(378,123,488,143,"ok"),
+     "Hexagonal: the core talks to the outside only through ports, and adapters plug in."]
+  ],4.4,250,"Layers, dependency inversion with an interface, and the hexagonal view with adapters");
+};
+VIS.apdi=function(){
+  function pair(){return B(60,130,130,44,"Store","SqlStore","")+B(250,130,140,44,"OrderService","","acc")}
+  return FR([
+    [B(30,50,170,60,"OrderService","builds its own SqlStore","bad")+AR(202,80,258,80,"bad")+B(260,50,130,60,"SqlStore","")+AR(392,80,448,80,"")+B(450,50,150,60,"Database","real, always"),
+     "Hard-wired: the service builds its own database object, so a test needs a real database."],
+    [B(250,16,140,44,"main","composition root","acc")+B(60,130,130,44,"SqlStore","")+B(250,130,140,44,"OrderService","","acc")
+      +AR(280,62,150,128,"acc")+AR(320,62,320,128,"acc")+AR(192,152,248,152,"ok")+T(220,194,"passed in","s","middle"),
+     "Injected: one place builds the objects and hands the store to the service."],
+    [B(250,16,140,44,"test","builds fakes","acc")+B(60,130,130,44,"FakeStore","in memory","ok")+B(250,130,140,44,"OrderService","same code","acc")
+      +AR(280,62,150,128,"acc")+AR(320,62,320,128,"acc")+AR(192,152,248,152,"ok")+T(220,194,"passed in","s","middle"),
+     "A test passes a fake instead. The service code does not change."],
+    [B(250,16,140,44,"DI container","reads config","acc")+B(30,130,150,44,"OrderService","")+B(245,130,150,44,"SqlStore","")+B(460,130,150,44,"EmailNotifier","")
+      +AR(280,62,110,128,"acc")+AR(320,62,320,128,"acc")+AR(360,62,520,128,"acc"),
+     "A container (Spring, .NET, Guice) can do the same wiring from configuration."]
+  ],4.4,228,"Dependency injection: hard-wired, injected by main, injected by a test, wired by a container");
+};
+
+/* ---- Repository and unit of work ---- */
+VIS.aprepo=function(){
+  function base(o){
+    return B(20,90,110,44,"Service","the rules",o.sc||"")+B(200,90,150,44,"Repository",o.rs||"get, add, find",o.rc||"")+B(450,90,150,44,o.dn||"Database",o.ds||"tables",o.dc||"");
+  }
+  return FR([
+    [base({})+AR(132,108,198,108,"acc")+T(165,98,"get(7)","s","middle")+AR(352,108,448,108,"acc")+T(400,98,"SELECT ...","s","middle"),
+     "The service asks for an Order. The repository runs the SQL."],
+    [base({})+AR(198,122,132,122,"ok")+AR(448,122,352,122,"ok")+T(165,152,"an Order","s","middle")+T(400,152,"rows","s","middle"),
+     "The repository turns the rows into a whole object and hands it back."],
+    [base({rs:"in-memory",dn:"Memory",ds:"a dict",dc:"ok"})+AR(132,108,198,108,"acc")+AR(352,108,448,108,"ok"),
+     "In a test, an in-memory repository with the same methods replaces the database."],
+    [base({sc:"bad",rs:"find_overdue()"})+T(75,148,"writes SQL itself","s bad","middle")+L("M75 88 V50 H525 V88","bad")+AR(525,70,525,88,"bad"),
+     "Do not leak queries into the rules. Give the repository a named method instead."]
+  ],4.4,232,"A repository between the service and the database, swapped for memory in a test");
+};
+VIS.apuow=function(){
+  function scene(o){
+    var b=L("M20 40 H350 V190 H20 Z","d")+T(185,32,"unit of work","s","middle");
+    var O=[["Order",o.o,o.os],["Stock",o.s,o.ss],["Customer",o.c,o.cs]],X=[40,150,260],W=[90,90,80];
+    O.forEach(function(x,i){b+=CL(X[i],70,W[i],36,x[0],x[1]||"")+T(X[i]+W[i]/2,126,x[2],"s","middle")});
+    b+=B(450,70,150,70,"Database",o.db||"one transaction",o.dc||"");
+    if(o.commit) b+=AR(352,105,448,105,"ok")+T(400,95,"commit","s ok","middle");
+    if(o.fail) b+=T(185,168,"rolled back: nothing written","s bad","middle");
+    return b;
+  }
+  return FR([
+    [scene({o:"acc",os:"changed",s:"acc",ss:"changed",cs:"unchanged"}),"The unit of work remembers which objects changed during the task."],
+    [scene({o:"ok",os:"saved",s:"ok",ss:"saved",cs:"unchanged",commit:1,dc:"ok",db:"both saved"}),"Commit writes every change in one transaction."],
+    [scene({os:"discarded",s:"bad",ss:"error",cs:"unchanged",fail:1}),"If anything fails before the commit, nothing is written."]
+  ],4.4,232,"A unit of work tracking changes, committing them together, or rolling everything back");
+};
+
+/* ---- MVC, MVP, MVVM ---- */
+VIS.apmvc=function(){
+  function scene(n){
+    var b=B(20,16,100,40,"User","")+B(260,16,140,50,"Controller","handles input",n===1?"acc":"")+B(480,130,130,50,"Model","data + rules",n===2?"acc":"")+B(20,130,120,50,"View","draws the screen",n===3?"acc":"");
+    if(n>=1) b+=AR(122,36,258,40,"acc")+T(190,28,"taps Add","s","middle");
+    if(n>=2) b+=AR(370,68,500,128,"acc")+T(400,116,"update","s","middle");
+    if(n>=3) b+=AR(478,155,142,155,"ok")+T(310,148,"change notice, view reads data","s","middle");
+    if(n>=4) b+=AR(70,128,70,58,"ok")+T(80,96,"new screen","s");
+    return b;
+  }
+  return FR([
+    [scene(1),"The user acts on the screen. The controller receives the input."],
+    [scene(2),"The controller changes the model: the data and the rules."],
+    [scene(3),"The model announces the change, and the view reads it to redraw."],
+    [scene(4),"The user sees the new screen. Web MVC differs: the controller picks a view per request."]
+  ],4.4,214,"MVC: the controller handles input, changes the model, and the view redraws from the model");
+};
+VIS.apmvvm=function(){
+  function scene(n){
+    var b=B(20,70,130,60,"View","UI only",n===4?"ok":"")+B(250,70,150,60,"ViewModel","state + commands",n===1||n===3?"acc":"")+B(500,70,110,60,"Model","data + rules",n===2?"acc":"");
+    if(n>=1) b+=AR(152,90,248,90,"acc")+T(200,82,"command","s","middle");
+    if(n>=2) b+=AR(402,92,498,92,"acc")+T(450,84,"update","s","middle");
+    if(n>=3) b+=AR(498,112,402,112,"ok")+T(450,128,"new value","s","middle");
+    if(n>=4) b+=AR(248,112,152,112,"ok")+T(200,128,"binding","s","middle");
+    return b;
+  }
+  return FR([
+    [scene(1),"A tap runs a command that is bound to the ViewModel."],
+    [scene(2),"The ViewModel changes the model."],
+    [scene(3),"The model gives back a new value, and the ViewModel’s property changes."],
+    [scene(4),"A data binding refreshes the view. The ViewModel never holds the view."]
+  ],4.4,190,"MVVM: a bound command reaches the ViewModel, the model changes, and a binding refreshes the view");
+};
+
 function vis(n){return '<div class="vis" data-vis="'+n+'"></div>'}
 function expandVis(h){return h.replace(/<div class="vis" data-vis="(\w+)"><\/div>/g,function(m,n){return '<div class="vis">'+VIS[n]()+'</div><div class="vctl"></div>'})}
 
@@ -7872,6 +7977,7 @@ var DGROUPS=[
 var LGROUPS=[
   ["Start here",["sd-l-approach","sd-l-solid"]],
   ["Design patterns",["sd-l-creational","sd-l-structural","sd-l-behavioral"]],
+  ["Application patterns",["sd-l-layers","sd-l-data","sd-l-ui"]],
   ["Concurrency",["sd-conpar","sd-l-concurrency"]],
   ["Problems",["sd-l-parking","sd-l-elevator","sd-l-vending","sd-l-lru","sd-l-atm","sd-l-tictactoe","sd-l-splitwise","sd-l-logger"]]
 ];
@@ -7896,6 +8002,9 @@ var GIST={
   "sd-aws-map":["A request through AWS","Control versus convenience","Fewest services that work"],
   "sd-w-ticket":["Waiting room","Atomic hold with expiry","Hotel stay by night, all or nothing"],
   "sd-w-shop":["Parallel calls with timeouts","Cart holds ids, not prices","Reserve stock, then charge, with undo"],
+  "sd-l-layers":["Layers: each calls only the one below","Inject through the constructor","Fakes make tests fast"],
+  "sd-l-data":["Repository: get, add, named finds","Unit of work commits once","Repositories do not commit"],
+  "sd-l-ui":["Controller, presenter or ViewModel","The view never holds the data","Binding refreshes the screen"],
   "sd-latency":["Cache under 1 ms","Database a few ms","Across the world 200 ms"],
   "sd-approach":["Clarify, estimate, define, draw, go deep","Questions to ask first","Numbers worth knowing"],
   "sd-pick":["Which database, queue and compute","L7, L4, DNS, CDN or gateway","Add a box only when needed"],
@@ -10342,6 +10451,112 @@ sp("sd-aws-map","Which AWS service?","the map: I need X, so use Y","awmap",
       "  }",
       "}"])],
   sayIt("A request goes Route 53, CloudFront, a load balancer or API Gateway, compute, then a cache, database and S3, with a queue for slow work. I use the fewest managed services that work, and Step Functions with retries and a refund step for multi-step flows.")
+]),
+sp("sd-l-layers","Layers and dependency injection","keep the rules apart from the web and the database","aplayer",
+  "Code is easier to change and test when the business rules do not know which web framework, database or clock sits underneath.",[
+  ["Animation: layers and the hexagon",vis("aplayer")],
+  ["Animation: injecting a dependency",vis("apdi")],
+  ["The layers",
+    table(["Layer","Job","Knows about"],[
+      ["<b>Web</b> (controller)","turn a request into a call, and the result into a response","the service layer"],
+      ["<b>Service</b>","the rules and the steps of each use case","repository interfaces"],
+      ["<b>Repository</b>","load and save objects: <a href='#sd-l-data'>next page</a>","the database"],
+      ["<b>Database</b>","keep the data","nothing above it"]
+    ])+'<p>The hexagonal view (ports and adapters) draws the same idea as a core with plugs: the web, a test, a database are each an adapter.</p>'],
+  ["Three ways to inject",
+    table(["Style","How","Note"],[
+      ["<b>Constructor</b>","pass it when the object is built","the usual choice: the object is never half-built"],
+      ["<b>Setter</b>","set it after building","for optional parts"],
+      ["<b>Interface</b>","an interface the object implements to receive it","rare"]
+    ])+'<p>The opposite is a <b>service locator</b>: the object asks a global registry for what it needs. It decouples too, but hides what an object depends on.</p>'],
+  ["Rules that save you",
+    ul(["Build the objects in <b>one place</b>, the composition root (<code>main</code>), and pass them in.",
+        "Depend on an interface <b>you own</b>, not on a library’s class.",
+        "Inject things that change or touch the outside: database, clock, email, random. Do not inject plain values.",
+        "A constructor with six or more parameters usually means the class does too much: see <a href='#sd-l-solid'>SOLID</a>."])],
+  ["Code",
+    py(`class OrderService:
+    def __init__(self, store, notifier):      # dependencies are passed in
+        self.store, self.notifier = store, notifier
+
+    def place(self, order):
+        self.store.save(order)
+        self.notifier.send(order.email, "Thanks!")
+
+# composition root: the one place that picks real classes
+service = OrderService(SqlStore(url), EmailNotifier(smtp))
+
+# a test: fakes, no database, no email
+service = OrderService(MemoryStore(), FakeNotifier())`)],
+  sayIt("Layers keep the rules away from the web and the database. I pass dependencies in through the constructor, build everything in one composition root, and let tests pass fakes, so the service code never changes.")
+]),
+sp("sd-l-data","Repository and unit of work","a door to stored objects, and changes that save together","aprepo",
+  "A repository lets the rules treat stored objects like a collection in memory. A unit of work makes several changes save together or not at all.",[
+  ["Animation: the repository",vis("aprepo")],
+  ["Animation: the unit of work",vis("apuow")],
+  ["Words that get mixed up",
+    table(["Name","What it is"],[
+      ["<b>Repository</b>","a collection-like door to stored objects: get, add, find"],
+      ["<b>Unit of work</b>","tracks the objects changed in one task and writes them in one transaction"],
+      ["<b>Service layer</b>","one function per use case: opens a unit of work and uses repositories"],
+      ["<b>DTO</b>","plain data for crossing a boundary, such as an API response"],
+      ["<b>Active record</b>","the object saves itself: <code>order.save()</code>"],
+      ["<b>Data mapper</b>","a separate mapper moves data between objects and tables"]
+    ])],
+  ["Do you need them?",
+    ul(["Many ORMs already do the work: a SQLAlchemy session tracks changes and commits them together.",
+        "A repository on top is worth it to test without a database, or to hide the ORM from the rules.",
+        "For a simple form-over-table app, skip both."])],
+  ["Rules that save you",
+    ul(["One repository per main object (an order with its lines), not one per table.",
+        "Return objects, not rows. Give queries names: <code>find_overdue</code>, not a SQL string from the service.",
+        "Repositories do not commit. The unit of work commits, once, at the end.",
+        "Keep the transaction short. Across services it cannot help: use a <a href='#sd-saga'>saga</a>."])],
+  ["Code",
+    py(`class OrderRepository:
+    def get(self, order_id): ...
+    def add(self, order): ...
+    def find_overdue(self, today): ...     # a named question, not raw SQL
+
+def cancel_order(order_id):                 # a service-layer function
+    with UnitOfWork() as uow:               # one transaction
+        order = uow.orders.get(order_id)
+        order.cancel()                      # changes the object
+        uow.stock.release(order.items)
+        uow.commit()                        # both saved together, or neither`)],
+  sayIt("A repository hides storage behind get, add and named finds, so tests can use memory. A unit of work tracks the changes of one task and commits them in a single transaction, or rolls back.")
+]),
+sp("sd-l-ui","MVC, MVP and MVVM","keep the screen apart from the data and the rules","apmvc",
+  "Three ways to split a screen from its data. They differ in who handles the user’s action, and how the screen finds out something changed.",[
+  ["Animation: MVC",vis("apmvc")],
+  ["Animation: MVVM",vis("apmvvm")],
+  ["Side by side",
+    table(["","MVC","MVP","MVVM"],[
+      ["<b>Handles input</b>","controller","presenter","bound commands"],
+      ["<b>View updates</b>","reads the model","presenter tells it","a binding refreshes it"],
+      ["<b>Knows the view</b>","picks one","yes, by interface","no"],
+      ["<b>Test with no screen</b>","partly","yes, fake view","yes"],
+      ["<b>Often found in</b>","web frameworks","older Android, WinForms","WPF, SwiftUI, Jetpack"]
+    ])+'<p>MVVM works best where a framework offers <b>data binding</b>: the view declares which property it shows, and refreshes when that property changes.</p>'],
+  ["In practice",
+    ul(["Keep rules out of the view. A view draws, and reports taps.",
+        "Fat controllers are the common smell: move rules into the model or a service layer (<a href='#sd-l-layers'>layers</a>).",
+        "A ViewModel must not hold a view: that ties it to the screen and can leak it.",
+        "Newer one-way styles (Redux, MVI) keep one state object and replace it on every action."])],
+  ["Code",
+    py(`class CounterViewModel:
+    def __init__(self, model):
+        self.model, self.count, self._listeners = model, model.value, []
+
+    def on_change(self, fn):               # the binding subscribes here
+        self._listeners.append(fn)
+
+    def tap(self):                         # bound to the button
+        self.model.add(1)
+        self.count = self.model.value
+        for fn in self._listeners:         # the view refreshes itself
+            fn(self.count)`)],
+  sayIt("MVC, MVP and MVVM all separate the screen from the data. The controller handles input in MVC, the presenter drives the view in MVP, and in MVVM a binding connects the view to a ViewModel that never holds it.")
 ]),
 sp("sd-datacenter","How data centers work","power, cooling, network and racks","dcnet",
   "A data center is a building made to keep computers powered, cool, connected and secure, all the time. The cloud is other people’s data centers.",[
@@ -13041,6 +13256,22 @@ api:[
 ["Long polling","The server holds the request open until there is something to say.",{p:"sd-api"}],
 ["Server-sent events","The server pushes a one-way stream to the browser over HTTP.",{aka:"SSE",p:"sd-api"}],
 ["WebSocket","A connection that stays open so both sides can send at any time.",{p:"sd-w-chat",v:"chat"}],
+["MVC","Model-View-Controller: the controller handles input and changes the model, and the view shows the model.",{p:"sd-l-ui",v:"apmvc",lab:"apui"}],
+["MVP","Model-View-Presenter: the presenter handles input and tells the view what to show.",{p:"sd-l-ui",lab:"apui"}],
+["MVVM","Model-View-ViewModel: a data binding connects the view to a ViewModel that holds the screen state.",{p:"sd-l-ui",v:"apmvvm",lab:"apui"}],
+["Data binding","A link that keeps a screen element and a property in step, so a change in one updates the other.",{p:"sd-l-ui",v:"apmvvm"}],
+["ViewModel","The object that holds a screen’s state and commands, without knowing the view.",{p:"sd-l-ui",v:"apmvvm"}],
+["Repository pattern","A collection-like door to stored objects, hiding how they are saved.",{p:"sd-l-data",v:"aprepo",aka:"repository"}],
+["Unit of work","Tracks the objects changed in one task and writes them in one transaction.",{p:"sd-l-data",v:"apuow",lab:"apuow"}],
+["Service layer","One function per use case, opening a unit of work and using repositories.",{p:"sd-l-data"}],
+["Data transfer object","Plain data used to cross a boundary, such as an API response.",{p:"sd-l-data",aka:"DTO"}],
+["Active record","An object that knows how to save itself, such as order.save().",{p:"sd-l-data",see:"Data mapper"}],
+["Data mapper","A separate layer that moves data between objects and tables.",{p:"sd-l-data",see:"Active record"}],
+["Dependency injection","Pass an object the things it needs, instead of letting it build them.",{p:"sd-l-layers",v:"apdi",lab:"apwire",aka:"DI"}],
+["Inversion of control","The framework or caller decides what runs and what is used; your code plugs in.",{p:"sd-l-layers",v:"apdi"}],
+["Composition root","The one place where the real objects are created and wired together.",{p:"sd-l-layers",v:"apdi"}],
+["Layered architecture","Code split into layers, each calling only the one below.",{p:"sd-l-layers",v:"aplayer"}],
+["Service locator","A global registry an object asks for what it needs. It hides dependencies.",{p:"sd-l-layers",see:"Dependency injection"}],
 ["Stock reservation","A temporary claim on units of stock while a buyer checks out, released if they do not pay.",{p:"sd-w-shop",v:"ecstock"}],
 ["Cart merge","Combining a guest cart with the account cart when the shopper logs in.",{p:"sd-w-shop",v:"eccart"}],
 ["Fallback","What to show or do when a part fails, such as skipping reviews or using cached data.",{p:"sd-w-shop",v:"ecpage",lab:"ectime"}],
@@ -13211,7 +13442,7 @@ arch:[
 ["Microservices","Small services that are built, released and scaled on their own, each owning its data.",{p:"sd-micro"}],
 ["Strangler fig","Replace an old system piece by piece behind a proxy.",{p:"sd-micro",v:"strangler"}],
 ["Event-driven architecture","Parts react to events instead of calling each other directly.",{see:"Publish/subscribe"}],
-["Hexagonal architecture","Core logic in the middle, with databases and APIs plugged in through interfaces.",{aka:"ports and adapters"}],
+["Hexagonal architecture","Core logic in the middle, with databases and APIs plugged in through interfaces.",{aka:"ports and adapters",p:"sd-l-layers",v:"aplayer"}],
 ["Polyglot programming","Different parts of a system written in different languages, each chosen for its job.",{see:"Polyglot persistence"}],
 ["Serverless","You supply code; the provider runs and scales it and bills by use.",{aka:"functions as a service",p:"sd-aws-lambda",v:"lmlife"}],
 ["Cold start","The extra delay when a new instance must start before it can answer.",{p:"sd-aws-lambda",v:"coldstart"}],
@@ -13656,6 +13887,9 @@ var LABINFO={
   xtick:["Inside a booking system","Waiting room, holds, payment and the inventory database."],
   ectime:["Build a product page","Slow optional calls, a timeout, and parallel or one after another."],
   xshop:["Inside an online shop","Page, cart, orders, inventory, payments and shipping."],
+  apwire:["Wire it up","Swap the store and the notifier and see what is real."],
+  apuow:["Crash in the middle","Move money with and without a unit of work."],
+  apui:["Follow one tap","Step through one tap in MVC, MVP and MVVM."],
   rate:["Inside a rate limiter","Start with the whole path, then open the gateway, the rules, the algorithms, the counter store or the 429 reply. Each level steps through what happens and lists the metrics to watch."],
   ratelab:["Rate limiter lab: six algorithms","Send single requests, a burst of 10 or a burst that straddles a window edge, and watch six algorithms decide on the same traffic. Compare what each accepts, refuses and lets through in any second."],
   lru:["LRU cache","Click keys to access them and watch what gets evicted. The table runs the same sequence through FIFO and LFU."],
@@ -13708,7 +13942,7 @@ var LABINFO={
   dct:["Compress a block","An 8 by 8 block goes through a real DCT and quantization. Pick a pattern, move the quality slider, and watch how many numbers survive and how close the result is."],
   queens:["N-Queens backtracking","Place queens row by row; when a row has no safe column, undo the last choice. Raise N to see how fast the work grows."]
 };
-var LAB_AT={"sd-w-shop":["ectime","xshop"],"sd-w-ticket":["tkbook","xtick"],"sd-aws-map":["awcomp","xawmap"],"sd-aws-analytics":["awpick","xawan"],"sd-aws-data":["awcap","xawdata"],"sd-aws-lambda":["lmconc","xlambda"],"sd-aws-msg":["awvis","xawsq"],"sd-ship":["shtrack","xship"],"sd-delivery":["dvsend","xdeliv"],"sd-spark":["sptask","xspark"],"sd-flink":["flwmk","xflink"],"sd-saga":["sarun","xsaga"],"sd-bigfast":["bdscan"],"sd-latency":["ltsum"],"sd-zoom":["zmbw","xzoom"],"sd-cloudauth":["cadecide","xcauth"],"sd-datacenter":["dcpow","xdc"],"sd-docker":["dkbuild","xdocker"],"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
+var LAB_AT={"sd-l-ui":["apui"],"sd-l-data":["apuow"],"sd-l-layers":["apwire"],"sd-w-shop":["ectime","xshop"],"sd-w-ticket":["tkbook","xtick"],"sd-aws-map":["awcomp","xawmap"],"sd-aws-analytics":["awpick","xawan"],"sd-aws-data":["awcap","xawdata"],"sd-aws-lambda":["lmconc","xlambda"],"sd-aws-msg":["awvis","xawsq"],"sd-ship":["shtrack","xship"],"sd-delivery":["dvsend","xdeliv"],"sd-spark":["sptask","xspark"],"sd-flink":["flwmk","xflink"],"sd-saga":["sarun","xsaga"],"sd-bigfast":["bdscan"],"sd-latency":["ltsum"],"sd-zoom":["zmbw","xzoom"],"sd-cloudauth":["cadecide","xcauth"],"sd-datacenter":["dcpow","xdc"],"sd-docker":["dkbuild","xdocker"],"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
   "sd-consistency":["quorum","raft"],"sd-v-queue":["pc"],"sd-reliability":["breaker","retry"],"sd-w-crawler":["bloom"],"sd-w-kv":["ring","quorum"],
   "sd-video":["stream","abrsim","codec","gop","dct"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"],"sd-ride":["ride","dispatch"],"sd-notify":["push","pushlab"],"sd-comments":["comments","ranklab","pagelab"],"sd-reviews":["reviews","ratinglab","fakelab"],"sd-ads":["ads","auction","pacing"],
   "sd-l-lru":["lru","lfu"],"sd-l-concurrency":["race","deadlock"],"sd-conpar":["race","deadlock"],"sd-ds-heap":["heap","topk"],"sd-ds-graph":["grid","topo"],"sd-ds-hash":["hashmap","bloom"],
@@ -21749,6 +21983,96 @@ DRILL.xshop={crumb:"Shop",h:196,label:"Inside an online shop",summary:"The piece
   }
 };
 LABS.xshop=function(el){lxDrill(el,DRILL.xshop)};
+
+LABS.apwire=function(el){
+  var st={store:"sql",note:"email"};
+  function grp(k,label,opts){return '<div class="lbtns" role="group" aria-label="'+label+'"><span class="lk">'+label+'</span>'+opts.map(function(o){return '<button type="button" data-g="'+k+'" data-v="'+o[0]+'">'+o[1]+'</button>'}).join("")+'</div>'}
+  el.innerHTML=grp("store","Store",[["sql","SqlStore (real database)"],["mem","MemoryStore (a dict)"]])
+    +grp("note","Notifier",[["email","EmailNotifier (real email)"],["fake","FakeNotifier (records calls)"]])
+    +'<div class="lview"></div><p class="lmsg" aria-live="polite"></p><p class="lk lnote"></p>';
+  function draw(){
+    var sName=st.store==="sql"?"SqlStore":"MemoryStore",nName=st.note==="email"?"EmailNotifier":"FakeNotifier";
+    var real=[];if(st.store==="sql") real.push("a database write");if(st.note==="email") real.push("a real email");
+    var s=B(130,6,140,40,"OrderService","unchanged","acc")
+      +B(4,80,150,40,sName,st.store==="sql"?"real":"fake",st.store==="sql"?"bad":"ok")
+      +B(246,80,150,40,nName,st.note==="email"?"real":"fake",st.note==="email"?"bad":"ok")
+      +AR(160,48,90,78,"acc")+AR(240,48,310,78,"acc");
+    el.querySelector(".lview").innerHTML='<svg viewBox="0 0 400 128" style="max-width:520px" role="img" aria-label="OrderService wired to a store and a notifier">'+s+'</svg>';
+    el.querySelector(".lmsg").textContent="OrderService("+sName+", "+nName+"). Real side effects: "+(real.length?real.join(" and ")+". Slow, and not a unit test.":"none. Fast and isolated: a good unit test.");
+    el.querySelector(".lnote").innerHTML="The service code is identical in every combination. Only the code that builds the objects (the composition root, or a test) changes.";
+    el.querySelectorAll("[data-g]").forEach(function(b){b.setAttribute("aria-pressed",String(st[b.getAttribute("data-g")]===b.getAttribute("data-v")))});
+  }
+  el.addEventListener("click",function(e){var b=e.target.closest("button");if(!b||!b.hasAttribute("data-g")) return;st[b.getAttribute("data-g")]=b.getAttribute("data-v");draw()});
+  draw();
+};
+
+LABS.apuow=function(el){
+  var st={amt:100,mode:"without",fail:"none"};
+  function grp(k,label,opts){return '<div class="lbtns" role="group" aria-label="'+label+'"><span class="lk">'+label+'</span>'+opts.map(function(o){return '<button type="button" data-g="'+k+'" data-v="'+o[0]+'">'+o[1]+'</button>'}).join("")+'</div>'}
+  el.innerHTML=lxRange("amt","Amount to move from A to B",1,500,1,100)
+    +grp("mode","Saving",[["without","each step saved at once"],["with","one unit of work"]])
+    +grp("fail","A crash happens",[["none","never"],["debit","after the debit"],["credit","after the credit"]])
+    +'<div class="lview"></div><p class="lmsg" aria-live="polite"></p><p class="lk lnote"></p>';
+  function result(){
+    var a=500,b=500,audit=true;
+    if(st.mode==="without"){
+      if(st.fail==="none"){a-=st.amt;b+=st.amt}
+      else if(st.fail==="debit"){a-=st.amt;audit=false}
+      else{a-=st.amt;b+=st.amt;audit=false}
+    }else if(st.fail==="none"){a-=st.amt;b+=st.amt}
+    else audit=false;
+    return {a:a,b:b,audit:audit};
+  }
+  function draw(){
+    var r=result(),tot=r.a+r.b;
+    function W(v){return Math.max(2,v/1000*300)}
+    var s=T(4,12,"A","s")+'<rect class="nd ok" x="24" y="2" width="'+W(r.a).toFixed(1)+'" height="16" rx="3"/>'+T(332,14,String(r.a),"s")
+      +T(4,40,"B","s")+'<rect class="nd ok" x="24" y="30" width="'+W(r.b).toFixed(1)+'" height="16" rx="3"/>'+T(332,42,String(r.b),"s")
+      +T(4,72,"audit entry: "+(r.audit?"written":"missing"),"s "+(r.audit?"ok":"bad"));
+    el.querySelector(".lview").innerHTML='<svg viewBox="0 0 400 84" style="max-width:520px" role="img" aria-label="Balances of A and B after the transfer, and whether the audit entry was written">'+s+'</svg>';
+    var rolled=st.mode==="with"&&st.fail!=="none";
+    el.querySelector(".lmsg").textContent="A: "+r.a+", B: "+r.b+", audit entry "+(r.audit?"written":"missing")+". "
+      +(tot===1000?(rolled?"Rolled back: nothing changed. ":"")+"Money is conserved (total 1,000).":"Money vanished: "+(1000-tot)+" is gone (total "+tot+").");
+    el.querySelector(".lnote").innerHTML="Accounts A and B start at 500 each. The steps are: debit A, credit B, write an audit entry."
+      +"<br>Without a unit of work each step is saved at once, so a crash in the middle leaves half a transfer.";
+    el.querySelectorAll("[data-g]").forEach(function(b){b.setAttribute("aria-pressed",String(st[b.getAttribute("data-g")]===b.getAttribute("data-v")))});
+  }
+  lxBind(el,st,draw);
+  el.addEventListener("click",function(e){var b=e.target.closest("button");if(!b||!b.hasAttribute("data-g")) return;st[b.getAttribute("data-g")]=b.getAttribute("data-v");draw()});
+  draw();
+};
+
+LABS.apui=function(el){
+  var st={p:"mvc",step:4};
+  var P={
+    mvc:{mid:"Controller",flows:[[0,1,"tap","The user taps; the view passes the input to the controller."],[1,2,"update","The controller changes the model."],[2,0,"changed","The model announces that it changed."],[0,2,"read","The view reads the model and redraws."]],view:"the controller picks the view",test:"partly"},
+    mvp:{mid:"Presenter",flows:[[0,1,"tapped","The user taps; the view tells the presenter."],[1,2,"update","The presenter changes the model."],[2,1,"new value","The model gives the new value to the presenter."],[1,0,"show(n)","The presenter tells the view what to show."]],view:"yes, through an interface",test:"yes, with a fake view"},
+    mvvm:{mid:"ViewModel",flows:[[0,1,"command","The user taps; a bound command runs in the ViewModel."],[1,2,"update","The ViewModel changes the model."],[2,1,"new value","The model gives the ViewModel the new value."],[1,0,"binding","A binding refreshes the view; the ViewModel never holds it."]],view:"no, a binding connects them",test:"yes, no view needed"}
+  };
+  el.innerHTML='<div class="lbtns" role="group" aria-label="Pattern"><span class="lk">Pattern</span><button type="button" data-g="p" data-v="mvc">MVC</button><button type="button" data-g="p" data-v="mvp">MVP</button><button type="button" data-g="p" data-v="mvvm">MVVM</button></div>'
+    +lxRange("step","Step of one tap",0,4,1,4)
+    +'<div class="lview"></div><p class="lmsg" aria-live="polite"></p><p class="lk lnote"></p>';
+  var CX=[50,200,350];
+  function draw(){
+    var d=P[st.p],names=["View",d.mid,"Model"],s="",i;
+    for(i=0;i<3;i++){
+      s+='<rect class="nd '+(i===1?"acc":"")+'" x="'+(CX[i]-46)+'" y="6" width="92" height="30" rx="6"/>'+T(CX[i],26,names[i],"b","middle")
+        +L("M"+CX[i]+" 38 V162","d");
+    }
+    for(i=0;i<st.step;i++){
+      var f=d.flows[i],y=62+i*26,x1=CX[f[0]],x2=CX[f[1]];
+      s+=AR(x1,y,x2,y,i===st.step-1?"ok":"acc")+T((x1+x2)/2,y-4,f[2],"s","middle");
+    }
+    el.querySelector(".lview").innerHTML='<svg viewBox="0 0 400 170" style="max-width:520px" role="img" aria-label="Messages between the view, the '+d.mid+' and the model for one tap">'+s+'</svg>';
+    el.querySelector(".lmsg").textContent=st.step?("Step "+st.step+": "+d.flows[st.step-1][3]):"Move the step slider to follow one tap.";
+    el.querySelector(".lnote").innerHTML="Knows the view: "+d.view+".<br>Test without a screen: "+d.test+"."
+      +"<br>Simplified: real frameworks vary, and many mix these ideas.";
+    el.querySelectorAll("[data-g]").forEach(function(b){b.setAttribute("aria-pressed",String(st[b.getAttribute("data-g")]===b.getAttribute("data-v")))});
+  }
+  lxBind(el,st,draw);
+  el.addEventListener("click",function(e){var b=e.target.closest("button");if(!b||!b.hasAttribute("data-g")) return;st[b.getAttribute("data-g")]=b.getAttribute("data-v");draw()});
+  draw();
+};
 LABS.rate=function(el){lxDrill(el,DRILL.rate)};
 LABS.ratelab=function(el){
   var AL=[["tb","Token bucket"],["lb","Leaky bucket"],["fw","Fixed window"],["sl","Sliding log"],["sc","Two windows"],["cc","Concurrency cap"]];
