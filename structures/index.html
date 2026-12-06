@@ -6696,6 +6696,76 @@ VIS.flck=function(){
   ],3.8,214,"Checkpoint barriers and recovery");
 };
 
+/* ---- Food and grocery delivery ---- */
+VIS.dvflow=function(){
+  var N=[["Placed",14],["Accepted",118],["Cooking",222],["Ready",326],["Picked up",430],["Delivered",534]];
+  function scene(on,who,msg){
+    var b="";
+    ["Customer","Restaurant","Courier"].forEach(function(n,i){b+=B(80+i*180,18,120,40,n,"",who===i?"acc":"")});
+    N.forEach(function(s,i){
+      b+=B(s[1],110,86,38,s[0],"",i===on?"acc":(i<on?"ok":""));
+      if(i<5) b+=AR(s[1]+88,129,s[1]+103,129,i<on?"ok":"");
+    });
+    if(who!=null) b+=AR(140+who*180,60,N[on][1]+46,108,"acc");
+    return b+(msg?T(320,170,msg,"s","middle"):"");
+  }
+  return FR([
+    [scene(0,0,"card is authorized, not yet charged"),"The customer orders. The order is saved before anyone is told."],
+    [scene(1,1,"restaurant gives a preparation time"),"The restaurant accepts. If it does not answer in time, the order is cancelled."],
+    [scene(2,1,"courier is chosen while food cooks"),"Cooking and finding a courier happen side by side."],
+    [scene(4,2,"customer sees the courier move"),"The courier picks up. Live location starts to matter here."],
+    [scene(5,2,"the card is charged"),"Delivered. Each change of state is recorded, so nothing is guessed."]
+  ],3.4,208,"The states of a delivery order and who changes them");
+};
+VIS.dvtime=function(){
+  function X(m){return 140+m*18.5}
+  function scene(send,title,note,cls){
+    var arrive=send+7,b=T(20,22,title,"b")+T(20,62,"kitchen","s")+T(20,102,"courier","s");
+    b+='<rect class="nd ok" x="'+X(0)+'" y="46" width="'+(X(18)-X(0))+'" height="24" rx="4"/>'+T(X(9),62,"cooking 18 min","s","middle");
+    b+='<rect class="nd acc" x="'+X(send)+'" y="86" width="'+(X(arrive)-X(send))+'" height="24" rx="4"/>'+T((X(send)+X(arrive))/2,102,"drive 7","s","middle");
+    if(arrive<18) b+='<rect class="nd bad" x="'+X(arrive)+'" y="86" width="'+(X(18)-X(arrive))+'" height="24" rx="4"/>';
+    if(arrive>18) b+='<rect class="nd bad" x="'+X(18)+'" y="46" width="'+(X(arrive)-X(18))+'" height="24" rx="4"/>';
+    [0,5,10,15,20,25].forEach(function(m){b+=T(X(m),134,m+" min","s","middle")});
+    return b+T(320,160,note,"s "+cls,"middle");
+  }
+  return FR([
+    [scene(0,"send at once","the courier stands waiting 11 minutes","bad"),"Send the courier when the order arrives and they wait at the counter."],
+    [scene(18,"send when ready","the food sits 7 minutes and cools","bad"),"Send when the food is ready and it goes cold."],
+    [scene(11,"send so both meet","courier arrives as the food is ready","ok"),"Send at “ready time minus travel time”. So predicting preparation time matters."]
+  ],4,196,"When to send the courier to the restaurant");
+};
+VIS.dvbatch=function(){
+  function dot(x,y,t,c){return B(x,y,110,40,t,"",c)}
+  function scene(k){
+    var b=dot(20,30,"Courier A")+dot(220,30,"Kitchen 1","ok")+dot(220,130,"Kitchen 2","ok")+dot(500,30,"Home 1")+dot(500,130,"Home 2");
+    if(k===0) b+=dot(20,130,"Courier B")+AR(132,50,218,50,"acc")+AR(132,150,218,150,"acc")+AR(332,50,498,50,"acc")+AR(332,150,498,150,"acc")+T(320,102,"two couriers, two trips","s","middle");
+    else b+=AR(132,50,218,50,"ok")+AR(275,72,275,128,"ok")+AR(332,142,498,60,"ok")+AR(555,72,555,128,"ok")+T(20,102,"one courier, both orders","s ok");
+    return b;
+  }
+  return FR([
+    [scene(0),"One order per courier: fastest for each customer, costly per order."],
+    [scene(1),"Batching: one courier takes two nearby orders. Cheaper, but the first may wait."]
+  ],4,196,"Batching two orders for one courier");
+};
+VIS.dvsub=function(){
+  function scene(o){
+    var b=T(20,22,"grocery order","b");
+    [["Bananas",o.a],["Milk 2%",o.m],["Bread",o.c]].forEach(function(it,i){b+=B(20,36+i*46,150,38,it[0],"",it[1])});
+    b+=B(260,80,130,48,"Shopper","in the store",o.sh)+B(490,80,130,48,"Customer","phone",o.cu);
+    if(o.s===1) b+=AR(258,100,172,60,"ok")+AR(258,108,172,152,"ok");
+    if(o.s===2) b+=AR(258,104,172,104,"bad")+T(215,96,"none left","s bad","middle");
+    if(o.s===3) b+=AR(392,92,488,92,"acc")+T(440,70,"whole milk?","s","middle")+AR(488,116,392,116,"ok")+T(440,142,"yes","s ok","middle");
+    if(o.s===4) b+=T(320,166,"final total differs from the estimate","s acc","middle");
+    return b;
+  }
+  return FR([
+    [scene({s:1,a:"ok",c:"ok",sh:"acc"}),"A shopper walks the store and marks each item as found."],
+    [scene({s:2,a:"ok",c:"ok",m:"bad",sh:"acc"}),"Shop stock is never exact. An item the app showed may be gone."],
+    [scene({s:3,a:"ok",c:"ok",m:"acc",cu:"acc"}),"The shopper offers a substitute, and the customer approves or refunds it."],
+    [scene({s:4,a:"ok",c:"ok",m:"ok",cu:"ok"}),"Only now is the real total charged."]
+  ],3.6,206,"Grocery shopping with a substitution");
+};
+
 function vis(n){return '<div class="vis" data-vis="'+n+'"></div>'}
 function expandVis(h){return h.replace(/<div class="vis" data-vis="(\w+)"><\/div>/g,function(m,n){return '<div class="vis">'+VIS[n]()+'</div><div class="vctl"></div>'})}
 
@@ -7252,7 +7322,7 @@ var DGROUPS=[
   ["Data and analytics",["sd-bigdata","sd-bigfast","sd-spark","sd-flink"]],
   ["Cloud and infrastructure",["sd-datacenter","sd-docker","sd-eks","sd-cloudauth"]],
   ["Databases",["sd-db-index","sd-db-sql","sd-db-dynamo","sd-db-mongo","sd-db-cassandra","sd-db-redis","sd-db-memcached"]],
-  ["Designs",["sd-w-url","sd-w-feed","sd-w-chat","sd-slack","sd-zoom","sd-notify","sd-ride","sd-geo","sd-search","sd-video","sd-upload","sd-docs","sd-photos","sd-comments","sd-reviews","sd-ads","sd-w-crawler","sd-w-pay","sd-w-ticket","sd-w-kv"]]
+  ["Designs",["sd-w-url","sd-w-feed","sd-w-chat","sd-slack","sd-zoom","sd-notify","sd-ride","sd-delivery","sd-geo","sd-search","sd-video","sd-upload","sd-docs","sd-photos","sd-comments","sd-reviews","sd-ads","sd-w-crawler","sd-w-pay","sd-w-ticket","sd-w-kv"]]
 ];
 var LGROUPS=[
   ["Start here",["sd-l-approach","sd-l-solid"]],
@@ -7272,6 +7342,7 @@ var GIST={
   "sd-saga":["Local steps with undo","Orchestrate or choreograph","Outbox and idempotency"],
   "sd-spark":["Driver and executors","Stages split at shuffles","Handle skew"],
   "sd-flink":["Event time and watermarks","Keyed state","Checkpoints for recovery"],
+  "sd-delivery":["Order state machine","Time the courier","Stock is a guess"],
   "sd-latency":["Cache under 1 ms","Database a few ms","Across the world 200 ms"],
   "sd-approach":["Clarify, estimate, define, draw, go deep","Questions to ask first","Numbers worth knowing"],
   "sd-pick":["Which database, queue and compute","L7, L4, DNS, CDN or gateway","Add a box only when needed"],
@@ -9842,6 +9913,40 @@ sp("sd-ride","Uber","find a nearby driver and run the trip","ride",
   sayIt("Driver pings into an expiring cell index, nearby candidates ranked by road time, one offer at a time under a lock, and the trip as a state machine.")
 ]),
 
+sp("sd-delivery","Food and grocery delivery","Uber Eats and Instacart style","dvflow",
+  "Three sides must meet: a customer, a restaurant or store, and a courier. The hard parts are timing, a changing stock, and keeping every order’s state right.",[
+  ["Animation: the life of an order",vis("dvflow")],
+  ["Animation: when to send the courier",vis("dvtime")],
+  ["Animation: batching",vis("dvbatch")],
+  ["Animation: grocery substitutions",vis("dvsub")],
+  ["What it must do",
+    ul(["Browse nearby shops, search items, fill a cart, pay.",
+        "Tell the restaurant or shopper, then find a courier.",
+        "Show live status and an arrival time."])],
+  ["Food or grocery",
+    table(["","Food","Grocery"],[
+      ["Items","a short menu","tens of thousands per store"],
+      ["Stock","marked sold out by the restaurant","estimated, often wrong"],
+      ["Work before pickup","cooking","a shopper picks items"],
+      ["Total","known at order","can change: substitutes, weighed items"]
+    ])],
+  ["Key choices",
+    table(["Choice","Pick","Why"],[
+      ["Which shops are near","location cells, as in <a href='#sd-ride'>Uber</a>","fast “near me” search"],
+      ["Menus and catalog","cache and <a href='#sd-search'>search index</a>","read far more than changed"],
+      ["Order state","durable database, change only from the expected state","no order is handled twice"],
+      ["Payment","authorize first, capture the final total later","the total can change"],
+      ["Steps across services","a <a href='#sd-saga'>saga</a>","undo cleanly if one fails"],
+      ["Arrival time","preparation + wait + drive, each predicted","one number, several guesses"]
+    ])],
+  ["Dinner rush",
+    ul(["Scale before the rush: the daily shape is predictable.",
+        "When couriers run short, quote longer times or stop taking orders in that area.",
+        "Drop extras such as recommendations before dropping orders."])],
+  ["About this design",
+    '<p>A typical design for this kind of product, not a description of Uber Eats’ or Instacart’s internal systems.</p>'],
+  sayIt("An order state machine at the center, cached menus with location-based search, a dispatcher that times and batches couriers using predicted preparation time, live locations in memory, and authorize now, capture later.")
+]),
 sp("sd-geo","Maps","the picture, finding places and the best route","geo",
   "A map app is three systems: drawing the map, finding places, and finding a route with live traffic.",[
   ["Animation: cells and nearby search",vis("geo")],
@@ -12009,6 +12114,8 @@ api:[
 ["Long polling","The server holds the request open until there is something to say.",{p:"sd-api"}],
 ["Server-sent events","The server pushes a one-way stream to the browser over HTTP.",{aka:"SSE",p:"sd-api"}],
 ["WebSocket","A connection that stays open so both sides can send at any time.",{p:"sd-w-chat",v:"chat"}],
+["Batching orders","Giving one courier two or more orders that can share a trip.",{p:"sd-delivery",v:"dvbatch"}],
+["Authorize and capture","Reserve money on a card first, and take the final amount later.",{p:"sd-delivery",v:"dvsub"}],
 ["Shuffle","Moving data between machines so that rows with the same key end up together.",{p:"sd-spark",v:"spmr"}],
 ["Lazy evaluation","Nothing runs until a result is asked for, so the whole chain can be planned at once.",{p:"sd-spark",v:"spdag"}],
 ["Driver and executor","In Spark, the process that plans the work, and the processes that carry it out.",{p:"sd-spark",v:"sprun",lab:"xspark"}],
@@ -12566,6 +12673,8 @@ var LABINFO={
   xspark:["Inside a Spark application","Open the driver and an executor."],
   flwmk:["Watermarks and late events","Feed events one at a time and watch windows close."],
   xflink:["Inside a Flink job","Open the TaskManagers."],
+  dvsend:["When to send the courier","Change cooking time, drive time and the moment you send."],
+  xdeliv:["Inside a delivery system","Open Orders or Dispatch."],
   rate:["Inside a rate limiter","Start with the whole path, then open the gateway, the rules, the algorithms, the counter store or the 429 reply. Each level steps through what happens and lists the metrics to watch."],
   ratelab:["Rate limiter lab: six algorithms","Send single requests, a burst of 10 or a burst that straddles a window edge, and watch six algorithms decide on the same traffic. Compare what each accepts, refuses and lets through in any second."],
   lru:["LRU cache","Click keys to access them and watch what gets evicted. The table runs the same sequence through FIFO and LFU."],
@@ -12618,13 +12727,13 @@ var LABINFO={
   dct:["Compress a block","An 8 by 8 block goes through a real DCT and quantization. Pick a pattern, move the quality slider, and watch how many numbers survive and how close the result is."],
   queens:["N-Queens backtracking","Place queens row by row; when a row has no safe column, undo the last choice. Raise N to see how fast the work grows."]
 };
-var LAB_AT={"sd-spark":["sptask","xspark"],"sd-flink":["flwmk","xflink"],"sd-saga":["sarun","xsaga"],"sd-bigfast":["bdscan"],"sd-latency":["ltsum"],"sd-zoom":["zmbw","xzoom"],"sd-cloudauth":["cadecide","xcauth"],"sd-datacenter":["dcpow","xdc"],"sd-docker":["dkbuild","xdocker"],"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
+var LAB_AT={"sd-delivery":["dvsend","xdeliv"],"sd-spark":["sptask","xspark"],"sd-flink":["flwmk","xflink"],"sd-saga":["sarun","xsaga"],"sd-bigfast":["bdscan"],"sd-latency":["ltsum"],"sd-zoom":["zmbw","xzoom"],"sd-cloudauth":["cadecide","xcauth"],"sd-datacenter":["dcpow","xdc"],"sd-docker":["dkbuild","xdocker"],"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
   "sd-consistency":["quorum","raft"],"sd-v-queue":["pc"],"sd-reliability":["breaker","retry"],"sd-w-crawler":["bloom"],"sd-w-kv":["ring","quorum"],
   "sd-video":["stream","abrsim","codec","gop","dct"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"],"sd-ride":["ride","dispatch"],"sd-notify":["push","pushlab"],"sd-comments":["comments","ranklab","pagelab"],"sd-reviews":["reviews","ratinglab","fakelab"],"sd-ads":["ads","auction","pacing"],
   "sd-l-lru":["lru","lfu"],"sd-l-concurrency":["race","deadlock"],"sd-conpar":["race","deadlock"],"sd-ds-heap":["heap","topk"],"sd-ds-graph":["grid","topo"],"sd-ds-hash":["hashmap","bloom"],
   "sd-al-sort":["sort"],"sd-al-bsearch":["bsearch"],"sd-al-twoptr":["window"],"sd-al-dp":["dp"],"sd-al-dijkstra":["dijkstra"],"sd-al-backtrack":["queens"],
   "sd-al-mono":["mono"],"sd-al-mst":["mst"]};
-var DRL={xspark:1,xflink:1,xsaga:1,xzoom:1,xcauth:1,xdc:1,xdocker:1,xchat:1,xslack:1,xkafka:1,xeks:1,xdrive:1,xdocs:1,xphotos:1,xmysql:1,xoracle:1,xdynamo:1,xmongo:1,xcass:1,xredis:1,xmemc:1,codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
+var DRL={xdeliv:1,xspark:1,xflink:1,xsaga:1,xzoom:1,xcauth:1,xdc:1,xdocker:1,xchat:1,xslack:1,xkafka:1,xeks:1,xdrive:1,xdocs:1,xphotos:1,xmysql:1,xoracle:1,xdynamo:1,xmongo:1,xcass:1,xredis:1,xmemc:1,codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
 function labBlock(n,pre){return [(DRL[n]?"Explore: ":(pre||""))+LABINFO[n][0],'<p>'+LABINFO[n][1]+'</p>'+lab(n)]}
 /* The same lab used to sit on several pages. Each lab lives on one page; the others point to it. */
 var LAB_ALSO={"sd-w-kv":{ring:"sd-data",quorum:"sd-consistency"},"sd-l-lru":{lru:"sd-v-cache",lfu:"sd-v-cache"},"sd-w-crawler":{bloom:"sd-ds-hash"},
@@ -20108,6 +20217,69 @@ DRILL.xflink={crumb:"Flink",h:196,label:"Inside a Flink job",summary:"A JobManag
   }
 };
 LABS.xflink=function(el){lxDrill(el,DRILL.xflink)};
+
+LABS.dvsend=function(el){
+  var st={prep:18,drive:7,send:0};
+  el.innerHTML=lxRange("prep","Food takes (minutes)",5,40,1,18)+lxRange("drive","Courier drive to the restaurant (minutes)",1,20,1,7)+lxRange("send","Send the courier at minute",0,40,1,0)
+    +'<div class="lbtns"><button type="button" data-a="best">Pick the best minute</button></div><div class="lview"></div><p class="lmsg" aria-live="polite"></p><p class="lk lnote"></p>';
+  function draw(){
+    var arrive=st.send+st.drive,wait=Math.max(0,st.prep-arrive),cold=Math.max(0,arrive-st.prep),end=Math.max(st.prep,arrive,1);
+    function X(m){return 70+m/end*320}
+    function bar(y,a,b,c){return b>a?'<rect class="nd '+c+'" x="'+X(a).toFixed(1)+'" y="'+y+'" width="'+(X(b)-X(a)).toFixed(1)+'" height="22" rx="3"/>':""}
+    var s=T(4,22,"kitchen","s")+T(4,56,"courier","s")+bar(6,0,st.prep,"ok")+bar(6,st.prep,arrive,"bad")+bar(40,st.send,arrive,"acc")+bar(40,arrive,st.prep,"bad")
+      +T(70,80,"0","s","middle")+T(390,80,end+" min","s","end");
+    el.querySelector(".lview").innerHTML='<svg viewBox="0 0 400 86" style="max-width:520px" role="img" aria-label="Cooking time and courier travel on one timeline">'+s+'</svg>';
+    el.querySelector(".lmsg").textContent=wait?"The courier waits "+wait+" min at the counter.":cold?"The food waits "+cold+" min and cools.":"The courier arrives just as the food is ready.";
+    var best=st.prep-st.drive;
+    el.querySelector(".lnote").innerHTML="Courier arrives at minute <b>"+arrive+"</b>; food is ready at minute <b>"+st.prep+"</b>."
+      +(best<0?"<br>Even sent at once, the courier is later than the food: pick a closer one.":"")+"<br>In real life both times are predictions, so a small buffer is added.";
+  }
+  function setSend(v){st.send=v;el.querySelector('[data-k="send"]').value=v;el.querySelector('[data-o="send"]').textContent=v;draw()}
+  lxBind(el,st,draw);
+  el.addEventListener("click",function(e){var b=e.target.closest("button");if(b&&b.getAttribute("data-a")==="best") setSend(Math.max(0,st.prep-st.drive))});
+  draw();
+};
+DRILL.xdeliv={crumb:"Delivery",h:196,label:"Inside a delivery system",summary:"A typical design. Click Orders or Dispatch to open them.",
+  nodes:[
+    dbN("app",0,0,"Apps","3 kinds of user","Customer, restaurant or shopper, and courier."),
+    dbN("api",1,0,"Gateway","sign in, route","Checks who is calling."),
+    dbN("ord",2,0,"Orders","state machine","The source of truth for each order.","acc","ord"),
+    dbN("pay",3,0,"Payments","hold, charge","Authorizes at order time, captures at the end."),
+    dbN("cat",1,1,"Menus, stock","search, cache","Read far more than written, so heavily cached."),
+    dbN("dis",2,1,"Dispatch","who delivers","Chooses a courier and when to send them.","acc","dis"),
+    dbN("loc",3,1,"Locations","in memory","Where each courier is now.")
+  ],
+  edges:dbEdges("app-api api-ord ord-pay api-cat ord-dis dis-loc"),
+  steps:dbSteps([["app api","Browse and order."],["api cat","Menus come from cache."],["api ord","The order is saved."],["ord pay","The card is authorized."],["ord dis","A courier is needed."],["dis loc","Who is nearby?"]]),
+  metrics:[["Orders per minute","Demand, and sudden drops","Follows the usual daily shape","Falls sharply at a busy hour"],["Time to accept","Is the restaurant responding","A minute or two","Orders timing out"],["Time to assign a courier","Enough supply","Seconds to a few minutes","Growing"],["Arrival estimate error","Can customers trust it","A few minutes","Often late"],["Courier wait at pickup","Dispatch timing","Short","Long"],["Missing or substituted items","Stock accuracy","Rare","Rising"]],
+  fail:"If dispatch is down, orders are still saved and wait in a queue. If a restaurant tablet is offline, call it or cancel and release the card hold.",
+  parts:{
+    ord:{name:"Orders",h:196,label:"How one order changes state",summary:"Every change is allowed only from the expected state.",
+      nodes:[
+        dbN("new",0,0,"Placed","saved","The order exists and has an idempotency key."),
+        dbN("acc",1,0,"Accepted","by the shop","With a preparation estimate."),
+        dbN("prep",2,0,"Preparing","or shopping","Cooking, or picking items."),
+        dbN("pick",3,0,"Picked up","by courier","Live tracking begins."),
+        dbN("done",3,1,"Delivered","charge","Final amount is captured.","acc"),
+        dbN("can",1,1,"Cancelled","release hold","Refused, timed out or cancelled by the user.")
+      ],
+      edges:dbEdges("new-acc acc-prep prep-pick pick-done acc-can"),
+      steps:dbSteps([["new acc","Accepted."],["acc prep","Work starts."],["prep pick","Handed over."],["pick done","Delivered and charged."],["acc can","Or cancelled."]])
+    },
+    dis:{name:"Dispatch",h:196,label:"Choosing a courier",summary:"Not just the nearest one: the best plan for orders and couriers together.",
+      nodes:[
+        dbN("need",0,0,"Open orders","with ready time","What needs collecting, and when."),
+        dbN("cand",1,0,"Candidates","nearby couriers","From the live location index."),
+        dbN("score",2,0,"Score","time and cost","Travel, wait at pickup, lateness risk.","acc"),
+        dbN("batch",3,0,"Batch","share a trip","Combine orders that fit."),
+        dbN("offer",3,1,"Offer","one at a time","With a short time to accept.")
+      ],
+      edges:dbEdges("need-cand cand-score score-batch batch-offer"),
+      steps:dbSteps([["need cand","Who could take it?"],["cand score","How good is each?"],["score batch","Can trips be shared?"],["batch offer","Ask the courier."]])
+    }
+  }
+};
+LABS.xdeliv=function(el){lxDrill(el,DRILL.xdeliv)};
 LABS.rate=function(el){lxDrill(el,DRILL.rate)};
 LABS.ratelab=function(el){
   var AL=[["tb","Token bucket"],["lb","Leaky bucket"],["fw","Fixed window"],["sl","Sliding log"],["sc","Two windows"],["cc","Concurrency cap"]];
