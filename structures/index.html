@@ -7186,6 +7186,55 @@ VIS.awmanage=function(){
   ],4,196,"Compute services from most control to least: EC2, containers on EC2, Fargate, Lambda");
 };
 
+/* ---- Ticket and hotel booking ---- */
+VIS.tkroom=function(){
+  function scene(o){
+    var b=B(20,92,110,44,"Crowd","500,000");
+    b+=B(490,92,120,44,o.bc?"Booking":"Booking",o.bs||"system",o.bc||"");
+    if(o.wr) b+=B(230,92,160,44,"Waiting room","place in line","acc");
+    if(o.direct) b+=AR(132,114,488,114,"bad")+T(310,100,"everyone at once","s bad","middle");
+    if(o.in) b+=AR(132,114,228,114,"acc");
+    if(o.out) b+=AR(392,114,488,114,"ok")+T(440,100,"fixed rate","s ok","middle");
+    if(o.pass) b+=T(440,158,"signed pass, expires","s","middle");
+    return b;
+  }
+  return FR([
+    [scene({direct:1,bc:"bad",bs:"overloaded"}),"Everyone goes straight in at the moment sales open. The booking system is flooded and fails."],
+    [scene({wr:1,in:1}),"A waiting room catches the crowd and gives each person a place in line."],
+    [scene({wr:1,in:1,out:1}),"It lets people through at a rate the booking system can handle."],
+    [scene({wr:1,in:1,out:1,pass:1}),"Each person admitted gets a signed pass that expires, so line jumpers are turned back."]
+  ],4.2,200,"A waiting room: the crowd queues, then is admitted at a steady rate with a signed pass");
+};
+VIS.tkhold=function(){
+  function box(x,t,s,c){return B(x,40,130,60,t,s,c||"")}
+  var A=function(c){return box(20,"Available","on sale",c)},H=function(c,s){return box(250,"Held",s||"10 minutes",c)},S=function(c){return box(480,"Sold","paid",c)};
+  return FR([
+    [A("ok")+H("")+S(""),"A seat starts as available."],
+    [A("")+H("acc")+AR(152,70,248,70,"acc")+S(""),"A buyer takes a hold. Others see it as taken, and a timer starts."],
+    [A("")+H("")+AR(152,70,248,70,"")+S("ok")+AR(382,70,478,70,"ok"),"The buyer pays in time: the hold becomes a sale."],
+    [A("ok")+H("bad","time is up")+S("")+L("M315 102 V150 H85 V104","bad")+AR(85,128,85,104,"ok")+T(200,168,"nobody paid: the seat goes back on sale","s","middle"),"No payment before the timer ends: the hold expires and the seat is offered again."],
+    [B(20,40,130,60,"Asha pays","after expiry")+AR(152,70,248,70,"acc")+B(250,40,130,60,"Seat","held by Ben","acc")+AR(382,70,478,70,"bad")+B(480,40,130,60,"Refund","Asha","bad"),"A late payment finds the seat gone: refund it. Never sell one seat twice."]
+  ],3.8,200,"A seat hold: available, held with a timer, then sold, or expired, or a late payment refunded");
+};
+VIS.tkhotel=function(){
+  var X=[20,140,260,380,500];
+  function scene(c,o){
+    var b="";
+    for(var i=0;i<5;i++){
+      var cls=(o.bad===i)?"bad":(o.ok&&o.ok.indexOf(i)>=0?"ok":(o.hi&&o.hi.indexOf(i)>=0?"acc":""));
+      b+=T(X[i]+50,56,"night "+(i+1),"s","middle")+CL(X[i],64,100,50,c[i]+(c[i]===1?" room":" rooms"),cls);
+    }
+    if(o.label) b+=T(o.lx,148,o.label,"s "+(o.lc||"acc"),"middle");
+    return b;
+  }
+  return FR([
+    [scene([2,2,1,2,3],{}),"A hotel sells counts, not seats: how many rooms of a type are left on each night."],
+    [scene([2,2,1,2,3],{hi:[1,2,3],label:"Guest A wants nights 2 to 4",lx:320}),"Guest A wants a three-night stay."],
+    [scene([2,1,0,1,3],{ok:[1,2,3],label:"one room taken from each night, in one transaction",lx:320,lc:"ok"}),"One transaction takes a room from every night of the stay, only where one is left."],
+    [scene([2,1,0,1,3],{bad:2,hi:[3,4],label:"Guest B wants nights 3 to 5: night 3 is full",lx:380,lc:"bad"}),"Night 3 is full, so Guest B’s whole booking fails and nothing is taken."]
+  ],4.4,220,"A hotel stay: one room taken from each night in a single transaction, all or nothing");
+};
+
 function vis(n){return '<div class="vis" data-vis="'+n+'"></div>'}
 function expandVis(h){return h.replace(/<div class="vis" data-vis="(\w+)"><\/div>/g,function(m,n){return '<div class="vis">'+VIS[n]()+'</div><div class="vctl"></div>'})}
 
@@ -7770,6 +7819,7 @@ var GIST={
   "sd-aws-data":["Pick the store by how you read","Multi-AZ for failover, replicas for reads","Pool connections, read primary after a write"],
   "sd-aws-analytics":["Athena asks, Glue prepares","Redshift is the warehouse","EMR for your own code"],
   "sd-aws-map":["A request through AWS","Control versus convenience","Fewest services that work"],
+  "sd-w-ticket":["Waiting room","Atomic hold with expiry","Hotel stay by night, all or nothing"],
   "sd-latency":["Cache under 1 ms","Database a few ms","Across the world 200 ms"],
   "sd-approach":["Clarify, estimate, define, draw, go deep","Questions to ask first","Numbers worth knowing"],
   "sd-pick":["Which database, queue and compute","L7, L4, DNS, CDN or gateway","Add a box only when needed"],
@@ -7816,7 +7866,6 @@ var GIST={
   "sd-ads":["Bid times click chance","Second price","Pacing and frequency caps"],
   "sd-w-crawler":["Frontier queues","Bloom filter for seen links","Polite to each site"],
   "sd-w-pay":["Idempotency key","Double-entry ledger","Reconcile nightly"],
-  "sd-w-ticket":["Waiting room","Atomic hold with expiry","Unique constraint"],
   "sd-w-kv":["Consistent hashing","Quorum reads and writes","LSM storage"],
 "sd-al-pick":["Read the clue: sorted means binary search, contiguous means window","Let n set the target: 10⁵ needs O(n log n)","Brute force first, then remove the repeated work"],
 "sd-al-sort":["Merge: O(n log n) always, stable, O(n) space","Quick: fast in place, O(n²) with bad pivots","Libraries: Timsort (Python, Java objects), introsort (C++), pdqsort (Go)"],
@@ -10968,26 +11017,59 @@ sp("sd-w-pay","Payments","never charge twice, never lose money","pay",
   sayIt("Idempotency keys, a state machine, a double-entry ledger, an outbox to the provider, signed webhooks and nightly reconciliation.")
 ]),
 
-sp("sd-w-ticket","Ticket booking","never sell one seat twice","ticket",
-  "A crowd arrives at once for a few seats. Each seat must go to exactly one person.",[
+sp("sd-w-ticket","Ticket and hotel booking","never sell one seat or room twice","ticket",
+  "A crowd arrives at once for a few seats or rooms. Each one must go to exactly one person, even when thousands try in the same second.",[
   ["Animation: two people, one seat",vis("ticket")],
-  ["Size",
-    '<p>500,000 people for 50,000 seats.</p>'],
+  ["Animation: the waiting room",vis("tkroom")],
+  ["Animation: the life of a hold",vis("tkhold")],
+  ["Animation: a hotel stay by night",vis("tkhotel")],
+  ["A seat or a room",
+    table(["","Concert or flight","Hotel"],[
+      ["<b>What is sold</b>","one specific seat","a room type for each night"],
+      ["<b>Stored as</b>","a row per seat: available, held, sold","a count per night: total and booked"],
+      ["<b>Claimed by</b>","atomic update, or Redis <code>SET NX EX 600</code>","one update per night, all in one transaction"],
+      ["<b>Safety net</b>","unique rule on (event, seat)","a check that booked never passes total"]
+    ])+'<p>A flash sale of one product is the hotel case with a single night.</p>'],
   ["How it works",
-    ol(["A <b>waiting room</b> lets people in at a rate the system can handle.",
+    ol(["A <b>waiting room</b> admits people at a rate the system can handle.",
         "The seat map comes from a cache or CDN.",
-        "Choosing a seat <b>holds</b> it for 5 to 10 minutes.",
-        "Payment turns the hold into a sale; otherwise it expires."])],
-  ["Key choices",
-    table(["Choice","Pick"],[
-      ["Seat states","available, held, sold"],
-      ["Taking a hold","one atomic step: update only if available, or Redis <code>SET NX EX 600</code>"],
-      ["Safety net","a unique rule on (event, seat) in the database"]
+        "Choosing a seat or stay takes a <b>hold</b> for 5 to 10 minutes.",
+        "Payment turns the hold into a sale; otherwise it expires.",
+        "The sale is recorded and the ticket sent from a queue."])],
+  ["When the crowd arrives",
+    ul(["Keep the database out of the way: only taking a hold and recording a sale touch it.",
+        "Admit people in a <b>random</b> or first-come order, and say which. Random is harder to game.",
+        "Limit bots with <a href='#sd-v-rate'>rate limits</a> and a verified account; a pass expires.",
+        "Serve the seat map from <a href='#sd-v-cache'>cache</a>, and accept that it is a little stale: the hold decides."])],
+  ["When it goes wrong",
+    table(["What happens","What you do"],[
+      ["Payment fails","release the hold; the seat returns"],
+      ["Buyer closes the tab","the hold expires on its own"],
+      ["Pays just after the hold expired","if the seat is gone, refund; if free, sell it"],
+      ["Server dies after the charge","retry with the same idempotency key: <a href='#sd-w-pay'>payments</a>"],
+      ["Flight, hotel and car in one trip","a <a href='#sd-saga'>saga</a>, with a cancel step for each"]
     ])],
-  ["Watch","<p>Holds that fail, holds that expire unpaid, queue wait, and any seat sold twice (must be zero).</p>"],
-  sayIt("A waiting room, an atomic hold with an expiry, payment confirms it, and a unique constraint as the backstop.")
+  ["Code",
+    codeBlk(["-- take a hold on one seat: 1 row changed means you got it",
+      "UPDATE seats",
+      "   SET status = 'held', held_by = :user,",
+      "       hold_expires = now() + interval '10 minutes'",
+      " WHERE event_id = :event AND seat_id = :seat",
+      "   AND (status = 'available'",
+      "        OR (status = 'held' AND hold_expires < now()));",
+      "",
+      "-- hotel: one room from each night, all or nothing",
+      "BEGIN;",
+      "UPDATE room_nights SET booked = booked + 1",
+      " WHERE hotel_id = :hotel AND room_type = :type",
+      "   AND night >= :checkin AND night < :checkout",
+      "   AND booked < total;",
+      "-- must change exactly :nights rows, otherwise ROLLBACK",
+      "INSERT INTO bookings (...) VALUES (...);",
+      "COMMIT;"])],
+  ["Watch","<p>Queue length and admit rate, hold success and expiry, payment success, and any seat or night sold twice (must be zero).</p>"],
+  sayIt("A waiting room admits the crowd at a safe rate. A hold is one atomic update with an expiry, payment turns it into a sale, and a hotel stay takes a room from every night in one transaction, all or nothing. A unique rule is the backstop.")
 ]),
-
 sp("sd-w-kv","Key-value store","build your own DynamoDB","kvw",
   "Put and get by key, over many machines, and stay up when some of them fail.",[
   ["Animation: write to three, wait for two",vis("kvw")],
@@ -12825,6 +12907,11 @@ api:[
 ["Long polling","The server holds the request open until there is something to say.",{p:"sd-api"}],
 ["Server-sent events","The server pushes a one-way stream to the browser over HTTP.",{aka:"SSE",p:"sd-api"}],
 ["WebSocket","A connection that stays open so both sides can send at any time.",{p:"sd-w-chat",v:"chat"}],
+["Waiting room","A queue in front of a busy system that admits people at a safe rate.",{p:"sd-w-ticket",v:"tkroom"}],
+["Seat hold","A temporary claim on a seat that expires if the buyer does not pay in time.",{p:"sd-w-ticket",v:"tkhold"}],
+["Room night","One room for one night: the unit a hotel counts and sells.",{p:"sd-w-ticket",v:"tkhotel",lab:"tkbook"}],
+["Overbooking","Selling more than exists on purpose, betting some will cancel. A business rule, not a bug.",{p:"sd-w-ticket"}],
+["Flash sale","A short sale where huge demand hits a small stock at once.",{p:"sd-w-ticket",v:"tkroom"}],
 ["Amazon Route 53","The AWS DNS service: names to addresses, with health checks and routing by region.",{p:"sd-aws-map",v:"awmap",aka:"Route 53"}],
 ["Amazon CloudFront","The AWS CDN: cached copies of your content served near users.",{p:"sd-aws-map",v:"awmap",aka:"CloudFront"}],
 ["Application Load Balancer","An AWS load balancer for HTTP and HTTPS that routes by path or host.",{p:"sd-aws-map",lab:"xawmap",aka:"ALB"}],
@@ -13427,6 +13514,8 @@ var LABINFO={
   xawan:["Inside an analytics setup","Raw files, Glue, curated Parquet and the engines on top."],
   awcomp:["Which compute service","Pick the work and the traffic."],
   xawmap:["Inside a web app on AWS","Route 53 to the database, with a queue on the side."],
+  tkbook:["Book a hotel stay","Pick a stay and book: one room per night, all or nothing."],
+  xtick:["Inside a booking system","Waiting room, holds, payment and the inventory database."],
   rate:["Inside a rate limiter","Start with the whole path, then open the gateway, the rules, the algorithms, the counter store or the 429 reply. Each level steps through what happens and lists the metrics to watch."],
   ratelab:["Rate limiter lab: six algorithms","Send single requests, a burst of 10 or a burst that straddles a window edge, and watch six algorithms decide on the same traffic. Compare what each accepts, refuses and lets through in any second."],
   lru:["LRU cache","Click keys to access them and watch what gets evicted. The table runs the same sequence through FIFO and LFU."],
@@ -13479,13 +13568,13 @@ var LABINFO={
   dct:["Compress a block","An 8 by 8 block goes through a real DCT and quantization. Pick a pattern, move the quality slider, and watch how many numbers survive and how close the result is."],
   queens:["N-Queens backtracking","Place queens row by row; when a row has no safe column, undo the last choice. Raise N to see how fast the work grows."]
 };
-var LAB_AT={"sd-aws-map":["awcomp","xawmap"],"sd-aws-analytics":["awpick","xawan"],"sd-aws-data":["awcap","xawdata"],"sd-aws-lambda":["lmconc","xlambda"],"sd-aws-msg":["awvis","xawsq"],"sd-ship":["shtrack","xship"],"sd-delivery":["dvsend","xdeliv"],"sd-spark":["sptask","xspark"],"sd-flink":["flwmk","xflink"],"sd-saga":["sarun","xsaga"],"sd-bigfast":["bdscan"],"sd-latency":["ltsum"],"sd-zoom":["zmbw","xzoom"],"sd-cloudauth":["cadecide","xcauth"],"sd-datacenter":["dcpow","xdc"],"sd-docker":["dkbuild","xdocker"],"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
+var LAB_AT={"sd-w-ticket":["tkbook","xtick"],"sd-aws-map":["awcomp","xawmap"],"sd-aws-analytics":["awpick","xawan"],"sd-aws-data":["awcap","xawdata"],"sd-aws-lambda":["lmconc","xlambda"],"sd-aws-msg":["awvis","xawsq"],"sd-ship":["shtrack","xship"],"sd-delivery":["dvsend","xdeliv"],"sd-spark":["sptask","xspark"],"sd-flink":["flwmk","xflink"],"sd-saga":["sarun","xsaga"],"sd-bigfast":["bdscan"],"sd-latency":["ltsum"],"sd-zoom":["zmbw","xzoom"],"sd-cloudauth":["cadecide","xcauth"],"sd-datacenter":["dcpow","xdc"],"sd-docker":["dkbuild","xdocker"],"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
   "sd-consistency":["quorum","raft"],"sd-v-queue":["pc"],"sd-reliability":["breaker","retry"],"sd-w-crawler":["bloom"],"sd-w-kv":["ring","quorum"],
   "sd-video":["stream","abrsim","codec","gop","dct"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"],"sd-ride":["ride","dispatch"],"sd-notify":["push","pushlab"],"sd-comments":["comments","ranklab","pagelab"],"sd-reviews":["reviews","ratinglab","fakelab"],"sd-ads":["ads","auction","pacing"],
   "sd-l-lru":["lru","lfu"],"sd-l-concurrency":["race","deadlock"],"sd-conpar":["race","deadlock"],"sd-ds-heap":["heap","topk"],"sd-ds-graph":["grid","topo"],"sd-ds-hash":["hashmap","bloom"],
   "sd-al-sort":["sort"],"sd-al-bsearch":["bsearch"],"sd-al-twoptr":["window"],"sd-al-dp":["dp"],"sd-al-dijkstra":["dijkstra"],"sd-al-backtrack":["queens"],
   "sd-al-mono":["mono"],"sd-al-mst":["mst"]};
-var DRL={xawmap:1,xawan:1,xawdata:1,xlambda:1,xawsq:1,xship:1,xdeliv:1,xspark:1,xflink:1,xsaga:1,xzoom:1,xcauth:1,xdc:1,xdocker:1,xchat:1,xslack:1,xkafka:1,xeks:1,xdrive:1,xdocs:1,xphotos:1,xmysql:1,xoracle:1,xdynamo:1,xmongo:1,xcass:1,xredis:1,xmemc:1,codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
+var DRL={xtick:1,xawmap:1,xawan:1,xawdata:1,xlambda:1,xawsq:1,xship:1,xdeliv:1,xspark:1,xflink:1,xsaga:1,xzoom:1,xcauth:1,xdc:1,xdocker:1,xchat:1,xslack:1,xkafka:1,xeks:1,xdrive:1,xdocs:1,xphotos:1,xmysql:1,xoracle:1,xdynamo:1,xmongo:1,xcass:1,xredis:1,xmemc:1,codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
 function labBlock(n,pre){return [(DRL[n]?"Explore: ":(pre||""))+LABINFO[n][0],'<p>'+LABINFO[n][1]+'</p>'+lab(n)]}
 /* The same lab used to sit on several pages. Each lab lives on one page; the others point to it. */
 var LAB_ALSO={"sd-w-kv":{ring:"sd-data",quorum:"sd-consistency"},"sd-l-lru":{lru:"sd-v-cache",lfu:"sd-v-cache"},"sd-w-crawler":{bloom:"sd-ds-hash"},
@@ -21382,6 +21471,74 @@ DRILL.xawmap={crumb:"Request path",h:196,label:"Inside a typical AWS web app",su
   }
 };
 LABS.xawmap=function(el){lxDrill(el,DRILL.xawmap)};
+
+LABS.tkbook=function(el){
+  var START=[3,1,2,0,2,3,3],N=7,MAXC=3;
+  var st={from:2,len:3},avail=START.slice(),msg="Choose a stay and press Book.",last=null;
+  el.innerHTML=lxRange("from","First night",1,N,1,2)+lxRange("len","Nights",1,5,1,3)
+    +'<div class="lbtns" role="group" aria-label="Actions"><button type="button" data-a="book">Book</button><button type="button" data-a="reset">Reset</button></div>'
+    +'<div class="lview"></div><p class="lmsg" aria-live="polite"></p><p class="lk lnote"></p>';
+  function range(){var a=st.from,b=Math.min(N,st.from+st.len-1);return [a,b]}
+  function draw(){
+    var r=range(),s="",i,j;
+    for(i=1;i<=N;i++){
+      var x=4+(i-1)*55,inStay=i>=r[0]&&i<=r[1],full=avail[i-1]===0;
+      s+=T(x+24,12,"n"+i,"s","middle");
+      for(j=0;j<MAXC;j++){
+        var on=j<avail[i-1];
+        s+='<rect class="nd '+(on?(last&&last.fail===i?"bad":"ok"):"")+'" x="'+(x+8)+'" y="'+(20+(MAXC-1-j)*22)+'" width="32" height="18" rx="3"/>';
+      }
+      s+='<rect class="nd '+(inStay?"acc":"")+'" x="'+(x+2)+'" y="'+(24+MAXC*22)+'" width="44" height="6" rx="3"/>';
+    }
+    el.querySelector(".lview").innerHTML='<svg viewBox="0 0 400 118" style="max-width:520px" role="img" aria-label="Rooms left on each of seven nights, with the chosen stay marked">'+s+'</svg>';
+    el.querySelector(".lmsg").textContent=msg;
+    el.querySelector(".lnote").innerHTML="Green blocks are rooms left. The orange bar marks the stay. One conditional update per night: if any night has no room, all are rolled back."
+      +"<br>Reset restores the rooms.";
+  }
+  function book(){
+    var r=range(),fail=0,i;
+    for(i=r[0];i<=r[1];i++) if(avail[i-1]===0){fail=i;break}
+    if(fail){last={fail:fail};msg="Night "+fail+" is full, so nothing was booked. Every other night keeps its rooms."}
+    else{for(i=r[0];i<=r[1];i++) avail[i-1]--;last=null;msg="Booked night"+(r[1]>r[0]?"s "+r[0]+" to "+r[1]:" "+r[0])+": one room taken from each, in one transaction."}
+    draw();
+  }
+  lxBind(el,st,function(){last=null;msg="Choose a stay and press Book.";draw()});
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b||!b.hasAttribute("data-a")) return;
+    if(b.getAttribute("data-a")==="book") book();
+    else{avail=START.slice();last=null;msg="Rooms restored.";draw()}
+  });
+  draw();
+};
+DRILL.xtick={crumb:"Booking system",h:196,label:"Inside a ticket and hotel booking system",summary:"A crowd goes through a waiting room, takes a hold, pays, and the sale is recorded. Click Inventory DB to open it.",
+  nodes:[
+    dbN("wait",0,0,"Waiting room","admits at a rate","Holds the crowd and lets people in at a safe pace.","acc"),
+    dbN("api",1,0,"Booking API","checks the pass","Accepts only people with a valid pass.","acc"),
+    dbN("hold",2,0,"Seat holds","Redis, expiry","Takes a hold atomically and lets it expire.","acc"),
+    dbN("pay",3,0,"Payment","card provider","Charges once, with an idempotency key."),
+    dbN("mail",4,0,"Ticket email","after payment","Sent from a queue once the sale is recorded."),
+    dbN("map",1,1,"Seat map","cache or CDN","Shows what is free without touching the database."),
+    dbN("db",2,1,"Inventory DB","source of truth","Seats, or rooms by night. Never oversold.","acc","db")
+  ],
+  edges:dbEdges("wait-api api-hold hold-pay pay-mail api-map hold-db pay-db"),
+  steps:dbSteps([["wait api","A person is let in with a pass."],["api map","They see the seat map from a cache."],["api hold","They choose a seat and take a hold."],["hold db","The hold is checked against the database."],["hold pay","They pay within the time."],["pay db","The sale is written to the database."],["pay mail","The ticket is emailed."]]),
+  metrics:[["Waiting room queue and admit rate","How big the crowd is","Draining at the planned rate","Growing with no admits"],["Hold success rate","Seats claimed","Falls as seats run out","Errors, not sold-out"],["Holds expired unpaid","Abandoned checkouts","A steady share","A sudden spike"],["Payment success rate","Money flowing","High","Falling"],["Conditional update failures","Races lost","Some, under load","Unexpected"],["Seats or nights sold twice","Correctness","Always zero","Any"],["Booking p99 latency","Speed users feel","Within the plan","Rising"]],
+  fail:"If the booking service dies after the charge, retry with the same idempotency key. If a hold expires before payment lands, check the seat and refund when it is gone.",
+  parts:{
+    db:{name:"Inventory DB",h:196,label:"Hotel inventory by night",summary:"A stay takes one room from each night, all or nothing.",
+      nodes:[
+        dbN("stay",0,0,"Book 3 nights","check-in to out","One request for the whole stay.","acc"),
+        dbN("tx",1,0,"One transaction","all or none","Wraps every night’s update.","acc"),
+        dbN("n1",2,0,"Night 1","rooms left","UPDATE where rooms are left; 0 rows means full."),
+        dbN("n2",2,1,"Night 3","rooms left","If any night changes 0 rows, roll back."),
+        dbN("n3",1,1,"Night 2","rooms left","Same update for the next night.")
+      ],
+      edges:dbEdges("stay-tx tx-n1 tx-n2 tx-n3"),
+      steps:dbSteps([["stay tx","The stay opens one transaction."],["tx n1","Update night 1 where rooms are left."],["tx n3","Update night 2."],["tx n2","Update night 3. Any failure rolls all back."]])
+    }
+  }
+};
+LABS.xtick=function(el){lxDrill(el,DRILL.xtick)};
 LABS.rate=function(el){lxDrill(el,DRILL.rate)};
 LABS.ratelab=function(el){
   var AL=[["tb","Token bucket"],["lb","Leaky bucket"],["fw","Fixed window"],["sl","Sliding log"],["sc","Two windows"],["cc","Concurrency cap"]];
