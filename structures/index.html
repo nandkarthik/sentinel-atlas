@@ -5659,6 +5659,279 @@ VIS.httpcors=function(){
   ],3,200,"CORS: the browser sends a preflight OPTIONS request and only continues if the server allows that origin");
 };
 
+/* ---- Chat, Slack, Kafka and EKS ---- */
+VIS.chticks=function(){
+  function scene(o){
+    var b=B(20,16,120,46,"Alice")+B(260,16,120,46,"Server","","acc")+B(500,16,120,46,"Bob");
+    b+=L("M80 62 L80 176","d")+L("M320 62 L320 176","d")+L("M560 62 L560 176","d");
+    if(o.up) b+=AR(82,86,316,86,o.up)+T(200,80,o.upT||"message","s","middle");
+    if(o.ack) b+=AR(318,108,84,108,o.ack)+T(200,102,"saved","s","middle");
+    if(o.down) b+=AR(322,126,556,126,o.down)+T(440,120,"message","s","middle");
+    if(o.back) b+=AR(558,154,324,154,o.back)+AR(318,154,84,154,o.back)+T(440,148,o.backT,"s","middle");
+    b+=CL(20,182,120,30,"Hi Bob  "+o.mark,o.mc||"");
+    return b;
+  }
+  return FR([
+    [scene({up:"acc",mark:"&#9711;"}),"Alice taps send. The phone shows it as sending until the server has it."],
+    [scene({up:"d",ack:"ok",mark:"&#10003;"}),"The server saves it and answers. One tick: sent."],
+    [scene({down:"ok",back:"ok",backT:"received",mark:"&#10003;&#10003;"}),"Bob’s phone gets it and confirms. Two ticks: delivered."],
+    [scene({back:"acc",backT:"read",mark:"&#10003;&#10003;",mc:"acc"}),"Bob opens the chat. A read receipt comes back and the ticks change colour."],
+    [scene({up:"bad",upT:"same ID again",ack:"ok",mark:"&#10003;"}),"Answer lost? Alice resends with the same ID, and the server stores it only once."]
+  ],3.6,250,"Message ticks: sending, sent, delivered, read, and a safe resend");
+};
+VIS.chsync=function(){
+  function scene(o){
+    var b=T(20,22,"Server: this chat","b");
+    [41,42,43,44,45].forEach(function(n,i){b+=CL(20+i*62,34,54,34,n,n<=42?"":(o.hot?"acc":""))});
+    b+=B(470,24,150,54,"Bob’s phone",o.state,o.cls);
+    b+=T(470,102,"has up to: "+o.last,"s");
+    if(o.push) b+=B(250,128,140,44,"Push service","APNs or FCM","acc")+AR(180,72,262,126,"acc")+AR(366,126,468,66,"acc");
+    if(o.ask) b+=AR(466,52,330,52,"acc")+T(400,46,"after 42?","s","middle");
+    if(o.send) b+=AR(330,64,466,64,"ok")+T(400,80,"43 44 45","s","middle");
+    return b;
+  }
+  return FR([
+    [scene({state:"switched off",cls:"bad",last:42}),"Bob’s phone is off. New messages are saved and numbered within the chat."],
+    [scene({state:"switched off",cls:"bad",last:42,push:true}),"The server asks Apple or Google to show a notification."],
+    [scene({state:"back online",last:42,ask:true}),"Bob reconnects and says: the last message I have is 42."],
+    [scene({state:"receiving",cls:"ok",last:42,send:true,hot:true}),"The server sends only 43, 44 and 45, in order."],
+    [scene({state:"up to date",cls:"ok",last:45}),"The phone confirms 45. If the link drops midway, the same question fixes it."]
+  ],3.6,214,"Offline sync: the phone asks for messages after the last one it has");
+};
+VIS.chgroup=function(){
+  var who=["Bob","Chen","Dina"];
+  function scene(o){
+    var b=B(20,80,100,50,"Alice")+B(250,80,120,50,"Server",o.srv||"relays","acc");
+    who.forEach(function(w,i){
+      var y=20+i*62,gone=o.gone&&i===2;
+      b+=B(500,y,120,46,w,gone?"left":(o.sub||""),gone?"bad":(o.memb||""));
+      if(!gone&&o.fan) b+=AR(372,105,498,y+23,o.fan);
+      if(!gone&&o.key) b+=AR(122,105,248,105,"acc")+AR(372,105,498,y+23,"acc");
+    });
+    if(o.one) b+=AR(122,105,248,105,"ok");
+    if(o.tag) b+=T(185,96,o.tag,"s","middle");
+    return b;
+  }
+  return FR([
+    [scene({key:true,tag:"her key",srv:"cannot open it"}),"First time in a group: Alice sends her sender key privately to each member."],
+    [scene({one:true,tag:"one locked copy",srv:"cannot read it"}),"After that she locks a message once and uploads one copy."],
+    [scene({fan:"ok",srv:"copies it out"}),"The server sends that same locked copy to every member."],
+    [scene({fan:"d",sub:"opens it",memb:"ok",srv:"never saw text"}),"Each member opens it with Alice’s sender key."],
+    [scene({gone:true,sub:"new keys",memb:"acc"}),"Someone leaves: the old sender keys are thrown away and new ones are made."]
+  ],3.6,224,"Group message with sender keys: one encrypted copy, fanned out by the server");
+};
+VIS.chpresence=function(){
+  function scene(o){
+    var b=B(20,40,120,54,"Alice",o.a,o.ac)+B(250,40,140,54,"Gateway","memory only","acc")+B(500,40,120,54,"Bob",o.b);
+    if(o.go) b+=AR(142,67,248,67,"acc")+AR(392,67,498,67,"acc")+T(195,58,o.go,"s","middle");
+    if(o.key!=null) b+=B(250,128,140,46,"online: Alice",o.key,o.kc)+AR(320,96,320,126,o.beat?"ok":"d");
+    if(o.beat) b+=AR(142,67,248,67,"ok")+T(195,58,"heartbeat","s","middle");
+    return b;
+  }
+  return FR([
+    [scene({a:"typing",go:"typing",b:"sees dots"}),"A small “typing” signal goes over the open connection. It is never saved."],
+    [scene({a:"stopped",b:"dots fade"}),"No new signal, so the dots disappear. A lost signal does no harm."],
+    [scene({a:"app open",beat:true,key:"expires in 30 s",kc:"ok",b:"sees online"}),"“Online” is a key with a short life, refreshed by a heartbeat."],
+    [scene({a:"no signal",ac:"bad",key:"expired",kc:"bad",b:"sees offline"}),"The phone loses signal, the heartbeat stops, and the key expires by itself."]
+  ],3.4,204,"Typing and presence: short-lived signals that are never stored");
+};
+
+VIS.slconnect=function(){
+  function scene(h){
+    var b=B(20,30,100,50,"Your app","",h.app)+B(170,30,100,50,"Edge","Envoy",h.edge)+B(320,30,120,50,"Gateway","server",h.gw)+B(500,30,120,50,"Channel","servers",h.cs)+B(170,130,100,46,"Web app","API",h.web);
+    if(h.s===1) b+=AR(80,82,168,140,"acc")+T(76,128,"token?","s","middle");
+    if(h.s===2) b+=AR(122,55,168,55,"acc")+AR(272,55,318,55,"acc")+T(220,22,"WebSocket","s","middle");
+    if(h.s===3) b+=AR(318,78,272,138,"acc")+T(334,120,"you, your channels","s")+L("M380 30 L380 14 L70 14","ok")+AR(70,14,70,28,"ok");
+    if(h.s===4) b+=AR(442,55,498,55,"acc")+T(470,22,"subscribe","s","middle");
+    return b;
+  }
+  return FR([
+    [scene({s:1,app:"acc",web:"acc"}),"Slack opens. The app gets a token and the connection details from the web app."],
+    [scene({s:2,edge:"acc",gw:"acc"}),"It opens a WebSocket to a nearby edge, which hands it to a Gateway Server."],
+    [scene({s:3,web:"acc",gw:"acc",app:"ok"}),"The Gateway Server looks up you and your channels, and sends the first message."],
+    [scene({s:4,gw:"acc",cs:"acc"}),"Then it subscribes, in the background, to the server that owns each channel."]
+  ],3.6,214,"Connecting to Slack: token, edge, gateway server, channel subscriptions");
+};
+VIS.slsend=function(){
+  function scene(s){
+    var b=B(10,20,90,48,"You","",s===1?"acc":"")+B(140,20,100,48,"Web app","HTTP API",s===1?"acc":"")+B(290,20,100,48,"Admin","server",s===2?"acc":"")+B(440,20,130,48,"Channel server","#launch",s===2||s===3?"acc":"")
+      +B(140,104,100,42,"Database","",s===1?"ok":"")
+      +B(290,120,120,48,"Gateway","Europe",s===3||s===4?"acc":"")+B(480,120,120,48,"Gateway","Asia",s===3||s===4?"acc":"")
+      +B(280,208,64,32,"Ana","",s>=4?"ok":"")+B(356,208,64,32,"Raj","",s>=4?"ok":"")+B(470,208,64,32,"Mei","",s>=4?"ok":"")+B(546,208,64,32,"Kim","",s>=4?"ok":"");
+    b+=AR(102,44,138,44,s===1?"acc":"")+AR(190,70,190,102,s===1?"ok":"")+AR(242,44,288,44,s===2?"acc":"")+AR(392,44,438,44,s===2?"acc":"");
+    b+=AR(470,70,370,118,s===3?"acc":"")+AR(520,70,540,118,s===3?"acc":"");
+    b+=AR(330,170,312,206,s===4?"ok":"")+AR(370,170,388,206,s===4?"ok":"")+AR(520,170,502,206,s===4?"ok":"")+AR(560,170,578,206,s===4?"ok":"");
+    return b;
+  }
+  return FR([
+    [scene(1),"You press send. It goes to the web app over HTTP, not the WebSocket, and is saved."],
+    [scene(2),"An Admin Server passes it to the Channel Server that owns this channel."],
+    [scene(3),"That server sends it to each Gateway Server with a subscriber, in any region."],
+    [scene(4),"Each Gateway Server pushes it down the sockets of its own users."],
+    [scene(5),"Slack’s published figure: delivered across the world in about 500 ms."]
+  ],3.6,276,"A Slack message: web app, admin server, channel server, gateway servers, readers");
+};
+VIS.slring=function(){
+  var ch=[["#general","#sales"],["#launch","a DM"],["#random","#help"]];
+  function scene(o){
+    var b=B(240,12,160,44,"CHARM","ring manager",o.charm?"acc":"");
+    [0,1,2].forEach(function(i){
+      var x=30+i*205,dead=o.dead&&i===1;
+      b+=B(x,96,170,46,dead?"✕ failed":(o.fresh&&i===1?"New server":"Channel server "+(i+1)),o.mem?"all in memory":"",dead?"bad":(o.fresh&&i===1?"ok":"acc"));
+      ch[i].forEach(function(c,j){b+=CL(x+j*88,154,82,30,c,dead?"bad":"")});
+    });
+    if(o.charm) b+=AR(320,58,320,94,"acc");
+    return b;
+  }
+  return FR([
+    [scene({}),"Each channel is owned by one Channel Server, chosen by hashing its ID onto a ring."],
+    [scene({mem:true}),"They are kept in memory: about 16 million channels per server at peak."],
+    [scene({dead:true}),"One server fails. Only the channels it owned are affected."],
+    [scene({charm:true,fresh:true}),"A ring manager swaps in a replacement, ready in under 20 seconds."]
+  ],3.6,224,"Consistent hashing of channels onto channel servers, with a failed server replaced");
+};
+VIS.sltype=function(){
+  function scene(o){
+    var b=T(20,20,"A message","b")+B(20,30,80,40,"You")+B(150,30,100,40,"Web app","",o.m?"acc":"")+B(300,30,100,40,"Database","",o.m?"ok":"");
+    b+=AR(102,50,148,50,o.m?"acc":"")+AR(252,50,298,50,o.m?"ok":"")+T(420,54,"checked and saved","s");
+    b+=T(20,110,"“Ana is typing…”","b")+B(20,120,80,40,"You")+B(150,120,100,40,"Gateway","",o.t?"acc":"")+B(300,120,100,40,"Channel","",o.t===2?"acc":"")+B(450,120,80,40,"Gateway","",o.t===2?"acc":"")+B(560,120,60,40,"Others","",o.t===2?"ok":"");
+    b+=AR(102,140,148,140,o.t?"acc":"")+AR(252,140,298,140,o.t===2?"acc":"")+AR(402,140,448,140,o.t===2?"acc":"")+AR(532,140,558,140,o.t===2?"ok":"");
+    if(o.p) b+=T(320,188,"presence: only for people visible on your screen","s ok","middle");
+    return b;
+  }
+  return FR([
+    [scene({m:true}),"A real message goes through the web app, so it is checked and kept."],
+    [scene({t:1}),"A typing signal goes straight up your WebSocket to the Gateway Server."],
+    [scene({t:2}),"The Channel Server passes it on to the others. Nothing is written to disk."],
+    [scene({p:true}),"Presence is trimmed too: your app only asks about the people you can see."]
+  ],3.6,222,"A saved message takes a longer path than a typing signal, which is never stored");
+};
+
+VIS.kflog=function(){
+  var parts=[["A","C","A","C"],["B","B","E"],["D","F","D","F","D"]];
+  function scene(o){
+    var b=T(20,20,"topic: orders","b");
+    parts.forEach(function(p,i){
+      var y=32+i*46,list=p.slice();
+      if(o.add&&i===1) list.push("B");
+      b+=T(20,y+21,"partition "+i,"s");
+      list.forEach(function(k,j){b+=CL(110+j*46,y,42,30,k,(o.add&&i===1&&j===list.length-1)?"acc":(o.c1&&i===0&&j===2)?"ok":(o.c2&&i===2&&j===0)?"acc":"")+(o.off?T(131+j*46,y+42,j,"s","middle"):"")});
+    });
+    if(o.add) b+=B(470,78,140,40,"Producer","key B","acc")+AR(468,98,296,93,"acc");
+    if(o.c1) b+=B(400,26,220,40,"billing","partition 0: next is 2","ok");
+    if(o.c2) b+=B(400,120,220,40,"search","partition 2: next is 0","acc");
+    return b;
+  }
+  return FR([
+    [scene({}),"A topic is split into partitions. Each partition is a log you only add to."],
+    [scene({add:true}),"A new event goes to the end of one partition. Same key, same partition."],
+    [scene({add:true,off:true}),"Each event gets the next offset. Order holds only within one partition."],
+    [scene({off:true,c1:true}),"A reader remembers its offset. Reading removes nothing."],
+    [scene({off:true,c1:true,c2:true}),"Another reader goes at its own pace, and can rewind to replay old events."]
+  ],3.8,210,"A Kafka topic: partitions, offsets and independent readers");
+};
+VIS.kfrep=function(){
+  function scene(o){
+    var b=B(20,76,100,48,"Producer","acks=all",o.p);
+    [0,1,2].forEach(function(i){
+      var y=16+i*62,br=o.b[i];
+      b+=B(250,y,150,48,br[0],br[1],br[2]);
+      for(var k=0;k<br[3];k++) b+=CL(420+k*38,y+9,34,30,k+1,(o.fresh&&k===3)?"acc":"");
+    });
+    if(o.w!=null) b+=AR(122,100,248,40+o.w*62,"acc");
+    if(o.pull) o.pull.forEach(function(i){b+=AR(256,66,256,16+i*62-1,"")});
+    if(o.ack) b+=AR(248,52,124,92,"ok")+T(160,58,"ok","s ok");
+    if(o.no) b+=T(70,148,"write refused","s bad","middle");
+    return b;
+  }
+  return FR([
+    [scene({b:[["Broker 1","leader","acc",3],["Broker 2","follower","",3],["Broker 3","follower","",3]]}),"Each partition is copied to several brokers. One copy is the leader."],
+    [scene({fresh:true,w:0,b:[["Broker 1","leader","acc",4],["Broker 2","follower","",3],["Broker 3","follower","",3]]}),"The producer writes to the leader. Followers then pull the new event."],
+    [scene({fresh:true,ack:true,b:[["Broker 1","leader","acc",4],["Broker 2","in sync","ok",4],["Broker 3","in sync","ok",4]]}),"With acks=all, the answer comes once every in-sync copy has the event."],
+    [scene({w:1,b:[["✕ Broker 1","down","bad",0],["Broker 2","new leader","acc",4],["Broker 3","in sync","ok",4]]}),"The leader dies. The controller promotes an in-sync follower."],
+    [scene({no:true,b:[["✕ Broker 1","down","bad",0],["Broker 2","leader","acc",4],["✕ Broker 3","down","bad",0]]}),"One copy left? With min.insync.replicas=2, new writes are refused."]
+  ],3.8,222,"Kafka replication: leader, followers, acknowledgement and failover");
+};
+VIS.kfkeep=function(){
+  function row(y,items){var s="";items.forEach(function(it,i){if(it[0]!=null) s+=CL(30+i*84,y,76,32,it[0],it[1]||"")+T(68+i*84,y+46,"offset "+i,"s","middle")});return s}
+  var all=[["A=1"],["B=2"],["A=3"],["C=4"],["B=5"]];
+  return FR([
+    [T(30,30,"retention: by time or size","b")+row(46,[["mon"],["tue"],["wed"],["thu"],["fri"]]),"By default events are kept for a set time or size, whether read or not."],
+    [T(30,30,"retention: by time or size","b")+row(46,[["mon","bad"],["tue","bad"],["wed"],["thu"],["fri"]]),"Old pieces of the log, called segments, are deleted whole."],
+    [T(30,30,"compaction: by key","b")+row(46,[["A=1","bad"],["B=2","bad"],["A=3","ok"],["C=4","ok"],["B=5","ok"]]),"Compaction instead keeps at least the latest value of each key."],
+    [T(30,30,"compaction: by key","b")+row(46,[[null],[null],["A=3","ok"],["C=4","ok"],["B=5","ok"]]),"Older values go. Offsets never change, so gaps are left behind."],
+    [T(30,30,"compaction: delete a key","b")+row(46,[[null],[null],["A=3"],["C=4"],["B=5"],["C=","bad"]]),"An empty value, a tombstone, means delete the key. It is cleaned up later."]
+  ],3.8,128,"Retention deletes old segments; compaction keeps the latest value per key");
+};
+VIS.kfonce=function(){
+  function lane(steps,crash,res,cls){
+    var s="";
+    steps.forEach(function(t,i){s+=B(30+i*160,36,120,44,t[0],"",t[1]||"");if(i<steps.length-1) s+=AR(152+i*160,58,188+i*160,58)});
+    if(crash!=null) s+=T(170+crash*160,26,"✕ crash here","s bad","middle");
+    return s+T(320,112,res,"b "+(cls||""),"middle");
+  }
+  return FR([
+    [lane([["read"],["process","ok"],["save offset"]],1,"done again after restart: a duplicate","bad"),"Save the offset after the work: a crash means doing it twice (at least once)."],
+    [lane([["read"],["save offset","ok"],["process"]],1,"skipped after restart: lost","bad"),"Save the offset first: a crash means skipping it (at most once)."],
+    [lane([["send"],["answer lost","bad"],["resend"]],null,"appended once","ok"),"An idempotent producer: the broker recognises a resend and does not add it again."],
+    [lane([["read"],["write result","ok"],["save offset","ok"]],null,"both happen, or neither","ok"),"A transaction ties the output and the offset together, inside Kafka."],
+    [lane([["read"],["your database","acc"],["save offset"]],null,"use the event ID so repeats do nothing"),"Writing outside Kafka? Make that write safe to repeat."]
+  ],3.8,140,"Delivery guarantees depend on when the offset is saved");
+};
+
+VIS.eksdeploy=function(){
+  function scene(o){
+    var b=B(10,30,90,48,"kubectl","you",o.k)+B(140,30,110,48,"API server","",o.api)+B(140,130,110,44,"etcd","the record",o.etcd)
+      +B(290,30,110,48,"Controllers","",o.ctl)+B(290,130,110,44,"Scheduler","",o.sch);
+    b+='<rect class="nd '+(o.node||"")+'" x="450" y="20" width="175" height="160" rx="8"/>'+T(462,40,"worker node","s")+B(462,52,150,36,"kubelet","",o.kl);
+    for(var i=0;i<3;i++) if(o.pods) b+=CL(462+i*52,112,46,34,"pod",o.pods);
+    b+=AR(102,54,138,54,o.k?"acc":"")+AR(195,80,195,128,o.etcd?"acc":"")+AR(288,54,252,54,o.ctl?"acc":"")+AR(288,142,238,80,o.sch?"acc":"");
+    if(o.kl) b+=L("M590 52 L590 10 L195 10","d")+AR(195,10,195,28,"d")+T(342,25,"kubelet watches the API server","s","middle");
+    return b+(o.note?T(320,206,o.note,"b","middle"):"");
+  }
+  return FR([
+    [scene({k:"acc",api:"acc",etcd:"ok",note:"wanted 3 · actual 0"}),"kubectl apply says “run 3 copies”. The API server records it in etcd."],
+    [scene({ctl:"acc",api:"acc",note:"3 pods now exist, none placed"}),"A controller sees pods are missing and creates their records."],
+    [scene({sch:"acc",api:"acc",note:"each pod now has a node"}),"The scheduler picks a node with room for each pod."],
+    [scene({kl:"acc",node:"acc",pods:"acc"}),"The kubelet on that node sees its pods and starts the containers."],
+    [scene({node:"ok",pods:"ok",ctl:"ok",note:"wanted 3 · actual 3"}),"The loop never stops: compare wanted with actual, and fix the difference."]
+  ],3.8,232,"How a Kubernetes deployment becomes running pods");
+};
+VIS.eksupgrade=function(){
+  function scene(o){
+    var b=B(220,12,200,46,"Control plane",o.cp,o.cc);
+    o.n.forEach(function(n,i){
+      var x=20+i*155;
+      if(!n) return;
+      b+='<rect class="nd '+(n[2]||"")+'" x="'+x+'" y="86" width="140" height="94" rx="8"/>'+T(x+70,106,"node "+n[0],"s","middle");
+      for(var k=0;k<n[1];k++) b+=CL(x+8+k*43,120,39,28,"pod");
+      if(n[3]) b+=T(x+70,170,n[3],"s","middle");
+    });
+    return b;
+  }
+  return FR([
+    [scene({cp:"now v1.N+1",cc:"ok",n:[["v1.N",2],["v1.N",2],["v1.N",2]]}),"Upgrade the control plane first, one minor version at a time. Pods keep running."],
+    [scene({cp:"v1.N+1",n:[["v1.N",2],["v1.N",2],["v1.N",2],["v1.N+1",0,"ok","new"]]}),"Then the nodes: add one running the new version."],
+    [scene({cp:"v1.N+1",n:[["v1.N",0,"bad","draining"],["v1.N",2],["v1.N",2],["v1.N+1",2,"ok"]]}),"Drain an old node. Its pods are recreated elsewhere, a few at a time."],
+    [scene({cp:"v1.N+1",n:[null,["v1.N+1",2,"ok"],["v1.N+1",2,"ok"],["v1.N+1",2,"ok"]]}),"Repeat until every node is new, and update the add-ons too."]
+  ],3.8,214,"Upgrading a cluster: control plane first, then nodes one at a time");
+};
+VIS.eksiam=function(){
+  function scene(s){
+    var b=T(20,20,"A person using the cluster","s")+B(20,30,110,46,"Engineer","",s===1?"acc":"")+B(180,30,110,46,"AWS IAM","who?",s===1?"acc":"")+B(340,30,120,46,"Access entry","may use?",s===2?"acc":"")+B(510,30,110,46,"Kubernetes","API",s===2?"ok":"");
+    b+=AR(132,53,178,53,s===1?"acc":"")+AR(292,53,338,53,s===2?"acc":"")+AR(462,53,508,53,s===2?"ok":"");
+    b+=T(20,114,"A pod using AWS","s")+B(20,124,110,46,"Pod","service account",s===3?"bad":(s===4?"acc":""))+B(180,124,110,46,"Pod Identity","agent",s===4?"acc":"")+B(340,124,120,46,"IAM role","short-lived",s===4?"acc":"")+B(510,124,110,46,"S3, DynamoDB","",s===4?"ok":"");
+    b+=AR(132,147,178,147,s===4?"acc":"d")+AR(292,147,338,147,s===4?"acc":"d")+AR(462,147,508,147,s===4?"ok":"d");
+    return b;
+  }
+  return FR([
+    [scene(1),"A person is first identified by AWS IAM."],
+    [scene(2),"An access entry says what that identity may do inside the cluster."],
+    [scene(3),"A pod that calls AWS should not carry stored access keys."],
+    [scene(4),"Pod Identity links its service account to an IAM role with temporary credentials."]
+  ],3.6,206,"Access: IAM and access entries for people, Pod Identity for pods");
+};
+
 function vis(n){return '<div class="vis" data-vis="'+n+'"></div>'}
 function expandVis(h){return h.replace(/<div class="vis" data-vis="(\w+)"><\/div>/g,function(m,n){return '<div class="vis">'+VIS[n]()+'</div><div class="vctl"></div>'})}
 
@@ -6211,9 +6484,9 @@ var AGROUPS=[
 ];
 var DGROUPS=[
   ["Start here",["sd-approach","sd-pick","sd-terms"]],
-  ["Building blocks",["sd-v-lb","sd-v-cache","sd-v-rate","sd-data","sd-consistency","sd-v-queue","sd-api","sd-http","sd-security","sd-reliability","sd-arch","sd-micro"]],
+  ["Building blocks",["sd-v-lb","sd-v-cache","sd-v-rate","sd-data","sd-consistency","sd-v-queue","sd-kafka","sd-api","sd-http","sd-security","sd-reliability","sd-arch","sd-eks","sd-micro"]],
   ["Databases",["sd-db-index","sd-db-sql","sd-db-dynamo","sd-db-mongo","sd-db-cassandra","sd-db-redis","sd-db-memcached"]],
-  ["Designs",["sd-w-url","sd-w-feed","sd-w-chat","sd-notify","sd-ride","sd-geo","sd-search","sd-video","sd-upload","sd-docs","sd-photos","sd-comments","sd-reviews","sd-ads","sd-w-crawler","sd-w-pay","sd-w-ticket","sd-w-kv"]]
+  ["Designs",["sd-w-url","sd-w-feed","sd-w-chat","sd-slack","sd-notify","sd-ride","sd-geo","sd-search","sd-video","sd-upload","sd-docs","sd-photos","sd-comments","sd-reviews","sd-ads","sd-w-crawler","sd-w-pay","sd-w-ticket","sd-w-kv"]]
 ];
 var LGROUPS=[
   ["Start here",["sd-l-approach","sd-l-solid"]],
@@ -6252,7 +6525,10 @@ var GIST={
   "sd-micro":["Split only for a real pain","Each service owns its data","Strangler fig"],
   "sd-w-url":["Base 62 codes","Cache the redirects","302, and count clicks"],
   "sd-w-feed":["Push, pull or hybrid","Store post IDs","Rank at read time"],
-  "sd-w-chat":["WebSocket gateways","Save, then forward","Order per chat"],
+  "sd-w-chat":["Ticks and offline sync","Save, then forward","Groups and encryption"],
+  "sd-slack":["Channel and gateway servers","Send by HTTP, receive by socket","Job queue and sharding"],
+  "sd-kafka":["Partitions and offsets","Consumer groups","Copies and delivery"],
+  "sd-eks":["Control plane and nodes","Pods and access","Upgrades and failures"],
   "sd-notify":["APNs and FCM","Queues by priority","Clean up dead tokens"],
   "sd-ride":["Drivers in map cells","Offer one at a time","Trip as a state machine"],
   "sd-geo":["Tiles from a CDN","Nearby search by cell","Dijkstra, A*, shortcuts"],
@@ -7992,7 +8268,54 @@ sp("sd-v-queue","Queues and streams","do it later, and survive bursts","queue",
         "<b>Dead-letter queue</b>: set aside a message that keeps failing.",
         "<b>Backpressure</b>: when the queue grows, add workers or slow the sender."])],
   ["Watch","<p>Consumer lag (how far behind), age of the oldest message, and the dead-letter count.</p>"],
+  ["Kafka",'<p>How the log works inside: see <a href="#sd-kafka">Kafka</a>.</p>'],
   sayIt("Put the slow work on a queue, make workers idempotent, scale them on lag, and keep a dead-letter queue.")
+]),
+
+sp("sd-kafka","Kafka","a log that many readers share","kflog",
+  "Kafka keeps events in order on disk. Writers add to the end; each reader keeps its own place. Nothing disappears just because it was read.",[
+  ["Animation: topics and offsets",vis("kflog")],
+  ["Animation: consumer groups",vis("cgroups")],
+  ["Animation: copies and failover",vis("kfrep")],
+  ["Animation: how long it is kept",vis("kfkeep")],
+  ["Animation: lost or repeated",vis("kfonce")],
+  ["Why it is fast",
+    ul(["It only <b>appends</b> to files, which disks do well.",
+        "It leans on the operating system’s <b>page cache</b>.",
+        "<b>Zero copy</b>: bytes go from cache to network without passing through the application.",
+        "Events travel in <b>batches</b>, often compressed."])],
+  ["Settings that matter",
+    table(["Setting","Usual choice","Meaning"],[
+      ["<code>replication.factor</code>","3","copies of each partition"],
+      ["<code>acks</code>","all","wait for every in-sync copy"],
+      ["<code>min.insync.replicas</code>","2","refuse writes if fewer copies are in step"],
+      ["partitions","as many consumers as you expect, plus room","more can be added, but keys then move"],
+      ["key","what must stay in order","for example the customer ID"]
+    ])],
+  ["Kafka or a queue?",
+    '<p>Use Kafka when several services read the same events or you need replay. Use a queue when one worker should take each job and it can then be deleted. See <a href="#sd-v-queue">Queues and streams</a>.</p>'
+    +'<p>Newer Kafka (4.2) also offers <b>share groups</b>: many consumers can take events from the same partition and confirm them one by one, more like a queue.</p>'],
+  ["Watch","<p>Consumer lag, under-replicated partitions, offline partitions and disk space.</p>"],
+  ["Try it",
+    codeBlk(["# a topic with 3 partitions (needs 3 brokers for 3 copies)",
+      "bin/kafka-topics.sh --bootstrap-server localhost:9092 \\",
+      "  --create --topic orders \\",
+      "  --partitions 3 --replication-factor 3",
+      "",
+      "# type events",
+      "bin/kafka-console-producer.sh \\",
+      "  --bootstrap-server localhost:9092 --topic orders",
+      "",
+      "# read them as the group \"billing\"",
+      "bin/kafka-console-consumer.sh \\",
+      "  --bootstrap-server localhost:9092 --topic orders \\",
+      "  --group billing --from-beginning",
+      "",
+      "# see offsets and lag",
+      "bin/kafka-consumer-groups.sh \\",
+      "  --bootstrap-server localhost:9092 \\",
+      "  --describe --group billing"])],
+  sayIt("A partitioned, replicated log: order per partition, each group keeps its own offset, acks=all with two in-sync copies for safety, and idempotent consumers because events can repeat.")
 ]),
 
 sp("sd-api","APIs and networking","REST, gRPC, live updates and HTTP","mux",
@@ -8159,7 +8482,6 @@ sp("sd-reliability","Reliability","timeouts, retries, failover and recovery","fa
 sp("sd-arch","Deploy and observability","release safely and see what is happening","bluegreen",
   "Ship small changes in a way you can undo, and measure what users feel.",[
   ["Animation: blue-green and canary",vis("bluegreen")],
-  ["Animation: inside Kubernetes",vis("eks")],
   ["How to release",
     table(["If","Use"],[
       ["Replace servers a few at a time","<b>Rolling</b>"],
@@ -8167,10 +8489,8 @@ sp("sd-arch","Deploy and observability","release safely and see what is happenin
       ["Try on real users first","<b>Canary</b>: 1 to 5% of traffic"],
       ["Ship code now, turn it on later","<b>Feature flag</b>"]
     ])+'<p>Database changes: add the new shape first, move over, remove the old one last.</p>'],
-  ["Kubernetes words",
-    ul(["A <b>pod</b> runs your container; a <b>deployment</b> keeps the right number of pods.",
-        "A <b>service</b> gives them one address; <b>ingress</b> lets traffic in.",
-        "<b>Readiness</b> says send traffic; <b>liveness</b> says restart me. The <b>autoscaler</b> adds pods."])],
+  ["Kubernetes",
+    '<p>Where these releases usually run: see <a href="#sd-eks">Kubernetes and EKS</a>.</p>'],
   ["See it",
     ul(["<b>Metrics</b> say something is wrong, <b>traces</b> say where, <b>logs</b> say why.",
         "Watch four things: latency, traffic, errors and fullness.",
@@ -8182,6 +8502,59 @@ sp("sd-arch","Deploy and observability","release safely and see what is happenin
   sayIt("Canary releases with automatic rollback, metrics, logs and traces, and alerts tied to an SLO.")
 ]),
 
+sp("sd-eks","Kubernetes and EKS","how Amazon runs your containers","eksdeploy",
+  "Kubernetes keeps the containers you asked for running. EKS is Kubernetes where AWS runs the control plane and you run your apps.",[
+  ["Animation: from kubectl to running pods",vis("eksdeploy")],
+  ["Animation: traffic, crashes and scaling",vis("eks")],
+  ["Animation: who can do what",vis("eksiam")],
+  ["Animation: upgrading",vis("eksupgrade")],
+  ["Words",
+    ul(["A <b>pod</b> runs your container; a <b>deployment</b> keeps the right number of pods.",
+        "A <b>service</b> gives them one address; <b>ingress</b> lets traffic in.",
+        "<b>Readiness</b> says send traffic; <b>liveness</b> says restart me.",
+        "The <b>pod autoscaler</b> adds pods; a <b>node autoscaler</b> adds machines."])],
+  ["Where pods run",
+    table(["Choice","You manage","Pick when"],[
+      ["<b>Auto Mode</b>","your apps; AWS runs the nodes (extra fee)","you want the least upkeep"],
+      ["<b>Managed node groups</b>","instance types and when to update","you want control without building it all"],
+      ["<b>Self-managed nodes</b>","the machines, images and updates","you need special setups"],
+      ["<b>Fargate</b>","only pod sizes; no nodes","small or isolated workloads (some features missing)"]
+    ])],
+  ["Network and access",
+    ul(["With the usual VPC CNI, each pod gets an <b>IP from your VPC</b>. Plan subnet size.",
+        "An Ingress becomes a load balancer through the <b>AWS Load Balancer Controller</b>.",
+        "The API endpoint is public by default. Turn on private access and restrict the public one.",
+        "People: <b>access entries</b> (the older way is the <code>aws-auth</code> ConfigMap).",
+        "Pods: <b>Pod Identity</b> or IRSA, not stored keys."])],
+  ["Versions and cost",
+    ul(["A version has 14 months of standard support, then 12 months of extended support.",
+        "Per cluster per hour: $0.10 standard, $0.60 extended, plus your machines (checked December 2026).",
+        "Upgrade one minor version at a time. A rollback is possible within 7 days, with conditions."])],
+  ["When it breaks",
+    table(["You see","Usually means"],[
+      ["<code>Pending</code>","no node has room, or no free IPs"],
+      ["<code>ImagePullBackOff</code>","wrong image name, or no permission to pull"],
+      ["<code>CrashLoopBackOff</code>","the app keeps exiting; read its logs"],
+      ["<code>OOMKilled</code>","it used more memory than its limit"]
+    ])],
+  ["Try it",
+    codeBlk(["# point kubectl at the cluster",
+      "aws eks update-kubeconfig --name demo --region us-east-1",
+      "",
+      "kubectl get nodes",
+      "kubectl create deployment web --image=nginx --replicas=3",
+      "kubectl get pods -o wide",
+      "",
+      "# find out what is wrong",
+      "kubectl describe pod POD_NAME",
+      "kubectl logs POD_NAME --previous",
+      "",
+      "# change, watch, undo",
+      "kubectl set image deployment/web nginx=nginx:alpine",
+      "kubectl rollout status deployment/web",
+      "kubectl rollout undo deployment/web"])],
+  sayIt("AWS runs a highly available control plane; my pods run on nodes in my VPC. Controllers keep actual equal to wanted, access goes through IAM, and I upgrade control plane first, then nodes.")
+]),
 sp("sd-micro","Microservices","when to split, where to cut, how services talk","strangler",
   "Start with one well-divided application. Split a part out only when you can name the pain it fixes.",[
   ["Animation: moving a part out",vis("strangler")],
@@ -8253,25 +8626,61 @@ sp("sd-w-feed","News feed","Facebook or X: whose posts, in what order","feed",
   sayIt("Hybrid fan-out: push post IDs to followers, pull the celebrities at read time, then rank and fill in the details.")
 ]),
 
-sp("sd-w-chat","Chat","WhatsApp: delivered once, in order","chat",
+sp("sd-w-chat","How chat works","WhatsApp: ticks, offline, groups","chat",
   "Deliver messages in order, to people who are online or not, without losing any.",[
   ["Animation: a message on its way",vis("chat")],
+  ["Animation: the ticks",vis("chticks")],
+  ["Animation: coming back online",vis("chsync")],
+  ["Animation: groups and encryption",vis("chgroup")],
+  ["Animation: typing and online",vis("chpresence")],
   ["Size",
     '<p>About 46,000 messages a second, 400 GB a day, and around 250 gateway servers holding open connections.</p>'],
   ["How it works",
     ol(["Each phone keeps a <b>WebSocket</b> to a gateway.",
-        "Redis remembers which gateway holds which user.",
+        "A session map (often Redis) remembers which gateway holds which device.",
         "The message is <b>saved first</b>, then forwarded.",
         "Offline users get a push notification and sync when they reconnect.",
         "Online or offline status is a key that expires unless refreshed."])],
   ["Key choices",
     table(["Choice","Pick","Why"],[
       ["Storage","partition by chat ID, sort by message ID","one chat reads as one ordered range"],
-      ["Order","a time-ordered ID from the server","phone clocks disagree"],
-      ["Delivery","at least once, plus an ID from the sender","resend safely, show once"]
+      ["Order","a time-ordered ID or a per-chat number from the server","phone clocks disagree"],
+      ["Delivery","at least once, plus an ID from the sender","resend safely, show once"],
+      ["Sync","each device remembers the last message it has","only the gap is sent"],
+      ["Several devices","each has its own keys and its own place","they sync separately"]
     ])],
+  ["If it is end-to-end encrypted",
+    ul(["Only the phones hold the keys. The server stores and forwards what it cannot read.",
+        "So search, spam checks on content and link previews must happen on the phone.",
+        "WhatsApp publishes that it uses the Signal protocol, with <b>sender keys</b> for groups."])],
   ["Watch","<p>Time from send to delivery, open connections per gateway, and reconnect storms.</p>"],
-  sayIt("WebSocket gateways with a session map, messages saved before forwarding, ordered per chat, resent safely and synced after being offline.")
+  sayIt("WebSocket gateways with a session map, messages saved before forwarding, ordered per chat, resent safely with a sender ID, and synced from the last one each device has.")
+]),
+sp("sd-slack","How Slack works","channels for a whole company","slsend",
+  "Team chat: channels with kept history, delivered to everyone connected, anywhere, in about half a second.",[
+  ["Animation: opening Slack",vis("slconnect")],
+  ["Animation: sending a message",vis("slsend")],
+  ["Animation: who owns a channel",vis("slring")],
+  ["Animation: typing and presence",vis("sltype")],
+  ["Choices worth explaining",
+    table(["Choice","Why"],[
+      ["Send over HTTP, receive over WebSocket","sending reuses the normal API with its checks; the socket is for pushing"],
+      ["Channel Servers keep channels in memory","fast fan-out; consistent hashing spreads the channels"],
+      ["Gateway Servers in many regions","users connect nearby; a bad region can be drained"],
+      ["Shard messages by <b>channel</b>, not workspace","one huge company no longer overloads one shard"],
+      ["Kafka in front of the Redis job queue","a burst waits on disk instead of filling memory"],
+      ["A cache at the edge (Flannel)","apps load users and channels when needed, not all at start"]
+    ])],
+  ["Slack and WhatsApp compared",
+    table(["","Slack","WhatsApp-style"],[
+      ["Unit","channel in a workspace","a chat between people"],
+      ["History","kept and searchable on the server","lives on your devices"],
+      ["Encryption","in transit and at rest","end to end"],
+      ["Biggest problem","huge channels and busy mornings","billions of phones, often offline"]
+    ])+'<p>See <a href="#sd-w-chat">How chat works</a>.</p>'],
+  ["About these facts",
+    '<p>The server names and numbers come from Slack’s engineering blog, in posts from 2017 to 2023. Parts may have changed since.</p>'],
+  sayIt("HTTP to send, WebSockets to receive, channel servers placed by consistent hashing, gateway servers near users, messages sharded by channel, and slow work on a Kafka-backed queue.")
 ]),
 
 sp("sd-notify","Notifications","iPhone and Android push, at scale","push",
@@ -10452,8 +10861,13 @@ msg:[
 ["Message queue","Holds jobs until a worker takes them, so a burst does not overwhelm anyone.",{p:"sd-v-queue",v:"queue",lab:"pc"}],
 ["Publish/subscribe","A sender publishes an event once and every subscriber gets it.",{aka:"pub/sub",p:"sd-v-queue"}],
 ["Event log","An ordered, kept record of events that readers can replay.",{aka:"Kafka style",p:"sd-v-queue"}],
-["Consumer group","Readers that share one stream's work, each partition read by only one of them.",{v:"cgroups"}],
-["Offset","A reader's position in a log.",{p:"sd-v-queue",v:"cgroups"}],
+["Consumer group","Readers that share one stream's work, each partition read by only one of them.",{p:"sd-kafka",v:"cgroups"}],
+["Offset","A reader's position in a log.",{p:"sd-kafka",v:"kflog"}],
+["Topic and partition","A topic is a named stream of events, split into partitions that are each an ordered log.",{p:"sd-kafka",v:"kflog"}],
+["In-sync replica","A copy of a partition that is up to date with the leader.",{aka:"ISR",p:"sd-kafka",v:"kfrep"}],
+["Rebalance","Sharing partitions out again when consumers join or leave.",{p:"sd-kafka",v:"cgroups"}],
+["Log compaction","Keeping at least the latest value for each key and dropping older ones.",{p:"sd-kafka",v:"kfkeep"}],
+["Zero copy","Sending file data to the network without copying it through the application.",{p:"sd-kafka"}],
 ["Consumer lag","How far readers are behind the newest message.",{p:"sd-v-queue"}],
 ["Dead-letter queue","Where messages go after failing too many times, so they can be looked at.",{aka:"DLQ",p:"sd-v-queue"}],
 ["At-most-once","A message arrives once or not at all. It can be lost.",{see:"At-least-once"}],
@@ -10480,6 +10894,9 @@ api:[
 ["Long polling","The server holds the request open until there is something to say.",{p:"sd-api"}],
 ["Server-sent events","The server pushes a one-way stream to the browser over HTTP.",{aka:"SSE",p:"sd-api"}],
 ["WebSocket","A connection that stays open so both sides can send at any time.",{p:"sd-w-chat",v:"chat"}],
+["Presence","Who is online or typing now. Short-lived, so it is not stored for good.",{p:"sd-w-chat",v:"chpresence"}],
+["Read receipt","A signal sent back when the message has been opened.",{p:"sd-w-chat",v:"chticks"}],
+["End-to-end encryption","Only the people talking hold the keys, so the server cannot read the messages.",{aka:"E2EE",p:"sd-w-chat",v:"chgroup"}],
 ["Webhook","Another service calls your address when something happens.",{p:"sd-w-pay"}],
 ["DNS","Turns a name such as example.com into an address.",{p:"sd-pick"}],
 ["Anycast","Many places share one IP address, and the network takes you to a near one.",{p:"sd-v-cache",lab:"cdn"}],
@@ -10567,7 +10984,10 @@ arch:[
 ["Serverless","You supply code; the provider runs and scales it and bills by use.",{aka:"functions as a service",p:"sd-pick",v:"coldstart"}],
 ["Cold start","The extra delay when a new instance must start before it can answer.",{v:"coldstart"}],
 ["Container","An app packaged with what it needs, so it runs the same anywhere.",{p:"sd-arch"}],
-["Kubernetes","Runs containers across machines, restarts failed ones and scales them.",{aka:"K8s",p:"sd-arch",v:"eks"}],
+["Kubernetes","Runs containers across machines, restarts failed ones and scales them.",{aka:"K8s",p:"sd-eks",v:"eks"}],
+["Pod","The smallest thing Kubernetes runs: one or more containers sharing a network address.",{p:"sd-eks",v:"eksdeploy"}],
+["Control plane","The part that decides what should run where; the nodes do the running.",{p:"sd-eks",v:"eksdeploy"}],
+["EKS","Amazon’s managed Kubernetes: AWS runs the control plane.",{aka:"Elastic Kubernetes Service",p:"sd-eks"}],
 ["Sidecar","A helper process that runs beside a service and handles things such as logging or encryption.",{see:"Service mesh"}],
 ["Service mesh","Sidecars that handle service-to-service retries, encryption and metrics.",{p:"sd-micro",see:"Sidecar"}],
 ["Multi-tenancy","One system serving many customers while keeping their data apart.",{}],
@@ -10911,6 +11331,11 @@ var LABINFO={
   xdocs:["Inside a collaborative editor","Browser, document server and revision log. Click the browser or the server to open it. Each level steps through what happens."],
   xphotos:["Inside a photo service","Upload, storage, queue and workers. Click the workers to open them. Each level steps through what happens."],
   httplab:["Send a request","Choose the method, path, token and body, send it, and see which status code comes back and why."],
+  xchat:["Inside a chat service","Open the gateway and the chat service to follow one message. Each level steps through what happens."],
+  xslack:["Inside Slack","Channel servers, gateway servers, the database and the job queue, as Slack has described them."],
+  kfk:["Partitions, consumers and crashes","Send events, add or crash consumers, and see lag, repeats and losses."],
+  xkafka:["Inside Kafka","Open a broker, a consumer group and the controllers."],
+  xeks:["Inside EKS","What AWS runs, what you run, and what is on a node."],
   rate:["Inside a rate limiter","Start with the whole path, then open the gateway, the rules, the algorithms, the counter store or the 429 reply. Each level steps through what happens and lists the metrics to watch."],
   ratelab:["Rate limiter lab: six algorithms","Send single requests, a burst of 10 or a burst that straddles a window edge, and watch six algorithms decide on the same traffic. Compare what each accepts, refuses and lets through in any second."],
   lru:["LRU cache","Click keys to access them and watch what gets evicted. The table runs the same sequence through FIFO and LFU."],
@@ -10963,13 +11388,13 @@ var LABINFO={
   dct:["Compress a block","An 8 by 8 block goes through a real DCT and quantization. Pick a pattern, move the quality slider, and watch how many numbers survive and how close the result is."],
   queens:["N-Queens backtracking","Place queens row by row; when a row has no safe column, undo the last choice. Raise N to see how fast the work grows."]
 };
-var LAB_AT={"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
+var LAB_AT={"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
   "sd-consistency":["quorum","raft"],"sd-v-queue":["pc"],"sd-reliability":["breaker","retry"],"sd-w-crawler":["bloom"],"sd-w-kv":["ring","quorum"],
   "sd-video":["stream","abrsim","codec","gop","dct"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"],"sd-ride":["ride","dispatch"],"sd-notify":["push","pushlab"],"sd-comments":["comments","ranklab","pagelab"],"sd-reviews":["reviews","ratinglab","fakelab"],"sd-ads":["ads","auction","pacing"],
   "sd-l-lru":["lru","lfu"],"sd-l-concurrency":["race","deadlock"],"sd-conpar":["race","deadlock"],"sd-ds-heap":["heap","topk"],"sd-ds-graph":["grid","topo"],"sd-ds-hash":["hashmap","bloom"],
   "sd-al-sort":["sort"],"sd-al-bsearch":["bsearch"],"sd-al-twoptr":["window"],"sd-al-dp":["dp"],"sd-al-dijkstra":["dijkstra"],"sd-al-backtrack":["queens"],
   "sd-al-mono":["mono"],"sd-al-mst":["mst"]};
-var DRL={xdrive:1,xdocs:1,xphotos:1,xmysql:1,xoracle:1,xdynamo:1,xmongo:1,xcass:1,xredis:1,xmemc:1,codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
+var DRL={xchat:1,xslack:1,xkafka:1,xeks:1,xdrive:1,xdocs:1,xphotos:1,xmysql:1,xoracle:1,xdynamo:1,xmongo:1,xcass:1,xredis:1,xmemc:1,codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
 function labBlock(n,pre){return [(DRL[n]?"Explore: ":(pre||""))+LABINFO[n][0],'<p>'+LABINFO[n][1]+'</p>'+lab(n)]}
 /* The same lab used to sit on several pages. Each lab lives on one page; the others point to it. */
 var LAB_ALSO={"sd-w-kv":{ring:"sd-data",quorum:"sd-consistency"},"sd-l-lru":{lru:"sd-v-cache",lfu:"sd-v-cache"},"sd-w-crawler":{bloom:"sd-ds-hash"},
@@ -17514,6 +17939,302 @@ LABS.httplab=function(el){
   });
   reset();draw();
 };
+DRILL.xchat={crumb:"Chat",h:196,label:"Inside a chat service",summary:"Phones hold a connection to a gateway; the chat service saves each message before passing it on. Click Gateway or Chat service to open it.",
+  nodes:[
+    dbN("phone",0,0,"Phone","keeps a copy","Shows messages from its own local copy and syncs what is missing."),
+    dbN("gw",1,0,"Gateway","open sockets","Holds the long-lived connections. It does little else, so it can hold very many.","acc","gateway"),
+    dbN("chat",2,0,"Chat service","save, route","Gives each message its place in the chat, saves it, and decides who gets it.","acc","chatsvc"),
+    dbN("store",3,0,"Messages","by chat ID","One chat is one ordered range, so history reads are cheap."),
+    dbN("media",0,1,"Media store","photos, video","Large files are uploaded here; the message carries only a link (and, if encrypted, the key)."),
+    dbN("session",1,1,"Session map","who is where","Which gateway holds which device."),
+    dbN("groups",2,1,"Groups","members","Who is in each chat."),
+    dbN("push",3,1,"Push","APNs, FCM","Wakes phones that are not connected.")
+  ],
+  edges:dbEdges("phone-gw gw-chat chat-store phone-media chat-session chat-groups chat-push"),
+  steps:dbSteps([["phone gw","The message goes up the open connection."],["gw chat","The gateway hands it to the chat service."],["chat store","It is saved first."],["chat groups","The members of the chat are looked up."],["chat session","Where is each of their devices connected?"],["chat push","Anyone not connected gets a push notification."]]),
+  metrics:[["Send to delivered (p95)","What people feel","Under a second","Several seconds"],["Connections per gateway","Room left","Within the tested limit","Near the limit, or very uneven"],["Reconnects per second","Network or deploy trouble","Steady","A spike: reconnect storm"],["Undelivered backlog","Messages waiting","Drains on its own","Keeps growing"]],
+  fail:"If a gateway dies, its phones reconnect to another (wait a random moment first, so they do not all arrive together) and ask for anything after the last message they have.",
+  parts:{
+    gateway:{name:"Gateway",h:196,label:"Inside a chat gateway",summary:"It keeps connections open and knows who is on them.",
+      nodes:[
+        dbN("lb",0,0,"Balancer","new links","Spreads new connections across gateways."),
+        dbN("conn",1,0,"Connection","per device","One long-lived socket for each device.","acc"),
+        dbN("out",2,0,"Send buffer","waiting out","Messages queued for a slow phone. It must be capped."),
+        dbN("auth",0,1,"Sign-in","check token","Checked once, when the connection opens."),
+        dbN("reg",1,1,"Register","session map","Records that this device is here, with an expiry."),
+        dbN("beat",2,1,"Heartbeat","still there?","Small regular signals that spot dead connections.")
+      ],
+      edges:dbEdges("lb-conn conn-out auth-conn conn-reg conn-beat"),
+      steps:dbSteps([["lb conn","A phone connects."],["auth conn","Its token is checked."],["conn reg","The gateway records where this device is."],["conn out","Messages for it are queued and written."],["conn beat","Heartbeats keep the link known to be alive."]])
+    },
+    chatsvc:{name:"Chat service",h:196,label:"Inside the chat service",summary:"These steps are why a resend never shows twice and everyone sees one order.",
+      nodes:[
+        dbN("in",0,0,"Receive","from gateway","The message arrives with an ID made by the sender."),
+        dbN("dup",1,0,"Seen it?","sender ID","A repeat gets the same answer and is not stored again.","acc"),
+        dbN("seq",2,0,"Number it","next in chat","The server decides the order, not phone clocks.","acc"),
+        dbN("save",3,0,"Save","durable","Written to several copies."),
+        dbN("ack",4,0,"Answer","one tick","The sender is told it is safe."),
+        dbN("fan",3,1,"Fan out","each device","One delivery for each device of each member.")
+      ],
+      edges:dbEdges("in-dup dup-seq seq-save save-ack save-fan"),
+      steps:dbSteps([["in dup","Has this sender ID been seen?"],["dup seq","No: give it the next number in the chat."],["seq save","Save it."],["save ack","Tell the sender it was sent."],["save fan","Deliver to every member’s devices."]])
+    }
+  }
+};
+DRILL.xslack={crumb:"Slack",h:196,label:"Inside Slack",summary:"Built from Slack’s engineering posts (2017 to 2023). Click Channel srv, Gateway srv, Database or Job queue to open it.",
+  nodes:[
+    dbN("app",0,0,"Your app","sends by HTTP","Sends messages to the web app, and receives over a WebSocket to a Gateway Server."),
+    dbN("web",1,0,"Web app","API, checks","Handles API calls: permissions, saving and side effects."),
+    dbN("admin",2,0,"Admin srv","stateless","Sits between the web app and the Channel Servers."),
+    dbN("chan",3,0,"Channel srv","in memory","Owns a set of channels and publishes their events to subscribers.","acc","chan"),
+    dbN("gate",4,0,"Gateway srv","sockets","Holds users’ WebSockets and the channels they are subscribed to.","acc","gate"),
+    dbN("jobs",0,1,"Job queue","slow work","Notifications, link previews, reminders, billing.","","jobs"),
+    dbN("db",1,1,"Database","Vitess, MySQL","The lasting record of messages.","","db"),
+    dbN("pres",3,1,"Presence srv","who is online","Keeps online status in memory. Apps ask only about people on screen."),
+    dbN("readers",4,1,"Readers","their apps","Everyone connected who should see the event.")
+  ],
+  edges:dbEdges("app-web web-admin admin-chan chan-gate web-db web-jobs gate-pres gate-readers"),
+  steps:dbSteps([["app web","The message is posted to the web app."],["web db","It is saved."],["web jobs","Slow side effects are queued."],["web admin","The event is handed to an Admin Server."],["admin chan","It reaches the server that owns the channel."],["chan gate","That server sends it to each subscribed Gateway Server."],["gate readers","The gateways push it to the readers."]]),
+  metrics:[["Message delivery time","Send to screen","About 500 ms worldwide (published)","Seconds"],["Channels per server","Balance","Even across servers","One server far above the rest"],["Job queue depth","Side effects waiting","Drains","Growing: notifications arrive late"],["Reconnect rate","Gateway or network trouble","Steady","A spike"]],
+  fail:"A Channel Server holds only memory, so it can be replaced quickly. A bad region can be drained: its users move to the nearest healthy one.",
+  parts:{
+    chan:{name:"Channel srv",h:196,label:"Inside the channel servers",summary:"A “channel” here is any ID events are sent to: a channel, a user, a workspace, a file or a huddle.",
+      nodes:[
+        dbN("charm",0,0,"CHARM","ring manager","Manages the hash ring and replaces unhealthy Channel Servers.","acc"),
+        dbN("consul",1,0,"Consul","registry","Where the current ring is registered."),
+        dbN("admin",0,1,"Admin srv","finds owner","Hashes the channel ID to find its server."),
+        dbN("cs",1,1,"Channel srv","some history","Keeps the channels it owns, with some recent history, in memory.","acc"),
+        dbN("gw",2,1,"Gateway srvs","subscribers","Every gateway with a user in the channel.")
+      ],
+      edges:dbEdges("charm-consul consul-cs admin-cs cs-gw"),
+      steps:dbSteps([["charm consul","The ring is published."],["consul cs","Each server knows which channels are its own."],["admin cs","An event is sent to the owner."],["cs gw","The owner publishes it to all subscribed gateways."]])
+    },
+    gate:{name:"Gateway srv",h:196,label:"Inside a Gateway Server",summary:"Deployed in several regions, so each user connects somewhere nearby.",
+      nodes:[
+        dbN("edge",0,0,"Envoy edge","nearby","The first stop; it forwards the WebSocket."),
+        dbN("sock",1,0,"WebSocket","per client","The open connection to one app.","acc"),
+        dbN("subs",2,0,"Subscriptions","channel list","Which channels this connection should receive."),
+        dbN("cs",3,0,"Channel srvs","publishers","The owners of those channels."),
+        dbN("web",0,1,"Web app","look up","Asked for the user and their channels at connect time."),
+        dbN("user",1,1,"User info","in memory","Kept while the user is connected.")
+      ],
+      edges:dbEdges("edge-sock sock-subs subs-cs web-user user-sock"),
+      steps:dbSteps([["edge sock","The connection arrives."],["web user","The user and channel list are fetched."],["user sock","The first message is sent to the app."],["sock subs","Subscriptions are set up."],["subs cs","Each channel’s owner is told, in the background."]])
+    },
+    db:{name:"Database",h:196,label:"Inside Slack’s database",summary:"Vitess spreads MySQL over many shards. Messages moved from sharding by workspace to sharding by channel, so one huge workspace no longer fills one shard.",
+      nodes:[
+        dbN("web",0,0,"Web app","SQL","Sends queries as if to one database."),
+        dbN("vt",1,0,"Vitess","routes","Works out which shard holds the data.","acc"),
+        dbN("map",1,1,"Shard map","which where","Which key ranges live on which shard."),
+        dbN("s1",3,0,"Shard A","MySQL","Messages of some channels, with replicas."),
+        dbN("s2",3,1,"Shard B","MySQL","Messages of other channels, with replicas.")
+      ],
+      edges:dbEdges("web-vt vt-map vt-s1 vt-s2"),
+      steps:dbSteps([["web vt","A query for a channel’s messages."],["vt map","Which shard owns this channel ID?"],["vt s1","Only that shard is asked."]]),
+      facts:["Published in December 2020: 2.3 million queries a second at peak."]
+    },
+    jobs:{name:"Job queue",h:196,label:"Inside Slack’s job queue",summary:"Redis ran out of memory in an outage and then could not even remove jobs. Slack put Kafka in front of it as a durable buffer.",
+      nodes:[
+        dbN("web",0,0,"Web app","creates job","Posts the job over HTTP."),
+        dbN("kg",1,0,"Kafkagate","HTTP to Kafka","A small stateless service that writes jobs into Kafka."),
+        dbN("kafka",2,0,"Kafka","on disk","Holds jobs safely even when consumers are behind.","acc"),
+        dbN("relay",3,0,"Relay","feeds Redis","Moves jobs from Kafka into Redis at a controlled rate."),
+        dbN("redis",4,0,"Redis","in memory","The queue the workers already used."),
+        dbN("work",4,1,"Workers","run jobs","Do the actual work.")
+      ],
+      edges:dbEdges("web-kg kg-kafka kafka-relay relay-redis redis-work"),
+      steps:dbSteps([["web kg","A job is created."],["kg kafka","It is written to Kafka."],["kafka relay redis","It is relayed to Redis when there is room."],["redis work","A worker takes it."]]),
+      facts:["Published in December 2017: over 1.4 billion jobs on the busiest days, with a peak of 33,000 a second."]
+    }
+  }
+};
+DRILL.xkafka={crumb:"Kafka",h:196,label:"Inside Kafka",summary:"Brokers store partitions; a small controller group keeps track of the cluster. Click Leader, Consumers or Controllers to open it.",
+  nodes:[
+    dbN("prod",0,0,"Producer","batches","Picks the partition (by key) and sends events in batches."),
+    dbN("lead",1,0,"Leader","a broker","Takes all writes for its partition.","acc","broker"),
+    dbN("group",2,0,"Consumers","one group","Pull events and remember how far they have read.","acc","group"),
+    dbN("ctl",0,1,"Controllers","KRaft","Know which brokers are alive and who leads each partition.","","ctl"),
+    dbN("fol",1,1,"Followers","other brokers","Pull the same events to stay in step."),
+    dbN("off",2,1,"Offsets topic","saved places","Where each group has read to, stored in Kafka itself.")
+  ],
+  edges:dbEdges("prod-lead lead-group lead-fol ctl-lead ctl-fol group-off"),
+  steps:dbSteps([["prod lead","A batch is sent to the partition’s leader."],["lead fol","Followers copy it."],["lead group","Consumers fetch it."],["group off","They save how far they got."],["ctl lead","The controllers step in only when something changes."]]),
+  metrics:[["Consumer lag","How far behind readers are","Small and steady","Growing"],["Under-replicated partitions","Copies falling behind","0","Above 0 for more than a moment"],["Offline partitions","Partitions with no leader","0","Any"],["Produce latency (p99)","Time to be acknowledged","Milliseconds, steady","Rising"],["Disk used","Room left for retention","Well under full","Close to full: the broker will stop"]],
+  fail:"When a broker dies, each partition it led gets a new leader from the in-sync copies. Producers and consumers find the new leader and carry on.",
+  parts:{
+    broker:{name:"Leader",h:196,label:"Inside a Kafka broker",summary:"Why it is fast: it appends to files and lets the operating system do the caching.",
+      nodes:[
+        dbN("req",0,0,"Write","a batch","Arrives already batched, often compressed."),
+        dbN("cache",1,0,"Page cache","OS memory","Writes land here first; recent reads are served from here.","acc"),
+        dbN("seg",2,0,"Segments","files, append","The log, cut into files. Old ones are deleted or compacted."),
+        dbN("cons",0,1,"Consumer","fetch","Asks for events from an offset."),
+        dbN("send",1,1,"sendfile","zero copy","Moves bytes from cache to the network without passing through Kafka’s own memory."),
+        dbN("idx",2,1,"Index","offset to byte","Finds where an offset starts in a segment.")
+      ],
+      edges:dbEdges("req-cache cache-seg seg-idx cache-send send-cons"),
+      steps:dbSteps([["req cache","The batch is appended."],["cache seg","The operating system writes it to disk."],["seg idx","The index lets readers find offsets."],["cache send cons","Readers get it straight from memory."]]),
+      facts:["Durability comes mainly from copies on other brokers, not from forcing every write to disk."]
+    },
+    group:{name:"Consumers",h:196,label:"Inside a consumer group",summary:"One broker acts as the group’s coordinator.",
+      nodes:[
+        dbN("coord",0,0,"Coordinator","a broker","Tracks members and assigns partitions.","acc"),
+        dbN("c1",1,0,"Consumer 1","P0, P1","Reads only its own partitions."),
+        dbN("off",0,1,"Offsets topic","saved places","Survives restarts and rebalances."),
+        dbN("c2",1,1,"Consumer 2","P2, P3","Heartbeats; if they stop, its partitions move.")
+      ],
+      edges:dbEdges("coord-c1 coord-c2 coord-off"),
+      steps:dbSteps([["coord c1","Members join and get partitions."],["coord c2","Heartbeats show who is alive."],["coord off","Committed offsets are stored."]])
+    },
+    ctl:{name:"Controllers",h:196,label:"Inside the controller group",summary:"Kafka 4.0 (2025) removed ZooKeeper. The controllers now keep the cluster’s metadata in their own replicated log, using Raft.",
+      nodes:[
+        dbN("v1",0,0,"Standby","a copy","Follows the metadata log, ready to take over."),
+        dbN("act",1,0,"Active","controller","Makes the decisions, such as who leads each partition.","acc"),
+        dbN("v2",2,0,"Standby","a copy","Follows the metadata log."),
+        dbN("br",1,1,"Brokers","follow","Read the metadata changes and act on them.")
+      ],
+      edges:dbEdges("act-v1 act-v2 act-br"),
+      steps:dbSteps([["act v1 v2","A change is replicated to a majority of controllers."],["act br","Brokers learn of it."]])
+    }
+  }
+};
+DRILL.xeks={crumb:"EKS",h:196,label:"Inside an EKS cluster",summary:"AWS runs the control plane; your pods run on nodes in your own network. Click Control plane or Worker node to open it.",
+  nodes:[
+    dbN("you",0,0,"kubectl","you, CI","Sends what you want to the Kubernetes API."),
+    dbN("cp",1,0,"Control plane","run by AWS","The Kubernetes brain, in an AWS-managed network.","acc","cp"),
+    dbN("node",2,0,"Worker node","your pods","An EC2 instance in your VPC that runs pods.","acc","node"),
+    dbN("alb",3,0,"Load balancer","ALB or NLB","Created from your Ingress or Service by a controller."),
+    dbN("users",4,0,"Users","requests","Reach your app through the load balancer."),
+    dbN("iam",1,1,"AWS IAM","who you are","Identifies people and services."),
+    dbN("ecr",2,1,"Registry","images","Where your container images are pulled from, such as Amazon ECR.")
+  ],
+  edges:dbEdges("you-cp node-cp iam-cp ecr-node users-alb alb-node"),
+  steps:dbSteps([["you cp","You apply the wanted state."],["iam cp","Your identity is checked."],["node cp","Nodes watch the API server for pods to run."],["ecr node","The image is pulled and started."],["users alb","A user request arrives."],["alb node","It is sent to a healthy pod."]]),
+  metrics:[["Pending pods","Waiting for a place","0, or brief","Stuck: no room, or no free IPs"],["Pod restarts","Crashing containers","Rare","Rising: crash loop"],["API server errors and latency","Control plane health","Low","Rising: often a noisy controller"],["Requested vs free CPU and memory","Room to schedule","Some headroom","Full, or very empty (waste)"],["Free IPs in subnets","Pods need VPC addresses","Plenty","Running low"]],
+  fail:"If a node dies, its pods are recreated on others. If the control plane has trouble, pods that are already running keep serving; you cannot change anything until it returns.",
+  parts:{
+    cp:{name:"Control plane",h:196,label:"Inside the EKS control plane",summary:"AWS runs at least two API server instances and three etcd instances across three Availability Zones, and replaces unhealthy ones.",
+      nodes:[
+        dbN("nlb",0,0,"Balancer","NLB","The front door to the API."),
+        dbN("api",1,0,"API server","2 or more","Everything goes through it.","acc"),
+        dbN("etcd",2,0,"etcd","3 instances","Stores the whole state of the cluster."),
+        dbN("eni",0,1,"X-ENIs","in your VPC","Network interfaces EKS places in your subnets, for private traffic with your nodes."),
+        dbN("sch",1,1,"Scheduler","picks nodes","Chooses a node for each new pod."),
+        dbN("ctl",2,1,"Controllers","fix gaps","Compare wanted with actual and act on the difference.")
+      ],
+      edges:dbEdges("nlb-api api-etcd eni-api sch-api ctl-api"),
+      steps:dbSteps([["nlb api","A request reaches an API server."],["api etcd","The change is stored."],["ctl api","Controllers notice it."],["sch api","The scheduler assigns pods to nodes."],["eni api","Nodes in your VPC talk to it privately."]])
+    },
+    node:{name:"Worker node",h:196,label:"Inside a worker node",summary:"These agents turn the control plane’s decisions into running containers.",
+      nodes:[
+        dbN("kubelet",0,0,"Kubelet","node agent","Starts the pods assigned to this node and reports their health.","acc"),
+        dbN("run",1,0,"containerd","runtime","Pulls images and runs containers."),
+        dbN("pods",2,0,"Pods","your app","One or more containers sharing a network address.","acc"),
+        dbN("cni",1,1,"VPC CNI","pod IPs","Gives each pod an address from your VPC. The instance type limits how many."),
+        dbN("proxy",2,1,"kube-proxy","Services","Network rules that spread Service traffic over pods.")
+      ],
+      edges:dbEdges("kubelet-run run-pods cni-pods proxy-pods"),
+      steps:dbSteps([["kubelet run","A pod is assigned here."],["run pods","The containers start."],["cni pods","The pod gets its IP address."],["proxy pods","Traffic to the Service can now reach it."]])
+    }
+  }
+};
+LABS.xchat=function(el){lxDrill(el,DRILL.xchat)};
+LABS.xslack=function(el){lxDrill(el,DRILL.xslack)};
+LABS.xkafka=function(el){lxDrill(el,DRILL.xkafka)};
+LABS.xeks=function(el){lxDrill(el,DRILL.xeks)};
+LABS.kfk=function(el){
+  var KEYS=["A","B","C","D","E","F"];
+  var st;
+  function reset(np){
+    st={np:np||3,commit:"after",log:[],off:[],cons:[1,2],nextC:3,turn:0,n:0,lost:0,msg:"Send some events, then let the consumers read them."};
+    for(var i=0;i<st.np;i++){st.log.push([]);st.off.push(0)}
+  }
+  reset(3);
+  el.innerHTML=lxRange("np","Partitions (changing this starts over)",1,6,1,3)
+    +'<div class="lbtns" role="group" aria-label="When to save the offset"><span class="lk">Save offset</span><button type="button" data-c="after">after the work</button><button type="button" data-c="before">before the work</button></div>'
+    +'<div class="lbtns"><button type="button" data-a="send">Send 6 events</button><button type="button" data-a="hot">Send 6 with key A</button><button type="button" data-a="step">Consumers read</button></div>'
+    +'<div class="lbtns"><button type="button" data-a="add">Add consumer</button><button type="button" data-a="stop">Stop one cleanly</button><button type="button" data-a="crash">Crash one mid-event</button><button type="button" data-a="reset">Reset</button></div>'
+    +'<div class="lscroll lview"></div><p class="lmsg" aria-live="polite"></p><p class="lk lnote"></p>';
+  function part(key){return key.charCodeAt(0)%st.np}
+  function owner(p){return st.cons.length?st.cons[p%st.cons.length]:0}
+  function send(key){var p=part(key);st.log[p].push({key:key,done:0});st.n++}
+  function work(p){st.log[p][st.off[p]].done++;st.off[p]++}
+  function read(){
+    if(!st.cons.length){st.msg="There is no consumer, so nothing is read. Lag only grows.";return}
+    var got=0;
+    st.cons.forEach(function(c){
+      var mine=[],p,left=2,moved=true;
+      for(p=0;p<st.np;p++) if(owner(p)===c) mine.push(p);
+      while(left>0&&moved){
+        moved=false;
+        mine.forEach(function(q){if(left>0&&st.off[q]<st.log[q].length){work(q);left--;got++;moved=true}});
+      }
+    });
+    st.msg=got?"Each consumer read up to 2 events from its own partitions and saved its place.":"Nothing waiting. Send more events.";
+  }
+  function crash(){
+    if(!st.cons.length){st.msg="No consumer left to crash.";return}
+    var victim=0,where=-1;
+    st.cons.some(function(c){
+      for(var p=0;p<st.np;p++) if(owner(p)===c&&st.off[p]<st.log[p].length){victim=c;where=p;return true}
+      return false;
+    });
+    if(where<0){st.msg="Send events first: a crash only matters while there is work in hand.";return}
+    var e=st.log[where][st.off[where]],what;
+    if(st.commit==="after"){
+      e.done++;
+      what="Consumer "+victim+" finished event "+e.key+" in P"+where+" but crashed before saving its place. The next owner will do it again.";
+    } else {
+      st.off[where]++;
+      if(e.done){what="Consumer "+victim+" saved its place and crashed. Event "+e.key+" in P"+where+" had already been done once, so nothing is lost."}
+      else{st.lost++;what="Consumer "+victim+" saved its place, then crashed before doing event "+e.key+" in P"+where+". Nobody will do it: it is lost to this group."}
+    }
+    st.cons.splice(st.cons.indexOf(victim),1);
+    st.msg=what+(st.cons.length?" Partitions are shared out again.":" No consumers are left.");
+  }
+  function draw(){
+    var s="",p,i,rows=st.np,total=0,dup=0;
+    for(p=0;p<st.np;p++){
+      var log=st.log[p],off=st.off[p],y=8+p*40,own=owner(p);
+      var from=Math.max(0,Math.min(off-3,log.length-7));
+      s+=T(2,y+19,"P"+p,"b")+(from>0?T(24,y+19,"…","s"):"");
+      for(i=from;i<Math.min(log.length,from+7);i++){
+        var x=36+(i-from)*38,e=log[i],read=i<off,cls=!read?"acc":(e.done===0?"bad":(e.done>1?"bad":""));
+        s+=CL(x,y,35,28,e.key+(e.done>1?" ×"+e.done:(read&&e.done===0?" ✕":"")),cls);
+      }
+      if(log.length>from+7) s+=T(36+7*38,y+19,"…","s");
+      var lag=log.length-off;total+=lag;
+      s+=T(316,y+19,own?"→ C"+own:"no reader",own?"s":"s bad")+T(396,y+19,"lag "+lag,lag>3?"s bad":"s","end");
+    }
+    st.log.forEach(function(l){l.forEach(function(e){if(e.done>1) dup++})});
+    el.querySelector(".lview").innerHTML='<svg viewBox="0 0 400 '+(rows*40+8)+'" style="max-width:520px" role="img" aria-label="Partitions, their owners and lag">'+s+'</svg>';
+    var idle=st.cons.filter(function(c,i){return i>=st.np});
+    el.querySelector(".lmsg").textContent=st.msg;
+    el.querySelector(".lnote").innerHTML="Events: <b>"+st.n+"</b> · waiting: <b>"+total+"</b> · consumers: <b>"+st.cons.length+"</b>"
+      +(idle.length?" ("+idle.length+" idle: more consumers than partitions)":"")
+      +" · done twice: <b>"+dup+"</b> · lost: <b>"+st.lost+"</b><br>C1 is consumer 1. Highlighted cells are not yet read. The same key always goes to the same partition.";
+    lxPress(el,"[data-c]",el.querySelector('[data-c="'+st.commit+'"]'));
+  }
+  lxBind(el,{np:3},function(k){});
+  el.addEventListener("input",function(e){
+    if(e.target.type!=="range") return;
+    var keep=st.commit;reset(+e.target.value);st.commit=keep;st.msg="Started over with "+st.np+" partition"+(st.np>1?"s.":".");draw();
+  });
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b) return;
+    if(b.hasAttribute("data-c")){st.commit=b.getAttribute("data-c");st.msg="Now offsets are saved "+(st.commit==="after"?"after":"before")+" the work. Crash a consumer to see the difference.";draw();return}
+    var a=b.getAttribute("data-a"),i;
+    if(a==="send"){for(i=0;i<6;i++) send(KEYS[(st.turn++)%6]);st.msg="6 events added. Each went to the partition chosen by its key."}
+    else if(a==="hot"){for(i=0;i<6;i++) send("A");st.msg="All 6 went to P"+part("A")+". A busy key makes one partition lag, and extra consumers cannot share it."}
+    else if(a==="step") read();
+    else if(a==="add"){if(st.cons.length>=6) st.msg="Six is enough for this lab.";else{st.cons.push(st.nextC++);st.msg="A consumer joined. Partitions are shared out again (a rebalance)."}}
+    else if(a==="stop"){if(!st.cons.length) st.msg="No consumer left.";else{var c=st.cons.pop();st.msg="Consumer "+c+" saved its place and left. Nothing is repeated or lost."}}
+    else if(a==="crash") crash();
+    else if(a==="reset"){var np=st.np;reset(np);st.msg="Reset."}
+    else return;
+    draw();
+  });
+  draw();
+};
 LABS.rate=function(el){lxDrill(el,DRILL.rate)};
 LABS.ratelab=function(el){
   var AL=[["tb","Token bucket"],["lb","Leaky bucket"],["fw","Fixed window"],["sl","Sliding log"],["sc","Two windows"],["cc","Concurrency cap"]];
@@ -18229,7 +18950,7 @@ LABS.pacing=function(el){
 LABS.maps=function(el){lxDrill(el,DRILL.maps)};
 
 /* Pages that were merged: keep old bookmarks working. */
-var SD_MOVED={"sd-numbers":"sd-approach","sd-v-qps":"sd-approach","sd-blocks":"sd-pick","sd-classics":"sd-pick","sd-v-scale":"sd-v-lb","sd-v-auto":"sd-v-lb","sd-algos":"sd-v-lb","sd-traffic":"sd-v-cache","sd-v-cdn":"sd-v-cache","sd-v-dynamo":"sd-data","sd-structures":"sd-data","sd-pipeline":"sd-data","sd-count":"sd-data","sd-cap":"sd-consistency","sd-async":"sd-v-queue","sd-net":"sd-api","sd-proto":"sd-api","sd-netdesign":"sd-api","sd-auth":"sd-security","sd-tls":"sd-security","sd-web":"sd-security","sd-retry":"sd-reliability","sd-v-fault":"sd-reliability","sd-v-region":"sd-reliability","sd-v-bg":"sd-arch","sd-v-eks":"sd-arch","sd-modular":"sd-micro","sd-split":"sd-micro","sd-w-notify":"sd-notify","sd-w-ride":"sd-ride","sd-v-codec":"sd-video","sd-w-drive":"sd-upload",
+var SD_MOVED={"sd-numbers":"sd-approach","sd-v-qps":"sd-approach","sd-blocks":"sd-pick","sd-classics":"sd-pick","sd-v-scale":"sd-v-lb","sd-v-auto":"sd-v-lb","sd-algos":"sd-v-lb","sd-traffic":"sd-v-cache","sd-v-cdn":"sd-v-cache","sd-v-dynamo":"sd-data","sd-structures":"sd-data","sd-pipeline":"sd-data","sd-count":"sd-data","sd-cap":"sd-consistency","sd-async":"sd-v-queue","sd-net":"sd-api","sd-proto":"sd-api","sd-netdesign":"sd-api","sd-auth":"sd-security","sd-tls":"sd-security","sd-web":"sd-security","sd-retry":"sd-reliability","sd-v-fault":"sd-reliability","sd-v-region":"sd-reliability","sd-v-bg":"sd-arch","sd-v-eks":"sd-eks","sd-modular":"sd-micro","sd-split":"sd-micro","sd-w-notify":"sd-notify","sd-w-ride":"sd-ride","sd-v-codec":"sd-video","sd-w-drive":"sd-upload",
   "sd-labs":"tab-design","tab-labs":"tab-design","sd-al-heap":"sd-ds-heap","sd-al-topo":"sd-ds-graph","sd-al-grid":"sd-ds-graph",
   "lambdas":"functions","closures":"functions","conpar":"concurrency"};
 var pendingScroll=null;
