@@ -5376,6 +5376,204 @@ VIS.dbslab=function(){
   ],3,238,"Slab allocation: items are stored in fixed size chunks grouped into classes, with eviction per class");
 };
 
+/* ---- Drive, Docs and Photos animations ---- */
+VIS.filever=function(){
+  function row(y,name,cells){
+    var s=T(20,y+25,name,"b");
+    cells.forEach(function(c,i){ s+=c?B(140+i*80,y,70,40,c[0],"",c[1]||""):"" });
+    return s;
+  }
+  var A=["A"],Bk=["B"],C=["C"],D=["D"];
+  function store(five,mark){
+    var cells=[["A",""],["B",""],["C",""],["D",""]];
+    if(five) cells.push(["C2",mark||"ok"]);
+    return row(170,"storage",cells);
+  }
+  return FR([
+    [row(20,"version 1",[A,Bk,C,D])+store(false)+T(500,45,"← current","s ok"),"A file is cut into blocks. Each block is stored once, named by a hash of its content."],
+    [row(20,"version 1",[A,Bk,["C","acc"],D])+store(false)+T(500,45,"← current","s ok")+T(140,130,"you edit the part in block C","s"),"You change one part of the file."],
+    [row(20,"version 1",[A,Bk,C,D])+row(94,"on laptop",[["A","ok"],["B","ok"],["C2","acc"],["D","ok"]])+store(false),"The app hashes the blocks again. The server already has A, B and D. Only C2 is new."],
+    [row(20,"version 1",[A,Bk,C,D])+row(94,"on laptop",[A,Bk,["C2","acc"],D])+store(true)+T(500,150,"1 block sent","s ok"),"Only the new block is uploaded."],
+    [row(20,"version 1",[A,Bk,C,D])+row(94,"version 2",[A,Bk,["C2","ok"],D])+store(true,"")+T(500,119,"← current","s ok"),"Version 2 is just a new list of block names. Version 1 still works."],
+    [row(20,"version 1",[["A","ok"],["B","ok"],["C","ok"],["D","ok"]])+row(94,"version 2",[A,Bk,["C2",""],D])+store(true,"")+T(500,45,"← current","s ok"),"Restoring means pointing back at the old list. No file is copied."]
+  ],3,262,"Block-level versions: a file is a list of block hashes, an edit uploads only the new block, and a version is a new list");
+};
+VIS.syncconf=function(){
+  function scene(o){
+    var s=B(20,30,160,52,"Laptop",o.l||"has version 3",o.lc)+B(240,30,160,52,"Server",o.s||"head: version 3",o.sc)+B(460,30,160,52,"Phone",o.p||"has version 3",o.pc);
+    return s+(o.x||"");
+  }
+  var two=B(150,132,160,48,"notes.docx","version 4","ok")+B(330,132,160,48,"notes (conflict)","laptop’s edit","acc");
+  return FR([
+    [scene({}),"Both devices have version 3 of notes.docx."],
+    [scene({l:"edited, offline",lc:"acc"}),"The laptop goes offline and edits the file."],
+    [scene({l:"edited, offline",lc:"acc",p:"has version 4",pc:"ok",s:"head: version 4",sc:"ok",x:AR(460,56,402,56,"ok")+T(430,104,"“base is 3”","s ok","middle")}),"The phone edits and uploads with “base is 3”. The head is 3, so this becomes version 4."],
+    [scene({p:"has version 4",l:"back online",lc:"bad",s:"head: version 4",sc:"bad",x:AR(180,56,238,56,"bad")+T(210,104,"“base is 3”","s bad","middle")}),"The laptop uploads, also saying “base 3”. The head is now 4, so the server refuses."],
+    [scene({p:"has version 4",l:"back online",s:"keeps both",sc:"acc",x:two}),"A binary file cannot be merged safely, so both are kept."],
+    [scene({l:"has both files",lc:"ok",p:"has both files",pc:"ok",s:"head: version 4",x:two}),"Every device gets both files, and a person decides. Nothing is silently lost."]
+  ],3,236,"Sync conflict: two devices edit the same base version; the second upload is refused and kept as a conflicted copy");
+};
+VIS.otprob=function(){
+  function scene(o){
+    var s=B(20,30,170,56,"Ann",o.a||"“CAT”",o.ac)+B(235,30,170,56,"Server",o.s||"rev 5: “CAT”",o.sc)+B(450,30,170,56,"Bo",o.b||"“CAT”",o.bc);
+    if(o.ao) s+=T(105,118,o.ao,"s","middle");
+    if(o.so) s+=T(320,118,o.so,"s"+(o.sk?" "+o.sk:""),"middle");
+    if(o.bo) s+=T(535,118,o.bo,"s","middle");
+    return s+(o.x||"");
+  }
+  var ao="insert “S” at 3",bo="insert “THE ” at 0";
+  return FR([
+    [scene({}),"Ann and Bo both see “CAT”, which is revision 5."],
+    [scene({a:"“CATS”",ac:"acc",b:"“THE CAT”",bc:"acc",ao:ao,bo:bo}),"Each sees their own typing at once, before the server knows."],
+    [scene({a:"“CATS”",b:"“THE CAT”",s:"rev 6: “THE CAT”",sc:"ok",ao:ao,bo:bo,x:AR(450,58,408,58,"ok")}),"Bo’s change reaches the server first and is saved as revision 6."],
+    [scene({a:"“CATS”",b:"“THE CAT”",s:"“THES CAT”",sc:"bad",ao:ao,so:"as sent: position 3",sk:"bad",x:AR(190,58,232,58,"bad")}),"Ann’s change still says “position 3”. Applied as it is, the S lands in the wrong place."],
+    [scene({a:"“CATS”",b:"“THE CAT”",s:"rev 7: “THE CATS”",sc:"ok",ao:ao,so:"transformed: position 7",sk:"ok",x:AR(190,58,232,58,"ok")}),"So the server transforms it: Bo added 4 characters before it, so 3 becomes 7."],
+    [scene({a:"“THE CATS”",ac:"ok",b:"“THE CATS”",bc:"ok",s:"rev 7: “THE CATS”",sc:"ok",x:AR(232,58,192,58,"ok")+AR(408,58,448,58,"ok")}),"Each editor receives the other change, transforms it if needed, and all three match."]
+  ],3,184,"Operational transformation: a concurrent insert is shifted so that every copy of the document ends up the same");
+};
+VIS.revlog=function(){
+  function row(n,hi,extra){
+    var s=T(20,34,"revision log (every change, in order)","b"),i;
+    for(i=0;i<n;i++) s+=B(20+i*68,50,58,40,"r"+(i+1),"",hi(i+1));
+    return s+(extra||"");
+  }
+  var snap=L("M389 90 L389 128",  "ok")+B(309,128,160,48,"Snapshot","whole doc at r6","ok");
+  function none(){return ""}
+  return FR([
+    [row(8,none),"A document is saved as a list of changes, not as one block of text."],
+    [row(8,function(){return "acc"}),"To open it you could replay every change. A long history makes that slow."],
+    [row(8,function(i){return i===6?"ok":""},snap),"So now and then the whole document is saved as a snapshot."],
+    [row(8,function(i){return i>6?"acc":""},snap),"Opening it: load the latest snapshot, then replay the few changes after it."],
+    [row(8,function(i){return i<=3?"acc":""},T(20,150,"view as of r3","s")),"Version history is a replay that stops at an earlier point."],
+    [row(9,function(i){return i===9?"ok":""},T(620,118,"r9: back to how r3 was","s ok","end")),"Restoring adds a new change on top. History is never rewritten."]
+  ],3,226,"Revision log with snapshots: open from the latest snapshot, replay for history, restore by adding a change");
+};
+VIS.crdt=function(){
+  function ch(slot,c,id,cls){return B(68+slot*63,44,54,48,c,id,cls)}
+  function base(c){return ch(4,"C","a1",c)+ch(5,"A","a2")+ch(6,"T","a3")}
+  var s=ch(7,"S","c1","acc"),the=ch(0,"T","b1","ok")+ch(1,"H","b2","ok")+ch(2,"E","b3","ok")+ch(3,"␣","b4","ok");
+  return FR([
+    [base(),"A CRDT gives every character its own permanent ID."],
+    [base()+s+T(530,126,"Ann: “S after a3”","s acc","middle"),"Ann’s change says “after a3”, not “at position 3”."],
+    [base()+the+T(190,126,"Bo: “THE ” at the start","s ok","middle"),"Bo’s says “at the start”. Neither uses a number that can shift."],
+    [base()+the+s+T(320,126,"“THE CATS”","b","middle"),"Apply the two in either order and you get the same text, even with no server to decide."],
+    [ch(4,"C","deleted","bad")+ch(5,"A","a2")+ch(6,"T","a3")+the+s+T(320,126,"tombstone","s bad","middle"),"A delete only marks the character, so later changes can still point at it."],
+    [ch(4,"C","deleted","bad")+ch(5,"A","a2")+ch(6,"T","a3")+the+s+T(320,126,"every character carries an ID","s","middle"),"The price: IDs and tombstones take extra memory."]
+  ],3,184,"CRDT text: characters have permanent IDs, so changes can be applied in any order and still agree");
+};
+VIS.sheetcalc=function(){
+  function scene(o){
+    var s=AR(160,56,248,98,o.e1)+AR(160,140,248,112,o.e2)+AR(370,104,458,104,o.e3)+AR(160,160,248,196,o.e4);
+    s+=B(40,30,120,48,"A1",o.a1||"2",o.c1)+B(40,126,120,48,"A2","3",o.c2)+B(250,80,120,48,"B1",o.b1||"=A1+A2 → 5",o.c3)+B(460,80,120,48,"C1",o.c1v||"=B1*10 → 50",o.c4)+B(250,176,120,48,"D1","=A2*2 → 6",o.c5);
+    return s+(o.x||"");
+  }
+  return FR([
+    [scene({}),"Formulas form a graph: each arrow means “is used by”."],
+    [scene({a1:"7",c1:"acc",e1:"acc"}),"You change A1 from 2 to 7."],
+    [scene({a1:"7",b1:"=A1+A2 → 10",c3:"ok",e1:"ok",e3:"acc"}),"Only cells that depend on it are recalculated, in order. First B1…"],
+    [scene({a1:"7",b1:"=A1+A2 → 10",c1v:"=B1*10 → 100",c4:"ok",e3:"ok"}),"…then C1. D1 does not use A1, so it is left alone."],
+    [scene({a1:"Ann 8, Bo 9",c1:"bad",x:T(450,40,"same cell, same moment","s bad","middle")}),"Two people set one cell: whichever the server orders last wins. Different cells never clash."],
+    [scene({a1:"=C1",c1:"bad",b1:"cycle",c3:"bad",c1v:"cycle",c4:"bad",e1:"bad",e3:"bad",x:L("M520 80 L520 14 L100 14","bad")+AR(100,14,100,28,"bad")}),"A formula that depends on itself is a cycle, shown as an error."]
+  ],3,268,"Spreadsheet recalculation: formulas form a dependency graph and only the affected cells are recomputed");
+};
+VIS.phbackup=function(){
+  function scene(o){
+    var s=B(20,70,120,56,"Phone",o.p||"new photo",o.pc)+B(230,70,130,56,"Upload API","",o.a)+B(460,20,160,52,"Blob storage","originals",o.s)+B(460,124,160,52,"Metadata DB","one row",o.d)+B(230,172,130,48,"Queue","work to do",o.q);
+    return s+(o.x||"");
+  }
+  return FR([
+    [scene({pc:"acc"}),"You take a photo. The app computes a hash of the file."],
+    [scene({a:"acc",x:AR(140,98,228,98,"acc")+T(185,60,"seen it?","s","middle")}),"It asks first: do you already have this hash? If yes, nothing is sent."],
+    [scene({s:"ok",x:L("M80 70 L80 46","ok")+AR(80,46,458,46,"ok")}),"If not, it uploads the original straight to storage, in resumable pieces."],
+    [scene({a:"acc",d:"ok",x:AR(360,106,458,142,"ok")}),"The API records who, when, how big and where the file is."],
+    [scene({a:"acc",q:"ok",x:AR(295,126,295,170,"ok")}),"It also puts a job on a queue."],
+    [scene({p:"backed up ✓",pc:"ok"}),"The phone shows “backed up”. Thumbnails and recognition happen afterwards."]
+  ],3,262,"Photo backup: check the hash, upload to blob storage, write metadata, queue the processing");
+};
+VIS.phpipe=function(){
+  var W=[["Thumbnails","several sizes"],["File details","EXIF tags"],["Recognize","what is in it"],["Faces","if turned on"]],
+      O=[["Small copies","blob storage"],["Time and place","metadata DB"],["Labels, vector","search index"],["Face groups","per account"]];
+  function scene(on,x){
+    var s=B(20,104,120,56,"Original","never changed",on===0?"acc":"");
+    W.forEach(function(w,i){
+      var y=16+i*62,h=(on===i+1||on===5)?"ok":"";
+      s+=AR(140,132,228,y+23,h)+AR(390,y+23,458,y+23,h)+B(230,y,160,46,w[0],w[1],h)+B(460,y,160,46,O[i][0],O[i][1],h);
+    });
+    return s+(x||"");
+  }
+  return FR([
+    [scene(0),"A worker picks the job off the queue and reads the original."],
+    [scene(1),"It makes small copies, so a grid never has to load full photos."],
+    [scene(2),"It reads the details the camera wrote: time, place, size, device."],
+    [scene(3),"A model labels what it sees and turns the picture into a list of numbers."],
+    [scene(4),"Face matching groups similar faces, only if the user allows it."],
+    [scene(5),"The results go into indexes. Each step can be retried or run again later with a better model."]
+  ],3,298,"Photo processing pipeline: thumbnails, EXIF, recognition and face grouping run as separate workers");
+};
+VIS.phscroll=function(){
+  function grid(fill){
+    var s=B(20,14,160,196,"","")+T(100,34,"Phone","b","middle"),r,c;
+    for(r=0;r<4;r++) for(c=0;c<3;c++) s+='<rect class="nd '+fill(r,c)+'" x="'+(34+c*46)+'" y="'+(46+r*40)+'" width="40" height="34" rx="3"/>';
+    return s;
+  }
+  function scene(o){
+    return grid(o.f||function(){return ""})+B(270,80,140,56,"CDN","nearby cache",o.c)+B(480,80,140,56,"Blob storage","all sizes",o.s)+(o.x||"");
+  }
+  function seen(){return "ok"}
+  return FR([
+    [scene({x:T(200,40,"list: id, date, shape","s")}),"The app keeps a small list of your photos: ID, date and shape. Not the pictures."],
+    [scene({f:function(){return "acc"}}),"It can draw the whole grid at once, with placeholders."],
+    [scene({f:seen,c:"ok",x:AR(180,108,268,108,"ok")+T(224,96,"thumbs","s","middle")}),"Only the thumbnails on screen are fetched, from a cache near you."],
+    [scene({f:seen,c:"acc",s:"ok",x:AR(410,108,478,108,"ok")+T(445,96,"miss","s","middle")}),"If the cache does not have one, it asks storage and keeps a copy."],
+    [scene({f:function(r){return r<3?"ok":"acc"},c:"ok",x:AR(180,108,268,108,"acc")+T(224,96,"next rows","s","middle")}),"While you scroll, the next rows are fetched early."],
+    [scene({f:function(r,c){return r===1&&c===1?"acc":"ok"},c:"ok",x:AR(180,108,268,108,"ok")+T(224,96,"full size","s","middle")}),"Tap a photo and a screen-sized version is loaded."]
+  ],3,254,"Photo grid: a small metadata list, thumbnails from a CDN only for what is on screen, full size on tap");
+};
+VIS.phface=function(){
+  function scene(o){
+    var s="",i,x;
+    for(i=0;i<4;i++){
+      x=40+i*150;
+      s+=L("M"+(x+55)+" 68 L"+(x+55)+" 94",o.v?"ok":"");
+      s+=B(x,24,110,44,"photo "+(i+1),"",o.p&&o.p(i)||"")+B(x,94,110,44,o.v?"[numbers]":"?","",o.v?"ok":"");
+    }
+    if(o.g){
+      s+=L("M95 138 L170 184",o.g)+L("M395 138 L215 184",o.g)+L("M245 138 L420 184",o.g)+L("M545 138 L480 184",o.g);
+      s+=B(110,184,160,48,o.n1||"Person 1","photos 1, 3",o.g)+B(370,184,160,48,o.n2||"Person 2","photos 2, 4",o.g);
+    } else s+=DASH(110,184,160,48,"no groups yet")+DASH(370,184,160,48,"no groups yet");
+    return s+(o.x||"");
+  }
+  return FR([
+    [scene({p:function(){return "acc"}}),"First: is there a face in each photo?"],
+    [scene({v:1}),"Each face is turned into a list of numbers that describes it."],
+    [scene({v:1,g:"ok"}),"Faces whose numbers are close are put in the same group."],
+    [scene({v:1,g:"acc",n1:"Grandma"}),"You name a group once, and its photos can be found by name."],
+    [scene({v:1,g:"ok",p:function(i){return i%2===0?"ok":""},n1:"Grandma",x:T(320,258,"search “Grandma”","s ok","middle")}),"Groups can be wrong, so you can remove a photo or merge groups."]
+  ],3,296,"Face grouping: detect faces, turn each into numbers, group close ones, and let the user name them");
+};
+VIS.haystack=function(){
+  function slow(c){return B(20,40,170,52,"Find folder","disk read 1",c)+B(235,40,170,52,"Find file record","disk read 2",c)+B(450,40,170,52,"Read photo","disk read 3",c)+AR(190,66,233,66,c)+AR(405,66,448,66,c)}
+  function vol(hi){
+    var s=T(20,132,"one large volume file","b"),i;
+    for(i=0;i<8;i++) s+=B(20+i*75,144,72,40,"p"+(i+1),"",i===hi?"ok":"");
+    return s;
+  }
+  function idx(c){return B(235,40,170,52,"Index in memory","id → offset, size",c)}
+  function pieces(){
+    var s=T(20,32,"older photos: 10 data pieces + 4 parity","b"),i;
+    for(i=0;i<14;i++) s+=B(20+i*43,44,38,36,i<10?"d":"p","",i<10?"ok":"acc");
+    return s+T(20,102,"any 10 of the 14 can rebuild it","s");
+  }
+  return FR([
+    [slow(""),"One file per photo: the disk looks things up before it can read the picture."],
+    [slow("bad"),"With billions of small files, much of the disk’s work is only looking up."],
+    [vol(-1),"Facebook’s Haystack packs a great many photos into one large file."],
+    [idx("acc")+vol(-1),"A small index kept in memory says where each photo starts."],
+    [idx("ok")+AR(365,92,395,140,"ok")+vol(5),"One lookup in memory, then one read from disk."],
+    [pieces()+vol(-1),"Its follow-up, f4, erasure codes older photos: 2.1 times the data instead of 3.6."]
+  ],3,234,"Photo storage: many photos packed in large volume files with an in-memory index, older ones erasure coded");
+};
+
 function vis(n){return '<div class="vis" data-vis="'+n+'"></div>'}
 function expandVis(h){return h.replace(/<div class="vis" data-vis="(\w+)"><\/div>/g,function(m,n){return '<div class="vis">'+VIS[n]()+'</div><div class="vctl"></div>'})}
 
@@ -5930,7 +6128,7 @@ var DGROUPS=[
   ["Start here",["sd-approach","sd-pick","sd-terms"]],
   ["Building blocks",["sd-v-lb","sd-v-cache","sd-v-rate","sd-data","sd-consistency","sd-v-queue","sd-api","sd-security","sd-reliability","sd-arch","sd-micro"]],
   ["Databases",["sd-db-index","sd-db-sql","sd-db-dynamo","sd-db-mongo","sd-db-cassandra","sd-db-redis","sd-db-memcached"]],
-  ["Designs",["sd-w-url","sd-w-feed","sd-w-chat","sd-notify","sd-ride","sd-geo","sd-search","sd-video","sd-upload","sd-comments","sd-reviews","sd-ads","sd-w-crawler","sd-w-pay","sd-w-ticket","sd-w-kv"]]
+  ["Designs",["sd-w-url","sd-w-feed","sd-w-chat","sd-notify","sd-ride","sd-geo","sd-search","sd-video","sd-upload","sd-docs","sd-photos","sd-comments","sd-reviews","sd-ads","sd-w-crawler","sd-w-pay","sd-w-ticket","sd-w-kv"]]
 ];
 var LGROUPS=[
   ["Start here",["sd-l-approach","sd-l-solid"]],
@@ -5974,7 +6172,9 @@ var GIST={
   "sd-geo":["Tiles from a CDN","Nearby search by cell","Dijkstra, A*, shortcuts"],
   "sd-search":["Inverted index","Shards, then merge","Rank in two stages"],
   "sd-video":["Encode a quality ladder","Segments from a CDN","How a codec compresses"],
-  "sd-upload":["Presigned multipart upload","Blocks named by hash","Sync and conflicts"],
+  "sd-upload":["Blocks and versions","Sync and conflicts","Sharing"],
+  "sd-docs":["Operational transformation","Revision log and CRDT","Spreadsheet formulas"],
+  "sd-photos":["Backup and thumbnails","Search and faces","Storing billions of files"],
   "sd-comments":["Cursor paging","Rank by Wilson score","Batched counters"],
   "sd-reviews":["Star counters","Most helpful first","Fake review defenses"],
   "sd-ads":["Bid times click chance","Second price","Pacing and frequency caps"],
@@ -8033,27 +8233,132 @@ sp("sd-video","Video","YouTube and Netflix: encode once, stream to millions","ab
   sayIt("Encode in parallel into a quality ladder, segment it, serve it from a CDN, and let the player adapt.")
 ]),
 
-sp("sd-upload","File upload and sync","big files, and Dropbox-style sync","upload",
-  "Large files should go straight to object storage, in parts, so a dropped connection costs only one part.",[
+sp("sd-upload","Drive and file sync","upload, versions, sharing and sync (Drive, Dropbox)","upload",
+  "The bytes of a file are stored in one place and the facts about it in another. Big files upload in parts, and every save says which version it started from.",[
   ["Animation: multipart upload",vis("upload")],
-  ["How an upload works",
-    ol(["The client asks your API to start; you return a <b>presigned URL</b> for each part.",
-        "It uploads 3 to 6 parts at a time <b>directly to storage</b>.",
-        "A failed part is sent again on its own.",
-        "The client says “complete” with each part’s ETag.",
-        "Storage raises an event; a worker scans and processes the file."])],
-  ["S3 limits",
-    ul(["One request: up to 5 GB. Use parts above about 100 MB.",
-        "Parts of 5 MiB to 5 GiB, at most 10,000; an object up to 5 TB.",
-        "Add a rule that deletes abandoned uploads."])],
-  ["Keeping devices in sync",
-    ol(["Cut files into blocks of about 4 MB and name each by its <b>hash</b> (SHA-256).",
-        "Metadata in SQL: each file version is a list of block hashes.",
-        "Upload only blocks the server does not have.",
-        "Notify the other devices to fetch what changed.",
-        "Two edits at once: keep both as a “conflicted copy”."])],
-  ["Watch","<p>Upload success rate, parts retried, abandoned uploads, and time until other devices are in sync.</p>"],
-  sayIt("Presigned multipart uploads straight to storage, and sync by content-hashed blocks with metadata in a database.")
+  ["Animation: blocks and versions",vis("filever")],
+  ["Animation: two devices, one file",vis("syncconf")],
+  ["Upload, then sync",
+    ol(["Your API returns a <b>presigned URL</b> per part; the client uploads several parts at once, <b>straight to storage</b>, and retries only failed ones.",
+        "For sync, cut files into blocks of about 4 MB, named by <b>hash</b>, and send only the missing ones.",
+        "Save the new version and add it to the user’s <b>change log</b>.",
+        "Wake the other devices; each asks for changes after the last one it saw."])+
+    '<p>On S3: parts are 5 MiB to 5 GiB, at most 10,000; an object up to 5 TB. Add a rule that deletes abandoned uploads.</p>'],
+  ["The data",
+    table(["Table","Holds"],[
+      ["<code>files</code>","ID, parent folder, name, owner, latest version"],
+      ["<code>versions</code>","file ID, number, list of block hashes, who and when"],
+      ["<code>blocks</code>","hash, size, how many versions use it"],
+      ["<code>changes</code>","user, sequence number, file ID"]
+    ])],
+  ["Versions and conflicts",
+    table(["Situation","What happens"],[
+      ["Save on the latest version","a new version is added"],
+      ["Save on an old version","refused; the edit is kept as a second copy"],
+      ["Restore","the latest version points back at an old block list"],
+      ["Old versions","removed after a while, unless marked to keep"],
+      ["Many people in one document","not file sync: see <a href='#sd-docs'>Docs and Sheets</a>"]
+    ])+codeBlk(["-- I started from version 3",
+      "UPDATE files",
+      "   SET head_version = 4",
+      " WHERE file_id = 'f1'",
+      "   AND head_version = 3;",
+      "-- 0 rows? someone saved first"])],
+  ["Folders and sharing",
+    ul(["A folder is just a parent ID, so moving a large folder changes one row.",
+        "Permissions are usually inherited from the folder and checked on every request.",
+        "A share link is a hard-to-guess token with its own rights and expiry."])],
+  ["What Google has published",
+    ul(["Drive API: an old version of an uploaded file is purged 30 days after newer content, sooner after 100 of them, unless marked <code>keepForever</code> (up to 200).",
+        "Apps follow a <b>change list</b> with a page token. A push notification says only that something changed.",
+        "<b>Zanzibar</b> is Google’s permission system, used by Drive and Photos (2019 paper)."])+
+    '<p>The block and table design on this page is the standard interview design, not Google’s internals.</p>'],
+  ["Watch","<p>Upload success rate, parts retried, abandoned uploads, saves refused as out of date, and time until other devices are in sync.</p>"],
+  sayIt("Bytes in a block store keyed by hash, metadata in a database, a change log for devices, and a version check on every save.")
+]),
+
+sp("sd-docs","Docs and Sheets","many people editing at once (Google Docs)","otprob",
+  "Everyone types at once and nobody is asked to settle a conflict. The trick: save small changes instead of whole files, and adjust a change that arrives late.",[
+  ["Animation: operational transformation",vis("otprob")],
+  ["Animation: the revision log",vis("revlog")],
+  ["Animation: CRDT, the other way",vis("crdt")],
+  ["Animation: spreadsheet formulas",vis("sheetcalc")],
+  ["Five ways to handle two writers",
+    table(["Way","Idea","Fits","Price"],[
+      ["<b>Lock</b>","one editor at a time","rare, careful edits","people wait"],
+      ["<b>Version check</b>","refuse a save made on an old version","files, database rows","someone redoes work"],
+      ["<b>Last write wins</b>","the later value replaces the earlier","one cell, one property","a change disappears"],
+      ["<b>Operational transformation</b>","shift the positions of late changes","Google Docs","needs a server to order them"],
+      ["<b>CRDT</b>","permanent IDs; merge in any order","offline-first apps","more memory"]
+    ])],
+  ["Versions, undo and offline",
+    ul(["Version history is the log replayed to a point; named versions are bookmarks in it.",
+        "Undo should undo <b>your</b> last change, not whatever happened last.",
+        "Offline changes are kept on the device and transformed on reconnect.",
+        "Cursors and who-is-here are temporary and never enter the history."])],
+  ["Sheets is a grid, not a string",
+    ul(["A change is “set this cell” or “insert a row”, not “insert a character at position 3”.",
+        "Inserting a row moves addresses, so late changes and formulas must be shifted, or rows given permanent IDs.",
+        "Store only the cells that have something in them.",
+        "Formulas form a graph: recalculate only what depends on the change."])+
+    '<p>These are the usual design choices, not a published description of Google Sheets.</p>'],
+  ["The core idea in code",
+    py(`# two inserts made at the same time
+def transform(op, done):       # done went first
+    pos, text, user = op
+    p2, t2, u2 = done
+    if p2 < pos or (p2 == pos and u2 < user):
+        pos += len(t2)         # shift right
+    return pos, text, user
+
+ann = (3, "S", "ann")          # "CAT"
+bo = (0, "THE ", "bo")
+transform(ann, bo)             # (7, "S", "ann")`)],
+  ["What Google has published",
+    ul(["Every edit is one of three changes: insert text, delete text, apply style.",
+        "A document is saved as a revision log of those changes and shown by replaying it.",
+        "A browser never has more than one change waiting for an acknowledgment.",
+        "Late changes are fixed by operational transformation on the server and in each browser."])+
+    '<p>From Google’s 2010 blog series, so details may have changed. Figma uses a simpler rule: its server keeps the last value sent for each property of each object.</p>'],
+  ["Watch","<p>Time for a keystroke to reach others, changes waiting to be saved, load time, and how often clients must reload to recover.</p>"],
+  sayIt("Clients apply edits at once, one server per document orders them, operational transformation fixes late ones, and the revision log plus snapshots gives history.")
+]),
+
+sp("sd-photos","Google Photos","backup, timeline, search and faces","phpipe",
+  "Store every original safely first, then do the slow work. Browsing uses small copies and a small list, so it feels instant.",[
+  ["Animation: backup",vis("phbackup")],
+  ["Animation: processing",vis("phpipe")],
+  ["Animation: scrolling the grid",vis("phscroll")],
+  ["Animation: faces",vis("phface")],
+  ["Animation: billions of small files",vis("haystack")],
+  ["Size",
+    '<p>Suppose 1 billion new photos a day at 3 MB each: about 11,600 uploads a second and 3 PB of originals a day, before extra copies. Photos are viewed far more often than uploaded.</p>'],
+  ["The data",
+    table(["Table","Holds","Index"],[
+      ["<code>photos</code>","user, time taken, place, size, hash, file location","(user, time) for the timeline"],
+      ["<code>albums, items</code>","which photos are in which album","album ID"],
+      ["<code>shares</code>","who may see what","user and album"],
+      ["<code>faces</code>","face numbers, group, name","(user, group)"]
+    ])+'<p>Split by user ID: almost every query is inside one person’s library.</p>'],
+  ["Search",
+    ul(["Time and place come from the file’s details.",
+        "Words come from labels and text read in the picture.",
+        "Names come from face groups you labelled.",
+        "Search by meaning compares a vector of the question with vectors of your photos."])],
+  ["Storage, deleting and privacy",
+    ul(["New photos are copied several times; old ones move to erasure coding, which costs less.",
+        "Skip a file the same account already uploaded. Matching across accounts would leak who has what.",
+        "Delete goes to a trash first; copies and index entries are removed later.",
+        "Shared links should be signed or hard to guess, and removable.",
+        "Face data is sensitive: ask first, and delete it when turned off."])],
+  ["What Google has published",
+    ul(["Photos metadata lives in <b>Spanner</b>: more than four trillion images for over a billion users, in Google Cloud’s post.",
+        "<b>Storage saver</b> resizes photos over 16 MP and videos over 1080p.",
+        "Face groups: detect faces, build numeric face models, group the likely matches. Turning it off deletes them.",
+        "In 2013 Google described photo search using convolutional neural networks."])+
+    '<p>The pipeline and tables here are the standard design. The packed-file idea is Facebook’s published Haystack, not Google’s.</p>'],
+  ["Watch","<p>Backup success, queue age, time to become searchable, CDN hit ratio, scroll smoothness and storage per user.</p>"],
+  sayIt("Dedup by hash, store the original first, process on a queue, serve thumbnails from a CDN, shard metadata by user, and search inside one library.")
 ]),
 
 sp("sd-comments","Comments","threads, ranking and counters (YouTube)","comments",
@@ -9907,6 +10212,8 @@ data:[
 ["Graph database","Stores things and the links between them, for questions that follow many links.",{p:"sd-data"}],
 ["Time-series database","Built for values stamped with time, such as metrics.",{p:"sd-data"}],
 ["Vector database","Finds items whose number lists (embeddings) are closest, used to search by meaning.",{aka:"similarity search"}],
+["Delta sync","Send only the parts of a file that changed, found by comparing block hashes.",{aka:"block-level sync",p:"sd-upload",v:"filever"}],
+["Erasure coding","Stores data as pieces plus extra parity pieces, so lost ones can be rebuilt with less space than full copies.",{p:"sd-photos",v:"haystack"}],
 ["Object storage","Holds large files by name, cheaply and durably, such as S3.",{aka:"blob storage",p:"sd-upload"}],
 ["Index","An extra sorted structure that finds rows without reading the whole table. It makes writes cost more.",{p:"sd-db-index",v:"dbclustered"}],
 ["Secondary index","An index on something other than the primary key.",{p:"sd-db-index",v:"dbclustered"}],
@@ -9969,8 +10276,10 @@ cons:[
 ["Heartbeat","A regular \"I am alive\" message. Silence for too long means trouble.",{p:"sd-w-kv"}],
 ["Gossip protocol","Each machine tells a few others what it knows, until everyone knows.",{p:"sd-w-kv"}],
 ["Vector clock","A set of counters, one per machine, that shows whether one change came before another or they happened at the same time.",{}],
-["Last write wins","Settle a conflict by keeping the change with the latest timestamp. The other change is silently lost.",{see:"CRDT"}],
-["CRDT","A data type whose copies can change separately and always merge to the same result.",{aka:"conflict-free replicated data type"}],
+["Last write wins","Settle a conflict by keeping the change with the latest timestamp. The other change is silently lost.",{see:"CRDT",p:"sd-docs"}],
+["Operational transformation","Adjusts a change that arrives late, for example by shifting its position, so every copy of a document ends up the same.",{aka:"OT",p:"sd-docs",v:"otprob"}],
+["Revision log","The saved list of every change to a document, in order. Replaying it rebuilds any version.",{p:"sd-docs",v:"revlog"}],
+["CRDT","A data type whose copies can change separately and always merge to the same result.",{aka:"conflict-free replicated data type",p:"sd-docs",v:"crdt"}],
 ["Hinted handoff","Another machine holds a write for one that is down and passes it on later.",{p:"sd-w-kv",v:"kvw"}],
 ["Read repair","Fix a stale copy when a read notices it.",{p:"sd-w-kv"}],
 ["Anti-entropy","A background job that compares copies and fixes the differences.",{p:"sd-w-kv"}],
@@ -10435,6 +10744,9 @@ var LABINFO={
   xcass:["Inside Cassandra","The coordinator, the ring and the repair tools. Click a replica to open a node. Each level steps through what happens."],
   xredis:["Inside Redis","One command thread over a hash table. Click the keyspace or persistence to open it. Each level steps through what happens."],
   xmemc:["Inside Memcached","Threads, a hash table and slabs of memory. Each level steps through what happens."],
+  xdrive:["Inside a file sync service","The client, the metadata, the blocks and the change log. Click the sync client to open it. Each level steps through what happens."],
+  xdocs:["Inside a collaborative editor","Browser, document server and revision log. Click the browser or the server to open it. Each level steps through what happens."],
+  xphotos:["Inside a photo service","Upload, storage, queue and workers. Click the workers to open them. Each level steps through what happens."],
   rate:["Inside a rate limiter","Start with the whole path, then open the gateway, the rules, the algorithms, the counter store or the 429 reply. Each level steps through what happens and lists the metrics to watch."],
   ratelab:["Rate limiter lab: six algorithms","Send single requests, a burst of 10 or a burst that straddles a window edge, and watch six algorithms decide on the same traffic. Compare what each accepts, refuses and lets through in any second."],
   lru:["LRU cache","Click keys to access them and watch what gets evicted. The table runs the same sequence through FIFO and LFU."],
@@ -10487,13 +10799,13 @@ var LABINFO={
   dct:["Compress a block","An 8 by 8 block goes through a real DCT and quantization. Pick a pattern, move the quality slider, and watch how many numbers survive and how close the result is."],
   queens:["N-Queens backtracking","Place queens row by row; when a row has no safe column, undo the last choice. Raise N to see how fast the work grows."]
 };
-var LAB_AT={"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
+var LAB_AT={"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
   "sd-consistency":["quorum","raft"],"sd-v-queue":["pc"],"sd-reliability":["breaker","retry"],"sd-w-crawler":["bloom"],"sd-w-kv":["ring","quorum"],
   "sd-video":["stream","abrsim","codec","gop","dct"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"],"sd-ride":["ride","dispatch"],"sd-notify":["push","pushlab"],"sd-comments":["comments","ranklab","pagelab"],"sd-reviews":["reviews","ratinglab","fakelab"],"sd-ads":["ads","auction","pacing"],
   "sd-l-lru":["lru","lfu"],"sd-l-concurrency":["race","deadlock"],"sd-conpar":["race","deadlock"],"sd-ds-heap":["heap","topk"],"sd-ds-graph":["grid","topo"],"sd-ds-hash":["hashmap","bloom"],
   "sd-al-sort":["sort"],"sd-al-bsearch":["bsearch"],"sd-al-twoptr":["window"],"sd-al-dp":["dp"],"sd-al-dijkstra":["dijkstra"],"sd-al-backtrack":["queens"],
   "sd-al-mono":["mono"],"sd-al-mst":["mst"]};
-var DRL={xmysql:1,xoracle:1,xdynamo:1,xmongo:1,xcass:1,xredis:1,xmemc:1,codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
+var DRL={xdrive:1,xdocs:1,xphotos:1,xmysql:1,xoracle:1,xdynamo:1,xmongo:1,xcass:1,xredis:1,xmemc:1,codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
 function labBlock(n,pre){return [(DRL[n]?"Explore: ":(pre||""))+LABINFO[n][0],'<p>'+LABINFO[n][1]+'</p>'+lab(n)]}
 /* The same lab used to sit on several pages. Each lab lives on one page; the others point to it. */
 var LAB_ALSO={"sd-w-kv":{ring:"sd-data",quorum:"sd-consistency"},"sd-l-lru":{lru:"sd-v-cache",lfu:"sd-v-cache"},"sd-w-crawler":{bloom:"sd-ds-hash"},
@@ -16830,6 +17142,114 @@ LABS.xmongo=function(el){lxDrill(el,DRILL.xmongo)};
 LABS.xcass=function(el){lxDrill(el,DRILL.xcass)};
 LABS.xredis=function(el){lxDrill(el,DRILL.xredis)};
 LABS.xmemc=function(el){lxDrill(el,DRILL.xmemc)};
+DRILL.xdrive={crumb:"Drive",h:196,label:"Inside a file sync service",summary:"A typical design: file bytes in a block store, everything about files in a database, and a list of changes that devices follow. Click Sync client to open it.",
+  nodes:[
+    dbN("app",0,0,"Sync client","watches folder","The app on your computer or phone. It finds what changed and moves only that.","acc","client"),
+    dbN("api",1,0,"API","auth, quotas","Checks who you are and how much space you have left."),
+    dbN("meta",2,0,"Metadata DB","files, versions","Folders, names, owners and the block list of every version. The source of truth.","acc"),
+    dbN("log",3,0,"Change log","in order","Every change gets the next number. A device asks for changes after the number it last saw."),
+    dbN("notify",4,0,"Notifier","wake devices","Tells devices that something changed. They then ask what."),
+    dbN("blocks",1,1,"Block store","by hash","File contents, cut into blocks. The same block is not stored twice."),
+    dbN("acl",2,1,"Permissions","who may","Owner, editor, viewer, usually inherited from the folder. Checked on every request."),
+    dbN("search",3,1,"Search index","names, text","Built from the changes, so it is slightly behind. Results are filtered by permission."),
+    dbN("gc",4,1,"Cleanup","unused blocks","Deletes blocks that no version uses any more, after a delay.")
+  ],
+  edges:dbEdges("app-api api-meta meta-log log-notify api-blocks api-acl log-search"),
+  steps:dbSteps([["app api","The client asks to save a file."],["api acl","May this user write here, and is there room?"],["api blocks","Only missing blocks are uploaded."],["api meta","A new version is written, if the base version is still the latest."],["meta log notify","The change is logged and other devices are woken."],["log search","Search catches up a little later."]]),
+  metrics:[["Sync delay","Change on one device to seen on another","Seconds","Minutes"],["Upload success","Files that finish","Very high","Falling on some networks"],["Conflicts","Saves refused as out of date","Rare","Rising: sync is slow"],["Bytes saved by blocks","Upload avoided","High for edited files","Near zero"]],
+  fail:"If the notifier is down, nothing is lost: devices also poll the change log now and then. Never delete a block the moment it looks unused, because an upload in progress may be about to use it.",
+  parts:{client:{name:"Sync client",h:196,label:"Inside the sync client",summary:"It keeps its own small record of the last synced state, so it can tell who changed what.",
+    nodes:[
+      dbN("watch",0,0,"File watcher","sees edits","The operating system tells it a file changed."),
+      dbN("chunk",1,0,"Chunker","blocks, hashes","Cuts the file into blocks and hashes each."),
+      dbN("local",2,0,"Local index","last synced","For each file: version and block hashes as last synced."),
+      dbN("up",3,0,"Uploader","new blocks","Sends only blocks the server lacks, and resumes after a drop."),
+      dbN("commit",4,0,"Commit","with base","Says: here is the new list, my base was version N."),
+      dbN("cursor",0,1,"Cursor","where I am","The number of the last change it has applied."),
+      dbN("down",1,1,"Downloader","apply changes","Fetches the changed blocks and rebuilds the file."),
+      dbN("conf",4,1,"Conflict","keep both","If the base is out of date, save the local edit as a second copy.","bad")
+    ],
+    edges:dbEdges("watch-chunk chunk-local local-up up-commit commit-conf cursor-down"),
+    steps:dbSteps([["watch chunk","A saved file is cut and hashed."],["chunk local","Compare with the last synced hashes."],["local up","Upload the new blocks."],["up commit","Commit the new version with its base."],["commit conf","If someone got there first, keep both."],["cursor down","In the other direction: ask for changes after my cursor and apply them."]])
+  }}
+};
+DRILL.xdocs={crumb:"Docs",h:196,label:"Inside a collaborative editor",summary:"Each open document is handled by one server that puts all changes in order. Click Browser or Document server to open it.",
+  nodes:[
+    dbN("a",0,0,"Browser","you type","Applies your change at once, then sends it.","acc","client"),
+    dbN("conn",1,0,"Connection","stays open","A long-lived connection, so changes can be pushed both ways."),
+    dbN("doc",2,0,"Doc server","orders changes","All editors of one document reach the same server, which gives every change a revision number.","acc","server"),
+    dbN("log",3,0,"Revision log","every change","Append only. This is the document."),
+    dbN("snap",4,0,"Snapshots","whole doc","Saved now and then, so opening does not replay everything."),
+    dbN("presence",1,1,"Presence","cursors","Who is here and where their cursor is. Kept in memory, never saved to history."),
+    dbN("acl",2,1,"Permissions","view, edit","Checked when you open the document and when it changes."),
+    dbN("jobs",4,1,"Jobs","search, export","Index the text, make PDFs and previews in the background.")
+  ],
+  edges:dbEdges("a-conn conn-doc doc-log log-snap conn-presence doc-acl snap-jobs"),
+  steps:dbSteps([["a conn","Your change is sent over the open connection."],["conn doc","It reaches the one server for this document."],["doc log","It is transformed if needed and appended."],["log snap","Now and then a snapshot is made."],["conn presence","Cursors travel separately and are not saved."],["snap jobs","Search and export work from saved copies."]]),
+  metrics:[["Keystroke to others","Delay until they see it","Well under a second","Seconds"],["Unacknowledged changes","Waiting to be saved","Near zero","Growing: show “saving…”"],["Document load time","Open to ready","About a second","Slow: snapshot less often than needed"],["Editors per document","Load on one server","Within the limit","Very popular document: switch readers to view only"]],
+  fail:"If the document server dies, another loads the latest snapshot and the log. Clients reconnect and resend what was not acknowledged, with an ID so nothing is applied twice.",
+  parts:{
+    client:{name:"Browser",h:196,label:"Inside the editor in your browser",summary:"It follows Google’s published rule: at most one change on its way to the server at a time.",
+      nodes:[
+        dbN("rev",0,0,"Revision","last seen","The number of the latest revision received from the server."),
+        dbN("type",1,0,"Your edit","shown at once","Applied to your screen immediately."),
+        dbN("pend",2,0,"Pending","not yet sent","Changes waiting their turn."),
+        dbN("sent",3,0,"Sent","one, waiting","Sent and not yet acknowledged. Only one at a time.","acc"),
+        dbN("ack",4,0,"Ack","server saved it","Then the next pending change can go."),
+        dbN("in",1,1,"Incoming","others’ edits","Changes by other people, pushed by the server."),
+        dbN("ot",2,1,"Transform","shift places","Adjusts incoming changes and your waiting ones to each other.","acc"),
+        dbN("screen",3,1,"Screen","your copy","What you see.")
+      ],
+      edges:dbEdges("type-pend pend-sent sent-ack in-ot ot-screen"),
+      steps:dbSteps([["type pend","You type; it shows at once and is queued."],["pend sent","The next change is sent."],["sent ack","The server acknowledges and gives it a revision number."],["rev in","Meanwhile, changes by others arrive."],["in ot screen","They are transformed against yours, then shown."]])
+    },
+    server:{name:"Doc server",h:196,label:"Inside the server for one document",summary:"It handles changes one at a time, which is what makes everyone agree.",
+      nodes:[
+        dbN("queue",0,0,"Incoming","a queue","Changes waiting to be processed."),
+        dbN("check",1,0,"Check","may edit?","Refuses changes from people without edit rights."),
+        dbN("ot",2,0,"Transform","since base","Adjusts the change against everything saved after the revision it was based on.","acc"),
+        dbN("append",3,0,"Append","next revision","Writes it to the log. Only now is it saved."),
+        dbN("send",4,0,"Broadcast","to editors","Sends it to the others and an acknowledgement to the author."),
+        dbN("doc",3,1,"Current text","in memory","The document as of the last processed change.")
+      ],
+      edges:dbEdges("queue-check check-ot ot-append append-send append-doc"),
+      steps:dbSteps([["queue check","Take the next change."],["check ot","It was based on revision 5, but the log is at 6."],["ot append","Transform it and save it as revision 7."],["append doc","Update the current text."],["append send","Tell everyone."]])
+    }
+  }
+};
+DRILL.xphotos={crumb:"Photos",h:196,label:"Inside a photo service",summary:"A typical design: originals in blob storage, details in a database, slow work on a queue. Click Workers to open them.",
+  nodes:[
+    dbN("app",0,0,"Phone app","backs up","Uploads in the background, resumes after a lost connection, and keeps a local copy of the list."),
+    dbN("api",1,0,"Upload API","dedup, auth","Skips files whose hash this account already has."),
+    dbN("queue",2,0,"Queue","jobs","Absorbs the burst when many people return from a holiday."),
+    dbN("work",3,0,"Workers","process","Thumbnails, file details, recognition, faces.","acc","workers"),
+    dbN("search",4,0,"Search index","per library","Labels, text and vectors. Each search stays inside one library."),
+    dbN("cdn",0,1,"CDN","thumbnails","Serves small copies from near the user, with signed links."),
+    dbN("blob",1,1,"Blob storage","the pixels","Originals and copies. Large, cheap and replicated."),
+    dbN("meta",2,1,"Metadata DB","one row each","Owner, time, place, size, albums, shares. Split by user.","acc"),
+    dbN("share",3,1,"Sharing","albums, links","Who may see which photo.")
+  ],
+  edges:dbEdges("app-api api-queue queue-work work-search api-blob api-meta cdn-blob meta-share"),
+  steps:dbSteps([["app api","The app asks whether the photo is new."],["api blob","The original is stored."],["api meta","A row is written."],["api queue work","Processing is queued and picked up."],["work search","Results become searchable."],["cdn blob","Later, viewing is served through the CDN."]]),
+  metrics:[["Backup success","Photos safely stored","Very close to all","Any drop matters: this is people’s memories"],["Queue age","Wait before processing","Seconds to minutes","Growing: search lags"],["CDN hit ratio","Thumbnails served nearby","High","Low: slow scrolling"],["Storage per user","Cost driver","As planned","Rising: move old files to colder storage"]],
+  fail:"Processing can fail or lag without losing anything, because the original is stored first and jobs can be run again. Deleting is the reverse: move to trash first, remove copies and index entries later.",
+  parts:{workers:{name:"Workers",h:196,label:"Inside the processing workers",summary:"Each step is separate, so it can scale, fail and be redone on its own.",
+    nodes:[
+      dbN("job",0,0,"Job","photo ID","Says which photo to process."),
+      dbN("fetch",1,0,"Fetch","original","Reads the file from blob storage."),
+      dbN("thumb",2,0,"Resize","thumbnails","A few standard sizes."),
+      dbN("exif",3,0,"EXIF","time, place","Details the camera wrote into the file."),
+      dbN("label",2,1,"Model","labels, vector","Names what is in the picture and gives a vector for search by meaning.","acc"),
+      dbN("face",3,1,"Faces","if on","Face numbers and grouping, only when the user allows it."),
+      dbN("write",4,0,"Save","results","Writes results. Running a job twice gives the same result.")
+    ],
+    edges:dbEdges("job-fetch fetch-thumb thumb-exif exif-write fetch-label label-face face-write"),
+    steps:dbSteps([["job fetch","Take a job and read the photo."],["fetch thumb","Make the small copies."],["thumb exif","Read time and place."],["fetch label","Recognize the content."],["label face","Group faces, if allowed."],["exif face write","Save everything to the databases."]])
+  }}
+};
+LABS.xdrive=function(el){lxDrill(el,DRILL.xdrive)};
+LABS.xdocs=function(el){lxDrill(el,DRILL.xdocs)};
+LABS.xphotos=function(el){lxDrill(el,DRILL.xphotos)};
 LABS.rate=function(el){lxDrill(el,DRILL.rate)};
 LABS.ratelab=function(el){
   var AL=[["tb","Token bucket"],["lb","Leaky bucket"],["fw","Fixed window"],["sl","Sliding log"],["sc","Two windows"],["cc","Concurrency cap"]];
