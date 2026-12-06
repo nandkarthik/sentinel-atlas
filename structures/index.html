@@ -5932,6 +5932,151 @@ VIS.eksiam=function(){
   ],3.6,206,"Access: IAM and access entries for people, Pod Identity for pods");
 };
 
+/* ---- Docker, virtual machines and data centers ---- */
+VIS.dkvm=function(){
+  function scene(o){
+    var b=T(150,18,"Virtual machines","b","middle")+T(480,18,"Containers","b","middle");
+    [0,1,2].forEach(function(i){
+      var x=20+i*90,y=336+i*92;
+      b+=CL(x,30,80,30,"app",o.app)+CL(x,64,80,30,"libs",o.app)+CL(x,98,80,40,"guest OS",o.guest);
+      b+=CL(y,64,80,30,"app",o.app)+CL(y,98,80,40,"libs",o.app);
+    });
+    b+=CL(20,142,260,28,"hypervisor",o.hyp)+CL(20,174,260,28,"hardware","");
+    b+=CL(336,142,264,28,"one shared kernel (host OS)",o.kern)+CL(336,174,264,28,"hardware","");
+    return b+(o.l?T(150,224,o.l,"b","middle"):"")+(o.r?T(468,224,o.r,"b","middle"):"");
+  }
+  return FR([
+    [scene({guest:"acc",hyp:"ok"}),"A virtual machine runs its own operating system on virtual hardware."],
+    [scene({app:"acc",kern:"ok"}),"A container is just isolated processes, sharing the host’s kernel."],
+    [scene({guest:"acc",app:"",l:"boots an OS: GBs",r:"starts a process: MBs"}),"So containers are smaller and start much faster."],
+    [scene({hyp:"ok",kern:"bad",l:"stronger wall",r:"shared kernel"}),"But a kernel flaw reaches every container. A VM boundary is stronger."],
+    [scene({guest:"ok",app:"ok",l:"containers often run",r:"inside VMs"}),"Not either or: clouds commonly run containers inside virtual machines."]
+  ],3.8,252,"Virtual machines each carry an operating system; containers share the host kernel");
+};
+VIS.dkimage=function(){
+  var layers=["FROM python","COPY requirements","RUN pip install","COPY your code"];
+  function scene(o){
+    var b=T(20,18,"Dockerfile → layers","s");
+    layers.forEach(function(l,i){
+      var y=128-i*32;
+      if(i<o.n) b+=CL(20,y,220,28,l,(o.cache&&i<o.cache)?"ok":(o.build===i||(o.cache&&i>=o.cache)?"acc":""));
+    });
+    if(o.run){
+      b+=T(300,18,"two running containers share them","s");
+      b+=CL(300,34,150,30,"writable layer 1","acc")+CL(470,34,150,30,"writable layer 2","acc");
+      b+=CL(300,100,320,44,"read-only image layers (one copy)","ok")+AR(375,66,430,98,"")+AR(545,66,490,98,"");
+    }
+    return b+(o.note?T(420,90,o.note,"b","middle"):"");
+  }
+  return FR([
+    [scene({n:1,build:0,note:"start from a base image"}),"Each instruction in a Dockerfile adds a layer on top of the one before."],
+    [scene({n:4,build:3,note:"4 layers = 1 image"}),"The stack of read-only layers is the image."],
+    [scene({n:4,run:true}),"A container adds one thin writable layer. The image is not copied."],
+    [scene({n:4,cache:3,note:"3 reused, 1 rebuilt"}),"Change your code: only that layer and the ones above are rebuilt."],
+    [scene({n:4,run:true}),"Remove a container and its writable layer is gone. Keep data in a volume."]
+  ],3.6,184,"Image layers, build cache and the writable container layer");
+};
+VIS.dkrun=function(){
+  var who=[["docker","you type"],["dockerd","daemon"],["containerd","manages"],["runc","creates"],["your app","a process"]];
+  function scene(i,note){
+    var b="";
+    who.forEach(function(w,k){b+=B(14+k*126,40,108,52,w[0],w[1],k===i?"acc":(k<i?"ok":""));if(k<4) b+=AR(124+k*126,66,138+k*126,66,k<i?"ok":"")});
+    b+=CL(14,128,612,34,"Linux kernel: namespaces, cgroups, layered file system",i>=3?"acc":"");
+    if(i>=3) b+=AR(446,94,446,126,"acc");
+    return b+T(320,188,note,"s","middle");
+  }
+  return FR([
+    [scene(0,"docker run -p 8080:80 nginx"),"The command line only sends your request to the Docker daemon."],
+    [scene(1,"pull the image if it is not here, set up network and storage"),"The daemon gets the image and prepares the network and files."],
+    [scene(2,"unpack layers, supervise the container"),"containerd looks after the container’s life: start, stop, status."],
+    [scene(3,"ask the kernel for an isolated process"),"runc asks the kernel for namespaces and limits, then starts the program."],
+    [scene(4,"it is a normal process, just a fenced one"),"Your app runs directly on the host kernel. There is no second operating system."]
+  ],3.6,214,"What happens on docker run: CLI, daemon, containerd, runc, kernel");
+};
+VIS.dkns=function(){
+  function scene(o){
+    var b='<rect class="nd '+(o.box||"")+'" x="20" y="20" width="270" height="150" rx="8"/>'+T(36,42,"container A","b");
+    b+=T(36,68,o.a1||"","s")+T(36,92,o.a2||"","s")+T(36,116,o.a3||"","s")+T(36,140,o.a4||"","s");
+    b+='<rect class="nd" x="350" y="20" width="270" height="150" rx="8"/>'+T(366,42,"container B","b");
+    b+=T(366,68,o.b1||"","s")+T(366,92,o.b2||"","s")+T(366,116,o.b3||"","s");
+    return b;
+  }
+  return FR([
+    [scene({box:"acc",a1:"processes: only mine, starting at 1",a2:"network: my own address and ports",a3:"files: my own root folder",a4:"name: my own hostname",b1:"processes: only mine, starting at 1",b2:"network: my own address and ports",b3:"files: my own root folder"}),"Namespaces limit what a container can see."],
+    [scene({box:"acc",a1:"memory limit: 512 MB",a2:"CPU limit: 1 core",b1:"memory limit: 2 GB",b2:"CPU limit: 4 cores"}),"cgroups limit how much it can use."],
+    [scene({box:"bad",a1:"memory limit: 512 MB",a2:"asks for more…",a3:"the kernel kills it (OOM)",b1:"keeps running",b2:"unaffected"}),"Go over the memory limit and the kernel kills the process."]
+  ],4,196,"Namespaces isolate what a container sees; cgroups limit what it uses");
+};
+
+VIS.dcpower=function(){
+  function scene(o){
+    var b=B(10,30,90,50,"Grid","utility",o.grid)+B(130,30,100,50,"Switchgear","transformer",o.sw)+B(260,30,90,50,"UPS","batteries",o.ups)+B(380,30,90,50,"PDU","per row",o.pdu)+B(500,30,120,50,"Racks","servers",o.rack)
+      +B(130,128,100,50,"Generator","fuel",o.gen);
+    b+=AR(102,55,128,55,o.g?"acc":"")+AR(232,55,258,55,(o.g||o.d)?"acc":"")+AR(352,55,378,55,"ok")+AR(472,55,498,55,"ok")+AR(180,126,180,82,o.d?"acc":"");
+    return b;
+  }
+  return FR([
+    [scene({grid:"acc",sw:"acc",ups:"ok",rack:"ok",g:true}),"Normally power comes from the grid, through the UPS, to the racks."],
+    [scene({grid:"bad",ups:"acc",rack:"ok"}),"The grid fails. The UPS batteries carry the load without a break."],
+    [scene({grid:"bad",gen:"acc",ups:"acc",rack:"ok"}),"Batteries last only minutes, long enough for generators to start."],
+    [scene({grid:"bad",gen:"ok",sw:"ok",ups:"ok",rack:"ok",d:true}),"Generators take over and can run for as long as there is fuel."],
+    [scene({grid:"ok",sw:"ok",ups:"ok",rack:"ok",g:true}),"The grid returns, the load moves back, and the batteries recharge."]
+  ],3.6,206,"Data center power: grid, UPS batteries and generators");
+};
+VIS.dccool=function(){
+  function scene(o){
+    var b=B(20,60,90,100,"Cooling","units","acc");
+    [200,420].forEach(function(x){b+='<rect class="nd" x="'+x+'" y="52" width="70" height="116" rx="4"/>'+T(x+35,106,"rack","b","middle")+T(x+35,124,"servers","s","middle")});
+    b+='<rect class="nd" x="276" y="52" width="138" height="116" rx="4" style="stroke-dasharray:4 3;fill:none"/>';
+    b+=T(155,44,"cold aisle","s","middle")+T(345,156,"hot aisle","s","middle")+T(556,44,"cold aisle","s","middle");
+    if(o.cold) b+=L("M65 162 L65 188 L556 188","ok")+AR(155,188,155,134,"ok")+AR(556,188,556,134,"ok")+AR(150,110,198,110,"ok")+AR(551,110,492,110,"ok");
+    if(o.hot) b+=AR(272,95,322,95,"bad")+AR(418,95,368,95,"bad");
+    if(o.back) b+=L("M324 95 L366 95","bad")+L("M345 95 L345 16 L65 16","bad")+AR(65,16,65,58,"bad");
+    if(o.note) b+=T(320,214,o.note,"s bad","middle");
+    return b;
+  }
+  return FR([
+    [scene({cold:true}),"Cold air is delivered to the front of the racks: the cold aisle."],
+    [scene({cold:true,hot:true}),"Racks face away from each other, so both blow hot air into one hot aisle."],
+    [scene({hot:true,back:true}),"The hot air returns to the cooling units, which remove the heat."],
+    [scene({cold:true,hot:true,back:true,note:"keep cold and hot air apart"}),"Very dense racks may need liquid cooling: air cannot carry enough heat."]
+  ],3.8,246,"Hot aisle and cold aisle cooling");
+};
+VIS.dcnet=function(){
+  function scene(o){
+    var b="",sp=[170,430],lf=[20,180,340,500];
+    sp.forEach(function(x,i){b+=B(x,14,100,36,o.dead===i?"✕ spine":"Spine","",o.dead===i?"bad":(o.via===i?"acc":""))});
+    lf.forEach(function(x,i){
+      sp.forEach(function(sx,j){var on=(o.path&&(i===0||i===3)&&o.via===j);b+=L("M"+(x+60)+" 100 L"+(sx+50)+" 50",on?"acc":(o.dead===j?"d":""))});
+      b+=B(x,100,120,36,"Leaf (top of rack)","",o.path&&(i===0||i===3)?"acc":"");
+      for(var k=0;k<3;k++) b+=CL(x+4+k*39,152,34,28,"",o.path&&((i===0&&k===0)||(i===3&&k===2))?"ok":"")+L("M"+(x+21+k*39)+" 136 L"+(x+21+k*39)+" 152");
+    });
+    return b+T(320,198,"servers","s","middle");
+  }
+  return FR([
+    [scene({}),"Servers plug into the switch at the top of their rack: a leaf."],
+    [scene({}),"Every leaf connects to every spine."],
+    [scene({path:true,via:0}),"Any server reaches any other in the same few steps: leaf, spine, leaf."],
+    [scene({path:true,via:1}),"Different conversations take different spines, so all links are used."],
+    [scene({path:true,via:1,dead:0}),"A spine fails: less capacity, but everything stays reachable."]
+  ],3.6,230,"Spine and leaf network inside a data center");
+};
+VIS.dcpath=function(){
+  var hop=[["You","phone"],["Provider","network"],["Edge","near you"],["Region","front door"],["Balancer","picks one"],["Server","in a rack"]];
+  function scene(i){
+    var b="";
+    hop.forEach(function(h,k){b+=B(8+k*106,40,92,52,h[0],h[1],k===i?"acc":(k<i?"ok":""));if(k<5) b+=AR(102+k*106,66,112+k*106,66,k<i?"ok":"")});
+    return b;
+  }
+  return FR([
+    [scene(1),"Your request leaves your device and crosses your provider’s network."],
+    [scene(2),"A nearby edge location may answer from cache, and ends the TLS connection."],
+    [scene(3),"Otherwise it travels, often on private fiber, to the region."],
+    [scene(4),"A load balancer picks a healthy server."],
+    [scene(5),"It crosses the leaf and spine switches to one server. The answer returns."]
+  ],3.4,128,"The path of a request from your phone to a server in a data center");
+};
+
 function vis(n){return '<div class="vis" data-vis="'+n+'"></div>'}
 function expandVis(h){return h.replace(/<div class="vis" data-vis="(\w+)"><\/div>/g,function(m,n){return '<div class="vis">'+VIS[n]()+'</div><div class="vctl"></div>'})}
 
@@ -6484,7 +6629,8 @@ var AGROUPS=[
 ];
 var DGROUPS=[
   ["Start here",["sd-approach","sd-pick","sd-terms"]],
-  ["Building blocks",["sd-v-lb","sd-v-cache","sd-v-rate","sd-data","sd-consistency","sd-v-queue","sd-kafka","sd-api","sd-http","sd-security","sd-reliability","sd-arch","sd-eks","sd-micro"]],
+  ["Building blocks",["sd-v-lb","sd-v-cache","sd-v-rate","sd-data","sd-consistency","sd-v-queue","sd-kafka","sd-api","sd-http","sd-security","sd-reliability","sd-arch","sd-micro"]],
+  ["Cloud and infrastructure",["sd-datacenter","sd-docker","sd-eks"]],
   ["Databases",["sd-db-index","sd-db-sql","sd-db-dynamo","sd-db-mongo","sd-db-cassandra","sd-db-redis","sd-db-memcached"]],
   ["Designs",["sd-w-url","sd-w-feed","sd-w-chat","sd-slack","sd-notify","sd-ride","sd-geo","sd-search","sd-video","sd-upload","sd-docs","sd-photos","sd-comments","sd-reviews","sd-ads","sd-w-crawler","sd-w-pay","sd-w-ticket","sd-w-kv"]]
 ];
@@ -6528,6 +6674,8 @@ var GIST={
   "sd-w-chat":["Ticks and offline sync","Save, then forward","Groups and encryption"],
   "sd-slack":["Channel and gateway servers","Send by HTTP, receive by socket","Job queue and sharding"],
   "sd-kafka":["Partitions and offsets","Consumer groups","Copies and delivery"],
+  "sd-datacenter":["Power and cooling","Leaf and spine network","Zones and regions"],
+  "sd-docker":["Containers vs VMs","Image layers","Namespaces and limits"],
   "sd-eks":["Control plane and nodes","Pods and access","Upgrades and failures"],
   "sd-notify":["APNs and FCM","Queues by priority","Clean up dead tokens"],
   "sd-ride":["Drivers in map cells","Offer one at a time","Trip as a state machine"],
@@ -8502,6 +8650,78 @@ sp("sd-arch","Deploy and observability","release safely and see what is happenin
   sayIt("Canary releases with automatic rollback, metrics, logs and traces, and alerts tied to an SLO.")
 ]),
 
+sp("sd-datacenter","How data centers work","power, cooling, network and racks","dcnet",
+  "A data center is a building made to keep computers powered, cool, connected and secure, all the time. The cloud is other people’s data centers.",[
+  ["Animation: power that never stops",vis("dcpower")],
+  ["Animation: cooling",vis("dccool")],
+  ["Animation: the network inside",vis("dcnet")],
+  ["Animation: your request’s path",vis("dcpath")],
+  ["Spare capacity",
+    table(["Written","Means","Survives"],[
+      ["<b>N</b>","exactly what is needed","no failure"],
+      ["<b>N+1</b>","one spare","one failure"],
+      ["<b>2N</b>","a full second set","the loss of a whole set"]
+    ])+'<p>The Uptime Institute rates facilities from <b>Tier I</b> (one path, no spares) to <b>Tier IV</b> (fault tolerant).</p>'],
+  ["Efficiency",
+    ul(["<b>PUE</b> = all the power the building uses ÷ the power the computers use.",
+        "1.0 would be perfect. At 1.5, every watt of computing costs half a watt more for cooling and losses."])],
+  ["Where the cloud fits",
+    ul(["An <b>availability zone</b> is one or more data centers with their own power and network.",
+        "A <b>region</b> has several zones, far enough apart not to fail together, close enough to copy data quickly.",
+        "How to survive losing one: see <a href='#sd-reliability'>Reliability</a>."])],
+  ["Distance costs time",
+    table(["Between","Round trip, roughly"],[
+      ["servers in one data center","under 1 ms"],
+      ["zones in a region","about 1 to 2 ms"],
+      ["across a continent","tens of ms"],
+      ["across the world","200 ms or more"]
+    ])],
+  sayIt("Redundant power and cooling, racks with a top-of-rack switch in a leaf and spine network, and several buildings grouped into zones and regions so one failure does not take everything.")
+]),
+
+sp("sd-docker","Docker and virtual machines","containers, images and when to use which","dkvm",
+  "Docker packs an app with what it needs into an image, and runs it as an isolated process. It does not replace virtual machines; the two are often used together.",[
+  ["Animation: VM or container",vis("dkvm")],
+  ["Animation: images and layers",vis("dkimage")],
+  ["Animation: what docker run does",vis("dkrun")],
+  ["Animation: the isolation",vis("dkns")],
+  ["Is Docker better than a VM?",
+    table(["","Virtual machine","Container"],[
+      ["Carries","a whole operating system","the app and its libraries"],
+      ["Size","gigabytes","often tens or hundreds of MB"],
+      ["Starts in","tens of seconds or more","often under a second"],
+      ["Isolation","stronger: separate kernels","weaker: shared kernel"],
+      ["Other operating systems","yes","needs a matching kernel"],
+      ["Per machine","fewer","many more"]
+    ])],
+  ["Choose",
+    ul(["<b>Containers</b> to ship and scale your own services the same way everywhere.",
+        "<b>VMs</b> to run a different operating system, or code you do not trust.",
+        "<b>Both</b>: containers inside VMs is the normal cloud setup.",
+        "On a Mac or Windows, Docker Desktop runs Linux containers inside a small VM."])],
+  ["A good Dockerfile",
+    codeBlk(["FROM python:3.13-slim",
+      "WORKDIR /app",
+      "COPY requirements.txt .",
+      "RUN pip install --no-cache-dir -r requirements.txt",
+      "COPY . .",
+      "USER nobody",
+      "CMD [\"python\", \"app.py\"]"])
+    +ul(["Dependencies before code, so the cache is reused.",
+        "A small base image, and a <code>.dockerignore</code> file.",
+        "Not root, and never a password or key inside the image."])],
+  ["Try it",
+    codeBlk(["docker build -t web .",
+      "docker run -d --name web -p 8080:8000 web",
+      "",
+      "docker ps",
+      "docker logs web",
+      "docker exec -it web sh",
+      "",
+      "docker stop web && docker rm web"])
+    +'<p>Many containers across many machines: see <a href="#sd-eks">Kubernetes and EKS</a>.</p>'],
+  sayIt("A container is an isolated process using namespaces and cgroups, started from a layered image. It is lighter than a VM but shares the kernel, so for strong isolation I still use VMs.")
+]),
 sp("sd-eks","Kubernetes and EKS","how Amazon runs your containers","eksdeploy",
   "Kubernetes keeps the containers you asked for running. EKS is Kubernetes where AWS runs the control plane and you run your apps.",[
   ["Animation: from kubectl to running pods",vis("eksdeploy")],
@@ -10958,6 +11178,11 @@ rel:[
 ["Single point of failure","One part whose loss stops everything.",{aka:"SPOF",p:"sd-reliability"}],
 ["Failover","Switching to a standby when the main one fails.",{p:"sd-reliability",v:"region"}],
 ["Availability zone","A separate data center site inside a region, with its own power and network.",{aka:"AZ",p:"sd-reliability",v:"fault"}],
+["Region","A geographic area with several availability zones.",{p:"sd-datacenter"}],
+["Leaf and spine","A data center network where every rack switch connects to every core switch.",{aka:"Clos fabric",p:"sd-datacenter",v:"dcnet"}],
+["PUE","Power usage effectiveness: total building power divided by computer power.",{p:"sd-datacenter"}],
+["UPS","Batteries that carry the load until generators start.",{aka:"uninterruptible power supply",p:"sd-datacenter",v:"dcpower"}],
+["N+1 and 2N","Redundancy: one spare unit, or a complete second set.",{p:"sd-datacenter"}],
 ["Multi-region","Running in more than one part of the world.",{p:"sd-reliability",v:"region"}],
 ["Active-active","Two or more sites all serving traffic at once.",{p:"sd-reliability",see:"Active-passive"}],
 ["Active-passive","One site serves while another waits to take over.",{aka:"warm standby",p:"sd-reliability",see:"Active-active"}],
@@ -10983,7 +11208,11 @@ arch:[
 ["Polyglot programming","Different parts of a system written in different languages, each chosen for its job.",{see:"Polyglot persistence"}],
 ["Serverless","You supply code; the provider runs and scales it and bills by use.",{aka:"functions as a service",p:"sd-pick",v:"coldstart"}],
 ["Cold start","The extra delay when a new instance must start before it can answer.",{v:"coldstart"}],
-["Container","An app packaged with what it needs, so it runs the same anywhere.",{p:"sd-arch"}],
+["Container","An app packaged with what it needs, so it runs the same anywhere.",{p:"sd-docker",v:"dkvm"}],
+["Virtual machine","A computer made of software, with its own operating system, running on a real one.",{aka:"VM",p:"sd-docker",v:"dkvm"}],
+["Hypervisor","The layer that creates virtual machines and shares the hardware among them.",{p:"sd-docker",v:"dkvm"}],
+["Container image","The read-only package of files a container starts from, built in layers.",{aka:"image layers",p:"sd-docker",v:"dkimage"}],
+["Namespace and cgroup","Linux features: one limits what a process sees, the other how much it uses.",{p:"sd-docker",v:"dkns"}],
 ["Kubernetes","Runs containers across machines, restarts failed ones and scales them.",{aka:"K8s",p:"sd-eks",v:"eks"}],
 ["Pod","The smallest thing Kubernetes runs: one or more containers sharing a network address.",{p:"sd-eks",v:"eksdeploy"}],
 ["Control plane","The part that decides what should run where; the nodes do the running.",{p:"sd-eks",v:"eksdeploy"}],
@@ -11336,6 +11565,10 @@ var LABINFO={
   kfk:["Partitions, consumers and crashes","Send events, add or crash consumers, and see lag, repeats and losses."],
   xkafka:["Inside Kafka","Open a broker, a consumer group and the controllers."],
   xeks:["Inside EKS","What AWS runs, what you run, and what is on a node."],
+  dcpow:["Spare power","Set the load and how many spares there are, then fail units."],
+  xdc:["Inside a data center","Open the power chain, the network and a rack."],
+  dkbuild:["The build cache","Change your code or a dependency and see which layers are rebuilt with each Dockerfile order."],
+  xdocker:["Inside Docker","The daemon, the runtime and what makes up a container."],
   rate:["Inside a rate limiter","Start with the whole path, then open the gateway, the rules, the algorithms, the counter store or the 429 reply. Each level steps through what happens and lists the metrics to watch."],
   ratelab:["Rate limiter lab: six algorithms","Send single requests, a burst of 10 or a burst that straddles a window edge, and watch six algorithms decide on the same traffic. Compare what each accepts, refuses and lets through in any second."],
   lru:["LRU cache","Click keys to access them and watch what gets evicted. The table runs the same sequence through FIFO and LFU."],
@@ -11388,13 +11621,13 @@ var LABINFO={
   dct:["Compress a block","An 8 by 8 block goes through a real DCT and quantization. Pick a pattern, move the quality slider, and watch how many numbers survive and how close the result is."],
   queens:["N-Queens backtracking","Place queens row by row; when a row has no safe column, undo the last choice. Raise N to see how fast the work grows."]
 };
-var LAB_AT={"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
+var LAB_AT={"sd-datacenter":["dcpow","xdc"],"sd-docker":["dkbuild","xdocker"],"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
   "sd-consistency":["quorum","raft"],"sd-v-queue":["pc"],"sd-reliability":["breaker","retry"],"sd-w-crawler":["bloom"],"sd-w-kv":["ring","quorum"],
   "sd-video":["stream","abrsim","codec","gop","dct"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"],"sd-ride":["ride","dispatch"],"sd-notify":["push","pushlab"],"sd-comments":["comments","ranklab","pagelab"],"sd-reviews":["reviews","ratinglab","fakelab"],"sd-ads":["ads","auction","pacing"],
   "sd-l-lru":["lru","lfu"],"sd-l-concurrency":["race","deadlock"],"sd-conpar":["race","deadlock"],"sd-ds-heap":["heap","topk"],"sd-ds-graph":["grid","topo"],"sd-ds-hash":["hashmap","bloom"],
   "sd-al-sort":["sort"],"sd-al-bsearch":["bsearch"],"sd-al-twoptr":["window"],"sd-al-dp":["dp"],"sd-al-dijkstra":["dijkstra"],"sd-al-backtrack":["queens"],
   "sd-al-mono":["mono"],"sd-al-mst":["mst"]};
-var DRL={xchat:1,xslack:1,xkafka:1,xeks:1,xdrive:1,xdocs:1,xphotos:1,xmysql:1,xoracle:1,xdynamo:1,xmongo:1,xcass:1,xredis:1,xmemc:1,codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
+var DRL={xdc:1,xdocker:1,xchat:1,xslack:1,xkafka:1,xeks:1,xdrive:1,xdocs:1,xphotos:1,xmysql:1,xoracle:1,xdynamo:1,xmongo:1,xcass:1,xredis:1,xmemc:1,codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
 function labBlock(n,pre){return [(DRL[n]?"Explore: ":(pre||""))+LABINFO[n][0],'<p>'+LABINFO[n][1]+'</p>'+lab(n)]}
 /* The same lab used to sit on several pages. Each lab lives on one page; the others point to it. */
 var LAB_ALSO={"sd-w-kv":{ring:"sd-data",quorum:"sd-consistency"},"sd-l-lru":{lru:"sd-v-cache",lfu:"sd-v-cache"},"sd-w-crawler":{bloom:"sd-ds-hash"},
@@ -18230,6 +18463,187 @@ LABS.kfk=function(el){
     else if(a==="stop"){if(!st.cons.length) st.msg="No consumer left.";else{var c=st.cons.pop();st.msg="Consumer "+c+" saved its place and left. Nothing is repeated or lost."}}
     else if(a==="crash") crash();
     else if(a==="reset"){var np=st.np;reset(np);st.msg="Reset."}
+    else return;
+    draw();
+  });
+  draw();
+};
+DRILL.xdocker={crumb:"Docker",h:196,label:"Inside Docker",summary:"One program takes your commands, others run the containers. Click Daemon or Container to open it.",
+  nodes:[
+    dbN("cli",0,0,"docker CLI","commands","Sends your request to the daemon over an API."),
+    dbN("d",1,0,"Daemon","dockerd","Builds images, manages networks and volumes, and asks containerd to run containers.","acc","daemon"),
+    dbN("ctd",2,0,"containerd","lifecycle","Starts, stops and watches containers."),
+    dbN("runc",3,0,"runc","creates","The low-level tool that sets up the isolation and starts the process."),
+    dbN("c",4,0,"Container","a process","Your program, fenced in.","acc","box"),
+    dbN("reg",0,1,"Registry","images","Where images are pushed and pulled, such as Docker Hub or Amazon ECR."),
+    dbN("img",1,1,"Image store","layers","Layers already on this machine."),
+    dbN("vol",4,1,"Volume","kept data","Storage that outlives the container.")
+  ],
+  edges:dbEdges("cli-d d-ctd ctd-runc runc-c reg-img img-d vol-c"),
+  steps:dbSteps([["cli d","docker run is sent to the daemon."],["reg img d","Missing layers are pulled."],["d ctd","containerd is asked to run it."],["ctd runc","runc sets up the isolation."],["runc c","The process starts."],["vol c","Its volume is attached, if it has one."]]),
+  metrics:[["Restart count","Crashing containers","Zero","Rising"],["Memory vs limit","Risk of being killed","Some headroom","Close to the limit"],["CPU throttling","Held back by the CPU limit","Rare","Frequent: raise the limit or use less"],["Image size","Pull and start time","Small","Hundreds of MB more than needed"],["Disk used by images","Room on the host","Cleaned regularly","Filling up"]],
+  fail:"A container that exits can be restarted by a restart policy or by Kubernetes. Anything written inside it, outside a volume, is lost when it is removed.",
+  parts:{
+    daemon:{name:"Daemon",h:196,label:"What the Docker daemon manages",summary:"It is the part you talk to.",
+      nodes:[
+        dbN("api",0,0,"API","requests","The CLI and other tools call it."),
+        dbN("build",1,0,"Builder","Dockerfile","Turns instructions into layers, reusing cached ones.","acc"),
+        dbN("store",2,0,"Image store","layers","Shared by all containers on the host."),
+        dbN("net",0,1,"Networking","bridge, ports","Gives containers addresses and publishes ports."),
+        dbN("vols",1,1,"Volumes","data","Creates and attaches storage.")
+      ],
+      edges:dbEdges("api-build build-store api-net api-vols"),
+      steps:dbSteps([["api build","docker build sends the files and the Dockerfile."],["build store","Each step becomes a layer."],["api net","docker run sets up networking."],["api vols","And attaches volumes."]])
+    },
+    box:{name:"Container",h:196,label:"What makes up a container",summary:"Ordinary Linux features, combined.",
+      nodes:[
+        dbN("ns",0,0,"Namespaces","what it sees","Separate processes, network, files, users and hostname.","acc"),
+        dbN("proc",1,0,"Process","your app","The thing that actually runs.","acc"),
+        dbN("cg",2,0,"cgroups","how much","Limits on memory, CPU and more."),
+        dbN("fs",0,1,"Image layers","read only","The files from the image."),
+        dbN("rw",1,1,"Writable layer","per container","Changes go here and vanish with the container."),
+        dbN("sec",2,1,"Security","less power","Dropped capabilities, system call filters, and not running as root.")
+      ],
+      edges:dbEdges("ns-proc cg-proc fs-rw rw-proc sec-proc"),
+      steps:dbSteps([["fs rw","The files are stacked, with a writable layer on top."],["ns proc","The process gets its own view."],["cg proc","Limits are applied."],["sec proc","Its powers are cut down."]])
+    }
+  }
+};
+DRILL.xdc={crumb:"Data center",h:196,label:"Inside a data center",summary:"A building that supplies power, cooling and network to racks of computers. Click Power, Network or Rack to open it.",
+  nodes:[
+    dbN("power",0,0,"Power","never stops","Grid, batteries and generators.","acc","power"),
+    dbN("rack",1,0,"Rack","servers","A frame holding servers and a switch.","acc","rack"),
+    dbN("net",2,0,"Network","switches","Connects servers to each other and to the world.","acc","net"),
+    dbN("out",3,0,"Fiber out","providers","Links from several network providers, entering by different routes."),
+    dbN("cool",1,1,"Cooling","removes heat","Nearly all the power used by servers comes out as heat."),
+    dbN("sec",2,1,"Security","who gets in","Fences, badges, cameras, and records of every visit."),
+    dbN("ops",3,1,"Operations","watch, fix","Staff and software that watch temperatures, power and failed parts.")
+  ],
+  edges:dbEdges("power-rack rack-net net-out cool-rack"),
+  steps:dbSteps([["power rack","Power reaches the racks."],["cool rack","Cooling carries away the heat."],["rack net","Servers talk through the switches."],["net out","Traffic leaves over fiber."]]),
+  metrics:[["PUE","Total power ÷ computer power","Close to 1","Rising: cooling or losses are growing"],["Inlet temperature","Air going into servers","Inside the allowed range","Above range"],["Power per rack","Room before the breaker","Under the limit, with spare","Near the limit"],["UPS battery health","Can it bridge to the generator","Tested and healthy","Failed test"],["Link utilisation","Network headroom","Well under full","Near full: queues and drops"]],
+  fail:"A whole building can still fail: fire, flood or a bad power event. That is why services run in more than one availability zone.",
+  parts:{
+    power:{name:"Power",h:196,label:"The power chain",summary:"Each stage has spares, so one failure does not stop the servers.",
+      nodes:[
+        dbN("grid",0,0,"Grid","utility","Power from the electricity company, often from more than one feed."),
+        dbN("sw",1,0,"Switchgear","transformer","Lowers the voltage and switches between sources."),
+        dbN("ups",2,0,"UPS","batteries","Carries the load for the first minutes and smooths dips.","acc"),
+        dbN("pdu",3,0,"PDU","distribution","Splits power to rows and racks."),
+        dbN("srv",4,0,"Server PSU","often two","Many servers have two power supplies, fed from two paths."),
+        dbN("gen",1,1,"Generator","fuel","Runs for long outages.")
+      ],
+      edges:dbEdges("grid-sw sw-ups ups-pdu pdu-srv gen-sw"),
+      steps:dbSteps([["grid sw ups","Normal supply."],["ups pdu srv","Power flows through the UPS to the servers."],["gen sw","If the grid fails, generators feed the same path."]])
+    },
+    net:{name:"Network",h:196,label:"The network inside",summary:"A leaf and spine fabric: every leaf connects to every spine.",
+      nodes:[
+        dbN("srv",0,0,"Server","network card","Plugs into the switch in its own rack."),
+        dbN("leaf",1,0,"Leaf switch","top of rack","Connects one rack’s servers."),
+        dbN("spine",2,0,"Spine","several","Connect the leaves to each other.","acc"),
+        dbN("border",3,0,"Border","routers","The way out of the building."),
+        dbN("wan",4,0,"Internet","and backbone","Public providers and private fiber."),
+        dbN("lb",2,1,"Balancers","spread load","Send incoming requests to healthy servers.")
+      ],
+      edges:dbEdges("srv-leaf leaf-spine spine-border border-wan spine-lb"),
+      steps:dbSteps([["srv leaf","Out of the server."],["leaf spine","Up to a spine."],["spine border","Towards the outside."],["border wan","And away."]]),
+      facts:["Rack uplinks usually carry less than the servers could send at once. That ratio is called oversubscription."]
+    },
+    rack:{name:"Rack",h:196,label:"Inside one rack",summary:"A rack is a shared point of failure: one switch or power strip can take out everything in it.",
+      nodes:[
+        dbN("tor",0,0,"Switch","top of rack","All the rack’s servers connect here."),
+        dbN("srv",1,0,"Servers","dozens","The computers. Often virtual machines run on them.","acc"),
+        dbN("pdu",2,0,"Power strip","rack PDU","Feeds the servers, often two of them."),
+        dbN("bmc",0,1,"Remote control","BMC","A small separate computer to power cycle and inspect a server."),
+        dbN("disk",1,1,"Disks","SSD, HDD","Fail often enough that data is always copied elsewhere.")
+      ],
+      edges:dbEdges("tor-srv pdu-srv bmc-srv srv-disk"),
+      steps:dbSteps([["pdu srv","Servers are powered."],["tor srv","They are on the network."],["bmc srv","They can be managed remotely."],["srv disk","They store data, with copies elsewhere."]])
+    }
+  }
+};
+LABS.xdocker=function(el){lxDrill(el,DRILL.xdocker)};
+LABS.xdc=function(el){lxDrill(el,DRILL.xdc)};
+LABS.dkbuild=function(el){
+  var ORDER={
+    good:[["FROM python","base",20],["COPY requirements.txt","deps",1],["RUN pip install","none",60],["COPY . .","code",2]],
+    bad:[["FROM python","base",20],["COPY . .","any",2],["RUN pip install","none",60]]
+  };
+  var st={order:"bad",cache:null,ch:{code:false,deps:false,base:false},msg:"Build once, change something, and build again."};
+  el.innerHTML='<div class="lbtns" role="group" aria-label="Dockerfile order"><span class="lk">Dockerfile</span><button type="button" data-o2="bad">copy everything, then install</button><button type="button" data-o2="good">install first, code last</button></div>'
+    +'<div class="lbtns"><button type="button" data-a="code">Edit your code</button><button type="button" data-a="deps">Add a dependency</button><button type="button" data-a="base">New base image</button></div>'
+    +'<div class="lbtns"><button type="button" data-a="build">docker build</button><button type="button" data-a="reset">Clear the cache</button></div>'
+    +'<div class="lview"></div><p class="lmsg" aria-live="polite"></p><p class="lk lnote"></p>';
+  function touched(kind){
+    var c=st.ch;
+    if(kind==="base") return c.base;
+    if(kind==="deps") return c.deps;
+    if(kind==="code") return c.code||c.deps;
+    if(kind==="any") return c.code||c.deps;
+    return false;
+  }
+  function plan(){
+    var broken=false;
+    return ORDER[st.order].map(function(s){
+      if(st.cache!==st.order||touched(s[1])) broken=true;
+      return {t:s[0],sec:s[2],run:broken};
+    });
+  }
+  function draw(built){
+    var p=built||plan(),s="",total=0,n=0;
+    p.forEach(function(x,i){
+      var y=6+(p.length-1-i)*38;
+      s+=CL(6,y,232,32,x.t,x.run?"acc":"ok")+T(250,y+21,x.run?(built?"ran, ":"will run, ")+x.sec+" s":"cached",x.run?"s":"s ok");
+      if(x.run){total+=x.sec;n++}
+    });
+    el.querySelector(".lview").innerHTML='<svg viewBox="0 0 400 '+(p.length*38+10)+'" style="max-width:520px" role="img" aria-label="Layers of the image and which will be rebuilt">'+s+'</svg>';
+    var changes=Object.keys(st.ch).filter(function(k){return st.ch[k]}).map(function(k){return {code:"your code",deps:"a dependency",base:"the base image"}[k]});
+    el.querySelector(".lmsg").textContent=st.msg;
+    el.querySelector(".lnote").innerHTML=(built?"This build ran":"The next build will run")+" <b>"+n+"</b> of "+p.length+" layers, about <b>"+total+" s</b>."
+      +(changes.length?" Changed since the last build: "+changes.join(", ")+".":"")+"<br>The bottom layer is built first. Times are made up to compare the two orders.";
+    lxPress(el,"[data-o2]",el.querySelector('[data-o2="'+st.order+'"]'));
+  }
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b) return;
+    if(b.hasAttribute("data-o2")){st.order=b.getAttribute("data-o2");st.cache=null;st.ch={code:false,deps:false,base:false};st.msg="New order, so nothing is cached yet.";draw();return}
+    var a=b.getAttribute("data-a");
+    if(a==="build"){
+      var p=plan(),ran=p.filter(function(x){return x.run}).length;
+      var slow=p.some(function(x){return x.run&&x.t==="RUN pip install"});
+      st.msg=!ran?"Nothing changed: every layer came from the cache.":slow?"The dependencies were installed again.":"The slow install was reused from the cache.";
+      st.cache=st.order;st.ch={code:false,deps:false,base:false};draw(p);return;
+    }
+    if(a==="reset"){st.cache=null;st.ch={code:false,deps:false,base:false};st.msg="Cache cleared.";draw();return}
+    if(!st.ch.hasOwnProperty(a)) return;
+    st.ch[a]=true;st.msg="Changed. A changed layer forces every layer above it to rebuild.";draw();
+  });
+  draw();
+};
+LABS.dcpow=function(el){
+  var st={load:300,mode:"n1",dead:0};
+  var MODE={n:["N: just enough",0],n1:["N+1: one spare",1],n2:["2N: two of everything",2]};
+  el.innerHTML=lxRange("load","Server load (kW)",100,600,50,300)
+    +'<div class="lbtns" role="group" aria-label="Redundancy"><span class="lk">UPS units of 100 kW</span>'+Object.keys(MODE).map(function(k){return '<button type="button" data-m="'+k+'">'+MODE[k][0]+'</button>'}).join("")+'</div>'
+    +'<div class="lbtns"><button type="button" data-a="fail">Fail a unit</button><button type="button" data-a="fix">Repair all</button></div>'
+    +'<div class="lview"></div><p class="lmsg" aria-live="polite"></p><p class="lk lnote"></p>';
+  function need(){return Math.ceil(st.load/100)}
+  function units(){return st.mode==="n"?need():st.mode==="n1"?need()+1:need()*2}
+  function draw(){
+    var n=units(),alive=n-st.dead,cap=alive*100,ok=cap>=st.load,s="",i;
+    var cols=6,rows=Math.ceil(n/cols);
+    for(i=0;i<n;i++) s+=CL(4+(i%cols)*66,6+Math.floor(i/cols)*40,60,32,i<st.dead?"✕":"UPS",i<st.dead?"bad":"ok");
+    el.querySelector(".lview").innerHTML='<svg viewBox="0 0 400 '+(rows*40+8)+'" style="max-width:520px" role="img" aria-label="UPS units, working and failed">'+s+'</svg>';
+    el.querySelector(".lmsg").textContent=!ok?"Not enough power: some servers must be switched off.":st.dead===0?"All units healthy.":(cap-st.load<100?"Still powered, but one more failure would drop servers.":"Still powered, with room for another failure.");
+    el.querySelector(".lnote").innerHTML="Needed: <b>"+need()+"</b> · installed: <b>"+n+"</b> · working: <b>"+alive+"</b> · capacity <b>"+cap+" kW</b> for a <b>"+st.load+" kW</b> load"
+      +"<br>A simplified model. Real 2N designs also keep two separate power paths.";
+    lxPress(el,"[data-m]",el.querySelector('[data-m="'+st.mode+'"]'));
+  }
+  lxBind(el,st,function(){st.dead=0;draw()});
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b) return;
+    if(b.hasAttribute("data-m")){st.mode=b.getAttribute("data-m");st.dead=0}
+    else if(b.getAttribute("data-a")==="fail"){if(st.dead<units()) st.dead++}
+    else if(b.getAttribute("data-a")==="fix") st.dead=0;
     else return;
     draw();
   });
