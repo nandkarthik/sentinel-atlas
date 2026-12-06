@@ -6845,6 +6845,80 @@ VIS.shroute=function(){
   ],4.4,204,"A delivery route before and after planning the stop order");
 };
 
+/* ---- AWS messaging ---- */
+VIS.awqueue=function(){
+  function scene(o){
+    var b=B(20,66,100,44,"Producer","")+'<rect class="nd" x="230" y="44" width="180" height="90" rx="8"/>'+T(320,62,"SQS queue","s","middle")
+      +B(520,66,100,44,"Consumer",o.note||"",o.c)+B(230,162,180,36,"Dead-letter queue","",o.dlq?"acc":"");
+    if(o.send) b+=AR(122,88,228,88,"acc");
+    if(o.get) b+=AR(412,88,518,88,o.crash?"d":"acc");
+    if(o.del) b+=AR(518,100,412,100,"ok");
+    if(o.msg) b+=CL(o.msg[0],74,52,40,o.msg[1],o.msg[2]);
+    if(o.hid) b+=T(320,128,o.hid,"s acc","middle");
+    if(o.dlq) b+=AR(320,136,320,160,"acc");
+    return b;
+  }
+  return FR([
+    [scene({send:true,msg:[254,"M","acc"]}),"A producer sends a message. The queue stores it until a consumer asks."],
+    [scene({get:true,c:"acc",note:"working",msg:[254,"M","d"],hid:"hidden for 30 s"}),"A consumer receives it. The message is hidden, not removed."],
+    [scene({get:true,crash:true,c:"bad",note:"✕ crashed",msg:[254,"M","d"],hid:"no delete: timeout"}),"If the consumer dies, nothing is deleted. The timeout runs out."],
+    [scene({get:true,del:true,c:"ok",note:"done",hid:"deleted: done"}),"The message becomes visible again, another consumer finishes and deletes it."],
+    [scene({dlq:true,msg:[254,"M×4","bad"],hid:"failed 4 times"}),"A message that keeps failing moves to a dead-letter queue after a set number of receives."]
+  ],4,230,"An SQS message: send, receive, hidden, deleted, or sent to a dead-letter queue");
+};
+VIS.awfan=function(){
+  var T3=[["Billing queue","SQS","paid"],["Email queue","SQS","all"],["Analytics","Lambda","all"]];
+  function scene(o){
+    var b=B(20,84,100,44,"Publisher","")+B(180,84,120,44,"SNS topic","orders","acc");
+    if(o.pub) b+=AR(122,106,178,106,"acc");
+    T3.forEach(function(t,i){
+      var y=20+i*70,ok=!(o.filter&&i>0&&o.drop);
+      b+=B(440,y,180,46,t[0],t[1]+(o.filter?(i===0?" · only type = paid":" · all orders"):""),o.copy?(o.drop&&i<0?"":"ok"):"");
+      if(o.copy) b+=AR(302,106,438,y+23,(o.filter&&i===0&&!o.paid)?"d":"acc");
+    });
+    return b;
+  }
+  return FR([
+    [scene({pub:true}),"A publisher sends one message to a topic. It does not know who is listening."],
+    [scene({pub:true,copy:true}),"Every subscriber gets its own copy: fan-out."],
+    [scene({pub:true,copy:true,filter:true,paid:true}),"A filter policy lets a subscriber take only what it wants, here only paid orders."],
+    [scene({pub:true,copy:true,filter:true}),"An unpaid order skips the billing queue. Each queue keeps its own backlog."]
+  ],4,232,"SNS fan-out to several subscribers with a filter");
+};
+VIS.awbus=function(){
+  function scene(o){
+    var b=B(20,26,110,40,"Your app","",o.s1)+B(20,150,110,40,"AWS service","e.g. S3 upload",o.s2)+B(180,84,110,60,"Event bus","",o.bus);
+    if(o.in){b+=AR(132,48,178,100,"acc")+AR(132,170,178,130,"acc")}
+    [["Rule: orders","type = order",22,"Lambda"],["Rule: uploads","source = s3",90,"SQS queue"],["Rule: everything","any event",158,"Archive"]].forEach(function(r,i){
+      var hit=o.hit.indexOf(i)>=0;
+      b+=B(350,r[2],130,44,r[0],r[1],hit?"acc":"")+B(530,r[2],100,44,r[3],"",hit?"ok":"");
+      if(o.hit.length||o.rules) b+=AR(292,114,348,r[2]+22,hit?"acc":"d");
+      if(hit) b+=AR(482,r[2]+22,528,r[2]+22,"ok");
+    });
+    if(o.replay) b+=L("M580 204 L580 224 L235 224 L235 146","acc")+T(410,218,"replay","s acc","middle");
+    return b;
+  }
+  return FR([
+    [scene({in:true,s1:"acc",s2:"acc",hit:[]}),"Events arrive on a bus, from your app, AWS services and partners."],
+    [scene({rules:true,bus:"acc",hit:[0]}),"Each rule has a pattern that looks inside the event. This one matches orders."],
+    [scene({rules:true,bus:"acc",hit:[0,2]}),"One event can match several rules, so it can reach several targets."],
+    [scene({rules:true,bus:"acc",hit:[2],replay:true}),"An archive keeps events, and a replay can send them through the rules again."]
+  ],4,252,"EventBridge: an event bus, rules with patterns and targets");
+};
+VIS.awstream=function(){
+  function lane(i,cells,hl,nolab){
+    var y=24+i*62,b=nolab?"":T(176,y+23,"shard "+(i+1),"s","end");
+    cells.forEach(function(c,k){b+=CL(190+k*40,y,36,34,c,hl&&hl[k]?hl[k]:"")});
+    return b;
+  }
+  return FR([
+    [B(20,86,100,44,"Producer","")+AR(122,100,188,50,"acc")+AR(122,108,188,110,"acc")+AR(122,116,188,170,"acc")+lane(0,["a1","a2"],0,1)+lane(1,["b1"],0,1)+lane(2,["c1","c2","c3"],0,1)+T(20,150,"key picks the shard","s"),"The producer gives each record a key. The key decides the shard."],
+    [lane(0,["a1","a2","a3","a4"])+lane(1,["b1","b2"])+lane(2,["c1","c2","c3","c4","c5"])+T(400,50,"order is kept","s ok")+T(400,66,"inside one shard","s ok"),"Inside a shard, records are in order. Across shards there is no order."],
+    [lane(0,["a1","a2","a3","a4"],["ok","ok","acc"])+lane(1,["b1","b2"],["ok","acc"])+lane(2,["c1","c2","c3","c4","c5"],["ok","ok","ok","ok","acc"])+B(470,26,150,46,"Reader A","at a3","acc")+B(470,112,150,46,"Reader B","at a2, slower","")+T(470,190,"nothing is removed","s ok"),"Readers each keep their own position. Reading does not remove anything."],
+    [lane(0,["a1","a2"])+lane(1,["b1"])+lane(2,["c1","c2","c3"])+B(470,26,150,46,"+ shards","more throughput","acc")+T(470,110,"each shard: 1 MB/s in,","s")+T(470,126,"2 MB/s out","s"),"For more throughput add shards. Each carries a fixed amount."]
+  ],4.2,230,"Kinesis: records spread over shards and read by independent readers");
+};
+
 function vis(n){return '<div class="vis" data-vis="'+n+'"></div>'}
 function expandVis(h){return h.replace(/<div class="vis" data-vis="(\w+)"><\/div>/g,function(m,n){return '<div class="vis">'+VIS[n]()+'</div><div class="vctl"></div>'})}
 
@@ -7399,6 +7473,7 @@ var DGROUPS=[
   ["Start here",["sd-approach","sd-pick","sd-latency","sd-terms"]],
   ["Building blocks",["sd-v-lb","sd-v-cache","sd-v-rate","sd-data","sd-consistency","sd-saga","sd-v-queue","sd-kafka","sd-api","sd-http","sd-security","sd-reliability","sd-arch","sd-micro"]],
   ["Data and analytics",["sd-bigdata","sd-bigfast","sd-spark","sd-flink"]],
+  ["AWS services",["sd-aws-msg"]],
   ["Cloud and infrastructure",["sd-datacenter","sd-docker","sd-eks","sd-cloudauth"]],
   ["Databases",["sd-db-index","sd-db-sql","sd-db-dynamo","sd-db-mongo","sd-db-cassandra","sd-db-redis","sd-db-memcached"]],
   ["Designs",["sd-w-url","sd-w-feed","sd-w-chat","sd-slack","sd-zoom","sd-notify","sd-ride","sd-delivery","sd-ship","sd-geo","sd-search","sd-video","sd-upload","sd-docs","sd-photos","sd-comments","sd-reviews","sd-ads","sd-w-crawler","sd-w-pay","sd-w-ticket","sd-w-kv"]]
@@ -7423,6 +7498,7 @@ var GIST={
   "sd-flink":["Event time and watermarks","Keyed state","Checkpoints for recovery"],
   "sd-delivery":["Order state machine","Time the courier","Stock is a guess"],
   "sd-ship":["Hubs and sorting","Scans are events","Plan the last mile"],
+  "sd-aws-msg":["SQS: one consumer each","SNS: a copy for everyone","EventBridge routes, Kinesis replays"],
   "sd-latency":["Cache under 1 ms","Database a few ms","Across the world 200 ms"],
   "sd-approach":["Clarify, estimate, define, draw, go deep","Questions to ask first","Numbers worth knowing"],
   "sd-pick":["Which database, queue and compute","L7, L4, DNS, CDN or gateway","Add a box only when needed"],
@@ -9618,6 +9694,55 @@ sp("sd-flink","How Flink works","streaming, windows, watermarks and checkpoints"
   sayIt("Flink keeps keyed state, uses event time with watermarks to close windows, and takes checkpoints so that after a failure it restores state and replays the source: each event affects state exactly once.")
 ]),
 
+sp("sd-aws-msg","SQS, SNS, EventBridge, Kinesis","AWS messaging, and which to use","awqueue",
+  "AWS has four ways to pass messages between parts of a system. They differ in who gets a message, what happens after it is read, and whether you can replay it.",[
+  ["Animation: SQS, a queue",vis("awqueue")],
+  ["Animation: SNS, fan-out",vis("awfan")],
+  ["Animation: EventBridge, rules",vis("awbus")],
+  ["Animation: Kinesis, a stream",vis("awstream")],
+  ["Which one",
+    table(["","Is","Each message goes to","After reading"],[
+      ["<b>SQS</b>","a queue","one consumer","deleted"],
+      ["<b>SNS</b>","a topic","every subscriber","not kept"],
+      ["<b>EventBridge</b>","an event bus with rules","the targets whose rule matches","not kept; can be archived and replayed"],
+      ["<b>Kinesis</b>","an ordered stream in shards","any number of readers","kept 24 h, up to 365 days"]
+    ])+'<p>Kafka does the same job as Kinesis: see <a href="#sd-kafka">Kafka</a>, and AWS runs it as MSK.</p>'],
+  ["Pick by the need",
+    table(["You need","Use"],[
+      ["Work for a pool of workers, at their pace","<b>SQS</b>"],
+      ["Tell several services at once","<b>SNS</b>, with a queue per service"],
+      ["React to AWS events or route by what is inside","<b>EventBridge</b>"],
+      ["Many events a second, in order, replayable","<b>Kinesis</b>"],
+      ["Strict order and no duplicates in a queue","<b>SQS FIFO</b>"]
+    ])],
+  ["Together",
+    ul(["<b>SNS then SQS</b>: one message fans out to several queues, each with its own backlog and its own dead-letter queue.",
+        "<b>EventBridge then SQS or Lambda</b>: rules route events to the right place.",
+        "A queue in front of a service lets it take bursts: see <a href='#sd-v-queue'>Queues and streams</a>."])],
+  ["Limits worth knowing",
+    table(["","Value"],[
+      ["SQS visibility timeout","30 s by default, up to 12 h"],
+      ["SQS retention","4 days by default, 1 minute to 14 days"],
+      ["SQS message size","up to 1 MiB; bigger goes in S3"],
+      ["SQS long polling","wait up to 20 s for a message"],
+      ["SQS FIFO","300 calls a second per action by default; high-throughput mode raises it"],
+      ["EventBridge rule","up to 5 targets"],
+      ["Kinesis shard","1 MB/s in (or 1,000 records/s), 2 MB/s out"]
+    ])+'<p>Taken from AWS documentation. Limits can change, so check before relying on them.</p>'],
+  ["Standard or FIFO",
+    table(["","Standard","FIFO"],[
+      ["Order","best effort","exact, within a message group"],
+      ["Delivery","at least once","exactly once processing"],
+      ["Speed","nearly unlimited","lower by default"]
+    ])+'<p>Standard queues can deliver a message twice, so make the consumer idempotent.</p>'],
+  ["Try it",
+    codeBlk(["aws sqs create-queue --queue-name orders",
+      "aws sqs send-message --queue-url $URL --message-body '{\"id\":42}'",
+      "aws sqs receive-message --queue-url $URL \\",
+      "    --wait-time-seconds 20 --visibility-timeout 60",
+      "aws sqs delete-message --queue-url $URL --receipt-handle \"$HANDLE\""])],
+  sayIt("SQS for work queues, SNS to fan out to several queues, EventBridge to route events by content, Kinesis or Kafka when I need an ordered, replayable stream. Consumers are idempotent, with a visibility timeout longer than the work and a dead-letter queue.")
+]),
 sp("sd-datacenter","How data centers work","power, cooling, network and racks","dcnet",
   "A data center is a building made to keep computers powered, cool, connected and secure, all the time. The cloud is other people’s data centers.",[
   ["Animation: power that never stops",vis("dcpower")],
@@ -12225,6 +12350,8 @@ api:[
 ["Long polling","The server holds the request open until there is something to say.",{p:"sd-api"}],
 ["Server-sent events","The server pushes a one-way stream to the browser over HTTP.",{aka:"SSE",p:"sd-api"}],
 ["WebSocket","A connection that stays open so both sides can send at any time.",{p:"sd-w-chat",v:"chat"}],
+["Visibility timeout","How long SQS hides a received message. If it is not deleted by then, it reappears.",{p:"sd-aws-msg",v:"awqueue",lab:"awvis"}],
+["Event bus","A channel where events are posted, with rules that send each to the right targets.",{p:"sd-aws-msg",v:"awbus"}],
 ["Last mile","The final leg of a delivery, from the local depot to the door.",{p:"sd-ship",v:"shpath"}],
 ["Hub and spoke","Sending everything through central points instead of linking every pair of places.",{p:"sd-ship",v:"shhub"}],
 ["Batching orders","Giving one courier two or more orders that can share a trip.",{p:"sd-delivery",v:"dvbatch"}],
@@ -12790,6 +12917,8 @@ var LABINFO={
   xdeliv:["Inside a delivery system","Open Orders or Dispatch."],
   shtrack:["Late and repeated scans","Receive events one at a time and compare two ways of choosing the status."],
   xship:["Inside parcel tracking","Open Scan intake."],
+  awvis:["Visibility timeout","Change processing time and the timeout, and see when a message is handled twice."],
+  xawsq:["Inside a queue system","Open the SQS queue."],
   rate:["Inside a rate limiter","Start with the whole path, then open the gateway, the rules, the algorithms, the counter store or the 429 reply. Each level steps through what happens and lists the metrics to watch."],
   ratelab:["Rate limiter lab: six algorithms","Send single requests, a burst of 10 or a burst that straddles a window edge, and watch six algorithms decide on the same traffic. Compare what each accepts, refuses and lets through in any second."],
   lru:["LRU cache","Click keys to access them and watch what gets evicted. The table runs the same sequence through FIFO and LFU."],
@@ -12842,13 +12971,13 @@ var LABINFO={
   dct:["Compress a block","An 8 by 8 block goes through a real DCT and quantization. Pick a pattern, move the quality slider, and watch how many numbers survive and how close the result is."],
   queens:["N-Queens backtracking","Place queens row by row; when a row has no safe column, undo the last choice. Raise N to see how fast the work grows."]
 };
-var LAB_AT={"sd-ship":["shtrack","xship"],"sd-delivery":["dvsend","xdeliv"],"sd-spark":["sptask","xspark"],"sd-flink":["flwmk","xflink"],"sd-saga":["sarun","xsaga"],"sd-bigfast":["bdscan"],"sd-latency":["ltsum"],"sd-zoom":["zmbw","xzoom"],"sd-cloudauth":["cadecide","xcauth"],"sd-datacenter":["dcpow","xdc"],"sd-docker":["dkbuild","xdocker"],"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
+var LAB_AT={"sd-aws-msg":["awvis","xawsq"],"sd-ship":["shtrack","xship"],"sd-delivery":["dvsend","xdeliv"],"sd-spark":["sptask","xspark"],"sd-flink":["flwmk","xflink"],"sd-saga":["sarun","xsaga"],"sd-bigfast":["bdscan"],"sd-latency":["ltsum"],"sd-zoom":["zmbw","xzoom"],"sd-cloudauth":["cadecide","xcauth"],"sd-datacenter":["dcpow","xdc"],"sd-docker":["dkbuild","xdocker"],"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
   "sd-consistency":["quorum","raft"],"sd-v-queue":["pc"],"sd-reliability":["breaker","retry"],"sd-w-crawler":["bloom"],"sd-w-kv":["ring","quorum"],
   "sd-video":["stream","abrsim","codec","gop","dct"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"],"sd-ride":["ride","dispatch"],"sd-notify":["push","pushlab"],"sd-comments":["comments","ranklab","pagelab"],"sd-reviews":["reviews","ratinglab","fakelab"],"sd-ads":["ads","auction","pacing"],
   "sd-l-lru":["lru","lfu"],"sd-l-concurrency":["race","deadlock"],"sd-conpar":["race","deadlock"],"sd-ds-heap":["heap","topk"],"sd-ds-graph":["grid","topo"],"sd-ds-hash":["hashmap","bloom"],
   "sd-al-sort":["sort"],"sd-al-bsearch":["bsearch"],"sd-al-twoptr":["window"],"sd-al-dp":["dp"],"sd-al-dijkstra":["dijkstra"],"sd-al-backtrack":["queens"],
   "sd-al-mono":["mono"],"sd-al-mst":["mst"]};
-var DRL={xship:1,xdeliv:1,xspark:1,xflink:1,xsaga:1,xzoom:1,xcauth:1,xdc:1,xdocker:1,xchat:1,xslack:1,xkafka:1,xeks:1,xdrive:1,xdocs:1,xphotos:1,xmysql:1,xoracle:1,xdynamo:1,xmongo:1,xcass:1,xredis:1,xmemc:1,codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
+var DRL={xawsq:1,xship:1,xdeliv:1,xspark:1,xflink:1,xsaga:1,xzoom:1,xcauth:1,xdc:1,xdocker:1,xchat:1,xslack:1,xkafka:1,xeks:1,xdrive:1,xdocs:1,xphotos:1,xmysql:1,xoracle:1,xdynamo:1,xmongo:1,xcass:1,xredis:1,xmemc:1,codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
 function labBlock(n,pre){return [(DRL[n]?"Explore: ":(pre||""))+LABINFO[n][0],'<p>'+LABINFO[n][1]+'</p>'+lab(n)]}
 /* The same lab used to sit on several pages. Each lab lives on one page; the others point to it. */
 var LAB_ALSO={"sd-w-kv":{ring:"sd-data",quorum:"sd-consistency"},"sd-l-lru":{lru:"sd-v-cache",lfu:"sd-v-cache"},"sd-w-crawler":{bloom:"sd-ds-hash"},
@@ -20464,6 +20593,65 @@ DRILL.xship={crumb:"Shipping",h:196,label:"Inside a parcel tracking system",summ
   }
 };
 LABS.xship=function(el){lxDrill(el,DRILL.xship)};
+
+LABS.awvis=function(el){
+  var st={work:20,vt:30,beat:"no"},MAXR=3;
+  el.innerHTML=lxRange("work","Processing takes (seconds)",1,120,1,20)+lxRange("vt","Visibility timeout (seconds)",1,120,1,30)
+    +'<div class="lbtns" role="group" aria-label="Extend while working"><span class="lk">Consumer extends the timeout while working</span><button type="button" data-b="no">no</button><button type="button" data-b="yes">yes</button></div>'
+    +'<div class="lview"></div><p class="lmsg" aria-live="polite"></p><p class="lk lnote"></p>';
+  function plan(){
+    var p=st.work,t=st.vt,attempts,dlq=false;
+    if(st.beat==="yes") attempts=1;
+    else{attempts=Math.ceil(p/t);if(attempts>MAXR){attempts=MAXR;dlq=true}}
+    return {attempts:attempts,dlq:dlq};
+  }
+  function draw(){
+    var r=plan(),p=st.work,t=st.vt,end=st.beat==="yes"?Math.max(p,t):Math.max(t*r.attempts,(r.attempts-1)*t+p),s="",i;
+    function X(x){return 60+x/end*330}
+    for(i=0;i<r.attempts;i++){
+      var from=st.beat==="yes"?0:i*t,y=6+i*28;
+      s+=T(4,y+16,"try "+(i+1),"s")+'<rect class="nd '+(i?"bad":"ok")+'" x="'+X(from).toFixed(1)+'" y="'+y+'" width="'+(X(from+p)-X(from)).toFixed(1)+'" height="20" rx="3"/>';
+      if(st.beat!=="yes") s+=L("M"+X(from+t).toFixed(1)+" "+y+" L"+X(from+t).toFixed(1)+" "+(y+22),"acc");
+    }
+    var H=r.attempts*28+14;
+    el.querySelector(".lview").innerHTML='<svg viewBox="0 0 400 '+H+'" style="max-width:520px" role="img" aria-label="Each time the message is received, how long the work takes against the visibility timeout">'+s+'</svg>';
+    el.querySelector(".lmsg").textContent=r.dlq?"The message was handled "+r.attempts+" times, then moved to the dead-letter queue.":r.attempts>1?"The work ran "+r.attempts+" times for one message: a duplicate each time the timeout expired.":"The work ran once, and the message was deleted.";
+    el.querySelector(".lnote").innerHTML="Orange lines mark where the timeout expires and the message becomes visible again. Dead-letter after more than "+MAXR+" receives."
+      +"<br>Simplified: consumers poll all the time. Fix: set the timeout above the processing time, or extend it while working.";
+    lxPress(el,"[data-b]",el.querySelector('[data-b="'+st.beat+'"]'));
+  }
+  lxBind(el,st,draw);
+  el.addEventListener("click",function(e){var b=e.target.closest("button");if(!b||!b.hasAttribute("data-b")) return;st.beat=b.getAttribute("data-b");draw()});
+  draw();
+};
+DRILL.xawsq={crumb:"Queue system",h:196,label:"Inside a queue-based system on AWS",summary:"A common shape: SNS or EventBridge fans out, SQS buffers, workers pull. Click SQS queue to open it.",
+  nodes:[
+    dbN("pub",0,0,"Producer","your service","Sends a message or an event."),
+    dbN("sns",1,0,"SNS topic","fan-out","Copies the message to every subscriber, filtered.","acc"),
+    dbN("q",2,0,"SQS queue","buffer","Holds messages until a worker is ready.","acc","q"),
+    dbN("w",3,0,"Workers","Lambda or EC2","Pull messages, process, delete."),
+    dbN("dlq",2,1,"Dead-letter","failed ones","Messages that failed too often, kept for a person to inspect."),
+    dbN("cw",3,1,"CloudWatch","alarms","Alarms on queue age and the dead-letter queue.")
+  ],
+  edges:dbEdges("pub-sns sns-q q-w q-dlq dlq-cw"),
+  steps:dbSteps([["pub sns","A message is published."],["sns q","Copied to the queue."],["q w","A worker receives it."],["q dlq","Too many failures: set aside."],["dlq cw","An alarm fires."]]),
+  metrics:[["ApproximateAgeOfOldestMessage","How far behind the workers are","Seconds","Growing"],["ApproximateNumberOfMessagesVisible","Backlog","Near zero, or steady","Climbing"],["Messages in the dead-letter queue","Failures","Zero","Any: look at them"],["NumberOfEmptyReceives","Wasted polling","Low with long polling","High with short polling"],["SNS NumberOfNotificationsFailed","Deliveries that failed","Zero","Rising"]],
+  fail:"If workers stop, messages wait in the queue, up to the retention period (4 days by default). If a message keeps failing it moves to the dead-letter queue instead of blocking the rest.",
+  parts:{
+    q:{name:"SQS queue",h:196,label:"The states of one message",summary:"A message is never edited. It is visible, in flight, or gone.",
+      nodes:[
+        dbN("sent",0,0,"Sent","waits","Optionally delayed up to 15 minutes."),
+        dbN("vis",1,0,"Visible","can be received","Counted as messages visible."),
+        dbN("fly",2,0,"In flight","hidden","Received, with the visibility timeout counting down.","acc"),
+        dbN("del",3,0,"Deleted","success","The consumer confirms with the receipt handle."),
+        dbN("dl",2,1,"Dead-letter","too many tries","After the maximum number of receives.")
+      ],
+      edges:dbEdges("sent-vis vis-fly fly-del fly-vis fly-dl"),
+      steps:dbSteps([["sent vis","Available."],["vis fly","A consumer receives it."],["fly del","It finishes: delete."],["fly vis","Or the timeout runs out: visible again."],["fly dl","Or too many tries."]])
+    }
+  }
+};
+LABS.xawsq=function(el){lxDrill(el,DRILL.xawsq)};
 LABS.rate=function(el){lxDrill(el,DRILL.rate)};
 LABS.ratelab=function(el){
   var AL=[["tb","Token bucket"],["lb","Leaky bucket"],["fw","Fixed window"],["sl","Sliding log"],["sc","Two windows"],["cc","Concurrency cap"]];
