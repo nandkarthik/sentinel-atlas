@@ -6493,6 +6493,79 @@ VIS.bdskew=function(){
   ],4,206,"Data skew and salting");
 };
 
+/* ---- Sagas ---- */
+VIS.saflow=function(){
+  var N=[["Order","create"],["Stock","reserve"],["Payment","charge"],["Shipping","book"]],X=[24,184,344,504];
+  function scene(o){
+    var b="";
+    N.forEach(function(n,i){
+      var st=o.s[i]||["",""];
+      b+=B(X[i],60,112,50,n[0],n[1],st[0])+T(X[i]+56,134,st[1],"s "+(st[0]==="ok"?"ok":st[0]==="bad"?"bad":st[0]==="acc"?"acc":""),"middle");
+      if(i<3) b+=AR(X[i]+114,76,X[i+1]-2,76,(o.f>i)?"ok":"");
+      if(i<2&&o.back!=null&&i>=o.back) b+=AR(X[i+1]-2,96,X[i]+114,96,"acc");
+    });
+    return b+T(24,34,o.title,"b");
+  }
+  return FR([
+    [scene({title:"all goes well",f:3,s:[["ok","done"],["ok","done"],["ok","done"],["ok","done"]]}),"Each service commits its own small transaction, then the next one starts."],
+    [scene({title:"payment is declined",f:2,s:[["ok","done"],["ok","done"],["bad","✕ failed"]]}),"A later step fails. The earlier ones are already committed: no rollback."],
+    [scene({title:"undo, backwards",f:2,back:1,s:[["ok","done"],["acc","released"],["bad","failed"]]}),"So the saga runs a compensating step: release the stock."],
+    [scene({title:"undo, backwards",f:0,back:0,s:[["acc","cancelled"],["acc","released"],["bad","failed"]]}),"Then cancel the order. The system is consistent again."]
+  ],3.8,176,"A saga: local transactions, and undo steps when a later one fails");
+};
+VIS.sacoord=function(){
+  var X=[40,260,480];
+  var chor="",orch="";
+  chor+=B(40,96,560,34,"Event bus","","ok");
+  ["Order","Stock","Payment"].forEach(function(n,i){chor+=B(X[i],26,120,40,n,"")});
+  chor+=AR(80,68,80,94,"acc")+T(88,86,"OrderCreated","s")+AR(300,94,300,68,"acc")+AR(340,68,340,94,"ok")+T(348,86,"StockReserved","s")+AR(540,94,540,68,"ok");
+  chor+=T(320,158,"no one is in charge: each reacts to events","s","middle")+T(20,16,"choreography","b");
+  orch+=B(250,26,140,44,"Orchestrator","knows the plan","acc");
+  ["Order","Stock","Payment"].forEach(function(n,i){
+    orch+=B(X[i],116,120,40,n,"")+AR(270+i*50,72,X[i]+50,114,"acc")+AR(X[i]+80,114,290+i*50,72,"ok");
+  });
+  orch+=T(20,16,"orchestration","b");
+  return FR([
+    [chor,"Choreography: services publish events and react. Simple, but hard to follow as it grows."],
+    [orch,"Orchestration: one coordinator tells each what to do and tracks where the saga is."]
+  ],4.4,196,"Choreography compared with orchestration");
+};
+VIS.saoutbox=function(){
+  function scene(o){
+    var b=B(20,70,110,50,"Order","service",o.svc);
+    if(!o.box) b+=B(260,24,130,44,"Database","order",o.db)+B(260,128,130,44,"Broker","event",o.br)+AR(132,84,258,50,"ok")+AR(132,106,258,148,o.crash?"d":"acc")+(o.crash?T(150,150,"✕ crash","s bad"):"");
+    else{
+      b+='<rect class="nd" x="220" y="22" width="190" height="150" rx="8"/>'+T(315,40,"one transaction","s","middle")+B(250,50,130,44,"Orders","table","ok")+B(250,112,130,44,"Outbox","table",o.ob)+AR(132,95,218,95,"ok");
+      if(o.relay) b+=B(470,112,150,44,"Relay, broker","","acc")+AR(382,134,468,134,"acc");
+    }
+    return b;
+  }
+  return FR([
+    [scene({db:"ok",br:"acc"}),"The service must save the order and also tell others. Two systems, two writes."],
+    [scene({db:"ok",br:"bad",crash:true}),"If it dies between them, the order exists but nobody hears. The event is lost."],
+    [scene({box:true,ob:"acc"}),"Outbox: write the order and the event in the same database transaction."],
+    [scene({box:true,ob:"ok",relay:true}),"A relay publishes from the outbox. It may send twice, so readers ignore repeats."]
+  ],3.8,214,"The transactional outbox pattern");
+};
+VIS.sa2pc=function(){
+  var X=[60,260,460];
+  function scene(o){
+    var b=B(250,22,140,40,"Coordinator",o.dead?"✕ down":"",o.dead?"bad":"acc");
+    ["Orders","Stock","Money"].forEach(function(n,i){
+      b+=B(X[i],128,120,44,n,o.sub,o.cls);
+      if(o.dir===1) b+=AR(290+i*30,64,X[i]+60,126,"acc");
+      if(o.dir===-1) b+=AR(X[i]+60,126,290+i*30,64,"ok");
+    });
+    return b+T(20,98,o.t,"s");
+  }
+  return FR([
+    [scene({dir:1,sub:"asked",cls:"",t:"1. can you commit?"}),"Two-phase commit, step 1: the coordinator asks everyone to prepare."],
+    [scene({dir:-1,sub:"yes, locked",cls:"acc",t:"yes"}),"Each saves its work, locks the rows and promises to commit."],
+    [scene({dir:1,sub:"committed",cls:"ok",t:"2. commit"}),"Step 2: all said yes, so the coordinator says commit."],
+    [scene({dead:true,sub:"locked, stuck",cls:"bad",t:"no answer"}),"If it dies after the votes, the others wait, holding locks. This is why sagas exist."]
+  ],3.8,214,"Two-phase commit and its blocking problem");
+};
+
 function vis(n){return '<div class="vis" data-vis="'+n+'"></div>'}
 function expandVis(h){return h.replace(/<div class="vis" data-vis="(\w+)"><\/div>/g,function(m,n){return '<div class="vis">'+VIS[n]()+'</div><div class="vctl"></div>'})}
 
@@ -7045,7 +7118,7 @@ var AGROUPS=[
 ];
 var DGROUPS=[
   ["Start here",["sd-approach","sd-pick","sd-latency","sd-terms"]],
-  ["Building blocks",["sd-v-lb","sd-v-cache","sd-v-rate","sd-data","sd-consistency","sd-v-queue","sd-kafka","sd-api","sd-http","sd-security","sd-reliability","sd-arch","sd-micro"]],
+  ["Building blocks",["sd-v-lb","sd-v-cache","sd-v-rate","sd-data","sd-consistency","sd-saga","sd-v-queue","sd-kafka","sd-api","sd-http","sd-security","sd-reliability","sd-arch","sd-micro"]],
   ["Data and analytics",["sd-bigdata","sd-bigfast"]],
   ["Cloud and infrastructure",["sd-datacenter","sd-docker","sd-eks","sd-cloudauth"]],
   ["Databases",["sd-db-index","sd-db-sql","sd-db-dynamo","sd-db-mongo","sd-db-cassandra","sd-db-redis","sd-db-memcached"]],
@@ -7066,6 +7139,7 @@ var TABINTRO={
 var GIST={
   "sd-bigdata":["Collect, store, process, use","Warehouse, lake, lakehouse","The words to know"],
   "sd-bigfast":["Read less data","Move less between machines","Split the work evenly"],
+  "sd-saga":["Local steps with undo","Orchestrate or choreograph","Outbox and idempotency"],
   "sd-latency":["Cache under 1 ms","Database a few ms","Across the world 200 ms"],
   "sd-approach":["Clarify, estimate, define, draw, go deep","Questions to ask first","Numbers worth knowing"],
   "sd-pick":["Which database, queue and compute","L7, L4, DNS, CDN or gateway","Add a box only when needed"],
@@ -7081,7 +7155,7 @@ var GIST={
   "sd-v-cache":["Cache-aside with a TTL","CDN and Cache-Control","Stampedes and hot keys"],
   "sd-v-rate":["Six algorithms compared","Shared counters in Redis","429 with Retry-After"],
   "sd-data":["SQL first","Indexes, replicas, shards","Design keys around queries"],
-  "sd-consistency":["CP or AP when the network splits","Quorum: W + R > N","Saga, outbox, idempotency"],
+  "sd-consistency":["CP or AP when the network splits","Quorum: W + R > N","Idempotency across services"],
   "sd-v-queue":["Queue or log","At least once, so be idempotent","Dead letters and lag"],
   "sd-api":["REST, gRPC or GraphQL","HTTP/2 and HTTP/3","WebSocket, SSE or polling"],
   "sd-http":["GET, POST, PUT, PATCH, DELETE","Status codes","ETags, retries and CORS"],
@@ -8810,14 +8884,45 @@ sp("sd-consistency","Consistency and CAP","the CAP theorem, quorums and how fres
     ul(["<b>Quorum</b>: with N copies, if W writes + R reads &gt; N, a read meets the newest write. Often 3, 2, 2.",
         "<b>Consensus</b> (Raft, in etcd and ZooKeeper): a majority elects a leader and agrees on the order."])],
   ["Across services",
-    ul(["<b>Two-phase commit</b> is strict, but blocks when the coordinator fails.",
-        "<b>Saga</b>: a chain of local steps, each with an undo.",
-        "<b>Outbox</b>: save the change and the event in one transaction, send the event after.",
+    ul(["A change that spans services: see <a href='#sd-saga'>Sagas</a>, with two-phase commit and the outbox.",
         "<b>Idempotency key</b>: a repeated request is done only once.",
         "Never order events by the clocks of different servers."])],
   sayIt("Strong consistency where money or bookings are at stake, eventual elsewhere, and idempotency so retries are safe.")
 ]),
 
+sp("sd-saga","Sagas","transactions across services","saflow",
+  "When one action touches several services, each with its own database, no single transaction covers it. A saga runs small local transactions in order, and undoes the earlier ones if a later one fails.",[
+  ["Animation: when a step fails",vis("saflow")],
+  ["Animation: who runs it",vis("sacoord")],
+  ["Animation: never lose the event",vis("saoutbox")],
+  ["Animation: why not two-phase commit",vis("sa2pc")],
+  ["Choreography or orchestration",
+    table(["","Choreography","Orchestration"],[
+      ["Who decides","each service, from events","one coordinator"],
+      ["Good for","a few simple steps","longer flows with branches"],
+      ["Watch for","hard to follow, event loops","the coordinator must be highly available"]
+    ])+'<p>Tools for orchestration: AWS Step Functions, Temporal, Camunda.</p>'],
+  ["Three kinds of step",
+    table(["Kind","Means","In an order"],[
+      ["<b>Compensable</b>","can be undone","reserve stock / release it"],
+      ["<b>Pivot</b>","the point of no return","charge the card"],
+      ["<b>Retryable</b>","after the pivot: retried until it works","send the receipt"]
+    ])+'<p>Put the steps most likely to fail early, and the ones you cannot undo late.</p>'],
+  ["What you give up: isolation",
+    '<p>Others can see a saga half done, so two sagas can step on each other.</p>'
+    +table(["Defense","How"],[
+      ["<b>Semantic lock</b>","mark it PENDING so others leave it alone"],
+      ["<b>Commutative updates</b>","changes that work in any order: add 5, not set to 40"],
+      ["<b>Reread the value</b>","check nothing changed before writing"],
+      ["<b>Version number</b>","reject an out-of-order change"]
+    ])],
+  ["Rules",
+    ul(["Every step and every undo is <b>idempotent</b>: safe to receive twice.",
+        "An undo is a new action (a refund), not erasing history.",
+        "Save the saga’s state, set timeouts, and alert on stuck ones.",
+        "If it all fits in one database, use one ordinary transaction instead."])],
+  sayIt("I would use a saga: local transactions with compensating actions, orchestrated for a long flow, an outbox so events are not lost, idempotent steps, and a pending state because there is no isolation.")
+]),
 sp("sd-v-queue","Queues and streams","do it later, and survive bursts","queue",
   "A queue lets you accept work now and do it later. It absorbs bursts and keeps a slow part from holding up the fast one.",[
   ["Animation: a queue absorbs a burst",vis("queue")],
@@ -9336,7 +9441,7 @@ sp("sd-micro","Microservices","when to split, where to cut, how services talk","
     table(["If","Use"],[
       ["You need an answer now","a <b>call</b> (REST or gRPC)"],
       ["You are announcing that something happened","an <b>event</b>"],
-      ["A change spans services","<b>saga</b> with an <b>outbox</b>"]
+      ["A change spans services","<a href='#sd-saga'><b>saga</b></a> with an <b>outbox</b>"]
     ])+'<p>Around them: an <b>API gateway</b> in front, <b>service discovery</b> to find each other, and often a <b>service mesh</b> for retries and encryption.</p>'],
   ["Moving safely (strangler fig)",
     ol(["Put a router in front of the old system.",
@@ -11647,8 +11752,8 @@ cons:[
 ["Anti-entropy","A background job that compares copies and fixes the differences.",{p:"sd-w-kv"}],
 ["Merkle tree","A tree of hashes that finds which parts of two copies differ without comparing everything.",{aka:"hash tree",p:"sd-w-kv"}],
 ["Distributed lock","A lock shared across machines. Give it an expiry and a fencing token.",{see:"Fencing token"}],
-["Two-phase commit","A coordinator asks everyone to prepare, then to commit. Strict, but stuck if the coordinator dies.",{aka:"2PC",p:"sd-consistency"}],
-["Saga","A chain of local transactions, each with an undo step that runs if a later one fails.",{p:"sd-consistency"}]
+["Two-phase commit","A coordinator asks everyone to prepare, then to commit. Strict, but stuck if the coordinator dies.",{aka:"2PC",p:"sd-saga",v:"sa2pc"}],
+["Saga","A chain of local transactions, each with an undo step that runs if a later one fails.",{p:"sd-saga",v:"saflow",lab:"sarun"}]
 ],
 msg:[
 ["Message queue","Holds jobs until a worker takes them, so a burst does not overwhelm anyone.",{p:"sd-v-queue",v:"queue",lab:"pc"}],
@@ -11668,7 +11773,7 @@ msg:[
 ["Exactly-once","The effect happens once. In practice: at-least-once plus removing duplicates.",{p:"sd-v-queue"}],
 ["Idempotency","Doing an operation twice has the same effect as doing it once, so retries are safe.",{aka:"idempotent",p:"sd-w-pay",v:"pay"}],
 ["Fan-out","One event turned into many deliveries or many calls.",{p:"sd-w-feed",v:"feed"}],
-["Outbox pattern","Save the change and the event in one database transaction, then publish the event from that table.",{p:"sd-consistency"}],
+["Outbox pattern","Save the change and the event in one database transaction, then publish the event from that table.",{p:"sd-saga",v:"saoutbox"}],
 ["Change data capture","Read the database's change log and send each change to other systems.",{aka:"CDC",p:"sd-search"}],
 ["Event sourcing","Store every change as an event; the current state is what you get by replaying them.",{v:"eventsrc"}],
 ["CQRS","One model for writes and a separate one for reads.",{aka:"command query responsibility segregation",v:"cqrs"}],
@@ -11687,6 +11792,10 @@ api:[
 ["Long polling","The server holds the request open until there is something to say.",{p:"sd-api"}],
 ["Server-sent events","The server pushes a one-way stream to the browser over HTTP.",{aka:"SSE",p:"sd-api"}],
 ["WebSocket","A connection that stays open so both sides can send at any time.",{p:"sd-w-chat",v:"chat"}],
+["Compensating transaction","A new action that reverses the effect of an earlier committed one, such as a refund.",{aka:"compensation",p:"sd-saga",v:"saflow",lab:"sarun"}],
+["Orchestration and choreography","One coordinator tells each service what to do; or services react to one another’s events.",{p:"sd-saga",v:"sacoord"}],
+["Pivot transaction","The saga step after which it can only go forward.",{p:"sd-saga",lab:"sarun"}],
+["Semantic lock","A flag such as PENDING that tells others a record is in the middle of a change.",{p:"sd-saga",lab:"sarun"}],
 ["Lakehouse","A data lake with a table layer that adds transactions, schemas and history.",{p:"sd-bigdata",v:"bdstores"}],
 ["Data mart","A small part of a warehouse set aside for one team.",{p:"sd-bigdata",v:"bdstores"}],
 ["Star schema","One table of events (facts) joined to tables that describe them (dimensions).",{aka:"fact and dimension tables",p:"sd-bigdata",v:"bdstar"}],
@@ -12227,6 +12336,8 @@ var LABINFO={
   xzoom:["Inside a meeting service","Open your app and the media server."],
   ltsum:["Add up a request","Choose the calls, where the data is, and how the calls are made."],
   bdscan:["Data read per query","Change the format, partitioning and query, and watch the data read."],
+  sarun:["Run an order saga","Choose what goes wrong, then step through it."],
+  xsaga:["Inside an orchestrated saga","Open the orchestrator."],
   rate:["Inside a rate limiter","Start with the whole path, then open the gateway, the rules, the algorithms, the counter store or the 429 reply. Each level steps through what happens and lists the metrics to watch."],
   ratelab:["Rate limiter lab: six algorithms","Send single requests, a burst of 10 or a burst that straddles a window edge, and watch six algorithms decide on the same traffic. Compare what each accepts, refuses and lets through in any second."],
   lru:["LRU cache","Click keys to access them and watch what gets evicted. The table runs the same sequence through FIFO and LFU."],
@@ -12279,13 +12390,13 @@ var LABINFO={
   dct:["Compress a block","An 8 by 8 block goes through a real DCT and quantization. Pick a pattern, move the quality slider, and watch how many numbers survive and how close the result is."],
   queens:["N-Queens backtracking","Place queens row by row; when a row has no safe column, undo the last choice. Raise N to see how fast the work grows."]
 };
-var LAB_AT={"sd-bigfast":["bdscan"],"sd-latency":["ltsum"],"sd-zoom":["zmbw","xzoom"],"sd-cloudauth":["cadecide","xcauth"],"sd-datacenter":["dcpow","xdc"],"sd-docker":["dkbuild","xdocker"],"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
+var LAB_AT={"sd-saga":["sarun","xsaga"],"sd-bigfast":["bdscan"],"sd-latency":["ltsum"],"sd-zoom":["zmbw","xzoom"],"sd-cloudauth":["cadecide","xcauth"],"sd-datacenter":["dcpow","xdc"],"sd-docker":["dkbuild","xdocker"],"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
   "sd-consistency":["quorum","raft"],"sd-v-queue":["pc"],"sd-reliability":["breaker","retry"],"sd-w-crawler":["bloom"],"sd-w-kv":["ring","quorum"],
   "sd-video":["stream","abrsim","codec","gop","dct"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"],"sd-ride":["ride","dispatch"],"sd-notify":["push","pushlab"],"sd-comments":["comments","ranklab","pagelab"],"sd-reviews":["reviews","ratinglab","fakelab"],"sd-ads":["ads","auction","pacing"],
   "sd-l-lru":["lru","lfu"],"sd-l-concurrency":["race","deadlock"],"sd-conpar":["race","deadlock"],"sd-ds-heap":["heap","topk"],"sd-ds-graph":["grid","topo"],"sd-ds-hash":["hashmap","bloom"],
   "sd-al-sort":["sort"],"sd-al-bsearch":["bsearch"],"sd-al-twoptr":["window"],"sd-al-dp":["dp"],"sd-al-dijkstra":["dijkstra"],"sd-al-backtrack":["queens"],
   "sd-al-mono":["mono"],"sd-al-mst":["mst"]};
-var DRL={xzoom:1,xcauth:1,xdc:1,xdocker:1,xchat:1,xslack:1,xkafka:1,xeks:1,xdrive:1,xdocs:1,xphotos:1,xmysql:1,xoracle:1,xdynamo:1,xmongo:1,xcass:1,xredis:1,xmemc:1,codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
+var DRL={xsaga:1,xzoom:1,xcauth:1,xdc:1,xdocker:1,xchat:1,xslack:1,xkafka:1,xeks:1,xdrive:1,xdocs:1,xphotos:1,xmysql:1,xoracle:1,xdynamo:1,xmongo:1,xcass:1,xredis:1,xmemc:1,codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
 function labBlock(n,pre){return [(DRL[n]?"Explore: ":(pre||""))+LABINFO[n][0],'<p>'+LABINFO[n][1]+'</p>'+lab(n)]}
 /* The same lab used to sit on several pages. Each lab lives on one page; the others point to it. */
 var LAB_ALSO={"sd-w-kv":{ring:"sd-data",quorum:"sd-consistency"},"sd-l-lru":{lru:"sd-v-cache",lfu:"sd-v-cache"},"sd-w-crawler":{bloom:"sd-ds-hash"},
@@ -19516,6 +19627,97 @@ LABS.bdscan=function(el){
   });
   draw();
 };
+
+LABS.sarun=function(el){
+  var STEP=["Create order","Reserve stock","Charge card","Confirm order","Send receipt"];
+  var KIND=["can be undone","can be undone","point of no return","retried until done","retried until done"];
+  var SC={ok:"nothing",stock:"out of stock",card:"card declined",mail:"email is down",undo:"declined, undo hiccups"};
+  /* each event: [step, mark, message, change to the data] */
+  function plan(k){
+    var a=[];
+    function ok(i,m,d){a.push([i,"done",m,d])}
+    ok(0,"Order saved as PENDING.",{order:"PENDING"});
+    if(k==="stock"){
+      a.push([1,"failed","No stock left. This step changes nothing.",{}]);
+      a.push([0,"undone","Compensate: mark the order CANCELLED.",{order:"CANCELLED"}]);
+      return a;
+    }
+    ok(1,"Stock reserved for this order.",{stock:"reserved"});
+    if(k==="card"||k==="undo"){
+      a.push([2,"failed","Card declined. No money moved.",{}]);
+      if(k==="undo") a.push([1,"retry","Releasing the stock timed out. The undo is retried, never skipped.",{}]);
+      a.push([1,"undone","Compensate: release the stock.",{stock:"free"}]);
+      a.push([0,"undone","Compensate: mark the order CANCELLED.",{order:"CANCELLED"}]);
+      return a;
+    }
+    ok(2,"Card charged. From here the saga only goes forward.",{money:"taken"});
+    ok(3,"Order marked CONFIRMED.",{order:"CONFIRMED"});
+    if(k==="mail"){
+      a.push([4,"retry","Email service is down. Wait, then try again.",{}]);
+      a.push([4,"retry","Still down. Wait longer.",{}]);
+    }
+    ok(4,"Receipt sent, once: a repeat would be ignored.",{receipt:"sent"});
+    return a;
+  }
+  var st={k:"card",n:0};
+  el.innerHTML='<div class="lbtns" role="group" aria-label="What goes wrong"><span class="lk">What goes wrong</span>'+Object.keys(SC).map(function(k){return '<button type="button" data-k2="'+k+'">'+SC[k]+'</button>'}).join("")+'</div>'
+    +'<div class="lbtns"><button type="button" data-a="next">Next step</button><button type="button" data-a="again">Start again</button></div>'
+    +'<div class="lview"></div><p class="lmsg" aria-live="polite"></p><p class="lk lnote"></p>';
+  function draw(){
+    var ev=plan(st.k),mark=["","","","",""],data={order:"none",stock:"free",money:"not taken",receipt:"not sent"},i,j;
+    for(i=0;i<st.n;i++){mark[ev[i][0]]=ev[i][1];for(j in ev[i][3]) data[j]=ev[i][3][j]}
+    var cur=st.n?ev[st.n-1][0]:-1,s="";
+    var CLS={done:"ok",failed:"bad",undone:"acc",retry:"acc","":""};
+    STEP.forEach(function(t,i){
+      var y=4+i*40;
+      s+='<rect class="nd '+CLS[mark[i]]+'" x="4" y="'+y+'" width="392" height="34" rx="5"/>'+T(14,y+22,(i===cur?"▸ ":"")+t,"b")+T(170,y+22,KIND[i],"s")+T(386,y+22,mark[i]||"waiting","s","end");
+    });
+    el.querySelector(".lview").innerHTML='<svg viewBox="0 0 400 206" style="max-width:520px" role="img" aria-label="The five steps of the order saga and their state">'+s+'</svg>';
+    var over=st.n>=ev.length;
+    el.querySelector(".lmsg").textContent=st.n?ev[st.n-1][2]+(over?" The saga has ended.":""):"Press Next step to run the order.";
+    el.querySelector(".lnote").innerHTML="Order: <b>"+data.order+"</b> · stock: <b>"+data.stock+"</b> · money: <b>"+data.money+"</b> · receipt: <b>"+data.receipt+"</b>";
+    el.querySelector('[data-a="next"]').disabled=over;
+    lxPress(el,"[data-k2]",el.querySelector('[data-k2="'+st.k+'"]'));
+  }
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b) return;
+    if(b.hasAttribute("data-k2")){st.k=b.getAttribute("data-k2");st.n=0}
+    else if(b.getAttribute("data-a")==="next"){if(st.n<plan(st.k).length) st.n++}
+    else if(b.getAttribute("data-a")==="again") st.n=0;
+    else return;
+    draw();
+  });
+  draw();
+};
+DRILL.xsaga={crumb:"Saga",h:196,label:"Inside an orchestrated saga",summary:"One orchestrator runs many sagas at once and writes down where each one is. Click Orchestrator to open it.",
+  nodes:[
+    dbN("req",0,0,"Request","place order","Starts a saga. It can be answered at once with PENDING."),
+    dbN("orc",1,0,"Orchestrator","decides next","Holds the plan: which step follows, and what undoes it.","acc","orc"),
+    dbN("cmd",2,0,"Command queue","do this","Carries commands to services."),
+    dbN("svc",3,0,"Services","local commits","Each does one local transaction. It must be safe to receive a command twice."),
+    dbN("tim",0,1,"Timers","too slow?","A step with no reply in time is retried or compensated."),
+    dbN("db",1,1,"Saga store","where we are","The state of every saga, so a restarted orchestrator carries on."),
+    dbN("rep",2,1,"Reply queue","done, failed","Results come back here.")
+  ],
+  edges:dbEdges("req-orc orc-cmd cmd-svc svc-rep rep-orc orc-db tim-orc"),
+  steps:dbSteps([["req orc","Start a saga."],["orc db","Record the step."],["orc cmd","Send the command."],["cmd svc","The service commits locally."],["svc rep","It replies."],["rep orc","Choose the next step."]]),
+  metrics:[["Sagas in flight","Backlog","Steady","Climbing"],["Oldest unfinished saga","Something stuck","Seconds to minutes","Hours"],["Compensation rate","How often orders are undone","Low and stable","A sudden jump"],["Step latency (p99)","The slow step","Within its timeout","Near the timeout"],["Failed compensations","Money or stock left wrong","Zero","Any: a person must look"]],
+  fail:"If the orchestrator restarts, it reads the saga store and continues. It may send a command again, so every step and every undo is idempotent. An undo that keeps failing raises an alert.",
+  parts:{
+    orc:{name:"Orchestrator",h:196,label:"What the orchestrator does with one reply",summary:"A loop: read the state, decide, save, then send.",
+      nodes:[
+        dbN("get",0,0,"Take reply","from queue","A step succeeded or failed."),
+        dbN("load",1,0,"Load state","saga store","Where this saga was."),
+        dbN("next",2,0,"Decide","next or undo","Forward on success. After a failure, compensate backwards.","acc"),
+        dbN("save",3,0,"Save","state + outbox","The new state and the command are saved in one transaction.","acc"),
+        dbN("send",3,1,"Relay","send command","Publishes from the outbox. It may send twice.")
+      ],
+      edges:dbEdges("get-load load-next next-save save-send"),
+      steps:dbSteps([["get load","A reply arrives."],["load next","Check the plan."],["next save","Save before sending."],["save send","The relay sends it."]])
+    }
+  }
+};
+LABS.xsaga=function(el){lxDrill(el,DRILL.xsaga)};
 LABS.rate=function(el){lxDrill(el,DRILL.rate)};
 LABS.ratelab=function(el){
   var AL=[["tb","Token bucket"],["lb","Leaky bucket"],["fw","Fixed window"],["sl","Sliding log"],["sc","Two windows"],["cc","Concurrency cap"]];
