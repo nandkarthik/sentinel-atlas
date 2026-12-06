@@ -6566,6 +6566,136 @@ VIS.sa2pc=function(){
   ],3.8,214,"Two-phase commit and its blocking problem");
 };
 
+/* ---- Spark ---- */
+VIS.spmr=function(){
+  var X=[20,180,340,500];
+  function col(x,title,cells,cls){
+    var s=T(x+60,22,title,"s","middle");
+    cells.forEach(function(c,i){s+=CL(x,34+i*44,120,36,c,cls)});
+    return s;
+  }
+  function scene(n){
+    var b=col(X[0],"input pieces",["a b a","b c","a c c"],n===1?"acc":"");
+    if(n>1) b+=col(X[1],"map",["a1 b1 a1","b1 c1","a1 c1 c1"],n===2?"acc":"");
+    if(n>2) b+=col(X[2],"shuffle by key",["a: 1 1 1","b: 1 1","c: 1 1 1"],n===3?"acc":"");
+    if(n>3) b+=col(X[3],"reduce",["a = 3","b = 2","c = 3"],"ok");
+    if(n>1) [0,1,2].forEach(function(r){b+=AR(X[0]+122,52+r*44,X[1]-2,52+r*44,"acc")});
+    if(n>2) [0,1,2].forEach(function(r){[0,1,2].forEach(function(q){b+=AR(X[1]+122,52+r*44,X[2]-2,52+q*44,n===3?"acc":"")})});
+    if(n>3) [0,1,2].forEach(function(r){b+=AR(X[2]+122,52+r*44,X[3]-2,52+r*44,"ok")});
+    return b;
+  }
+  return FR([
+    [scene(1),"The data is split into pieces, each on some machine. Task: count each word."],
+    [scene(2),"Map: every machine works on its own piece, with no talking."],
+    [scene(3),"Shuffle: all pairs with the same key are sent to the same machine."],
+    [scene(4),"Reduce: add them up. This map, shuffle, reduce idea is MapReduce."]
+  ],3.6,196,"Word count as map, shuffle and reduce");
+};
+VIS.spdag=function(){
+  var N=["read","filter","select","groupBy","write"],X=[16,142,268,394,520];
+  function scene(o){
+    var b="";
+    N.forEach(function(n,i){
+      b+=B(X[i],70,104,40,n,"",o.c(i));
+      if(i<4) b+=AR(X[i]+106,90,X[i+1]-2,90,o.run?"ok":"d");
+    });
+    if(o.stages) b+='<rect class="nd" x="8" y="52" width="372" height="76" rx="8" style="fill:none"/><rect class="nd" x="386" y="52" width="246" height="76" rx="8" style="fill:none"/>'+T(194,44,"stage 1","b","middle")+T(509,44,"stage 2","b","middle")+T(383,150,"shuffle here","s acc","middle");
+    return b+T(20,22,o.title,"b");
+  }
+  return FR([
+    [scene({title:"you write transformations",c:function(i){return i<4?"acc":""}}),"Transformations only describe the work. Nothing has run yet: Spark is lazy."],
+    [scene({title:"an action starts it",run:true,c:function(i){return i===4?"acc":"ok"}}),"An action, such as write or count, makes Spark plan the whole chain and run it."],
+    [scene({title:"split into stages",run:true,stages:true,c:function(i){return i<3?"ok":"acc"}}),"Steps needing no data movement form one stage. A shuffle starts a new stage."]
+  ],4,184,"Lazy transformations, an action, and stages split at a shuffle");
+};
+VIS.sprun=function(){
+  var X=[40,260,480];
+  function scene(o){
+    var b=B(250,18,140,44,"Driver","plans, schedules",o.d);
+    X.forEach(function(x,i){
+      var dead=o.dead===i;
+      b+=B(x,104,120,40,"Executor "+(i+1),"",dead?"bad":o.e);
+      for(var k=0;k<2;k++){
+        var lab=o.tasks?o.tasks[i][k]:"";
+        b+=CL(x+k*62,152,58,26,lab,dead?"bad":(lab?"acc":""));
+      }
+      if(o.send&&!dead) b+=AR(290+i*30,64,x+60,102,"acc");
+    });
+    return b;
+  }
+  return FR([
+    [scene({d:"acc"}),"The driver runs your program. A cluster manager gives it executors."],
+    [scene({send:true,tasks:[["p1","p2"],["p3","p4"],["p5","p6"]]}),"A stage becomes one task per partition. Executors run them side by side."],
+    [scene({send:false,dead:1,tasks:[["p1","p2"],["p3","p4"],["p5","p6"]]}),"An executor dies in the middle of its tasks."],
+    [scene({send:true,dead:1,tasks:[["p1","p3"],["",""],["p5","p4"]],e:"ok"}),"Spark knows how each piece was made, so only the lost ones are computed again."]
+  ],3.8,214,"Driver, executors and tasks, and recovery from a lost executor");
+};
+/* ---- Flink ---- */
+VIS.flbatch=function(){
+  function scene(o){
+    var b=T(20,24,o.title,"b"),i;
+    if(o.k==="batch"){
+      for(i=0;i<8;i++) b+=CL(30+i*34,70,28,40,"","acc");
+      b+=T(165,132,"wait until the pile is complete","s","middle")+AR(308,90,388,90,"acc")+B(390,66,100,48,"Job","runs once")+AR(492,90,528,90,"acc")+B(530,66,90,48,"Result","hours old","");
+    }else{
+      for(i=0;i<5;i++) b+='<circle class="nd acc" cx="'+(50+i*62)+'" cy="90" r="12"/>';
+      b+=T(165,132,"events never stop","s","middle")+AR(330,90,388,90,"ok")+B(390,66,100,48,"Job","always on","ok")+AR(492,90,528,90,"ok")+B(530,66,90,48,"Result","seconds old","ok");
+    }
+    return b;
+  }
+  return FR([
+    [scene({k:"batch",title:"batch"}),"Batch: collect a pile, then process it. Simple, but the answer is old."],
+    [scene({k:"stream",title:"stream"}),"Stream: handle each event as it arrives and keep the answer up to date."]
+  ],4,158,"Batch processing compared with stream processing");
+};
+VIS.flwin=function(){
+  var E=[40,80,130,170,200,330,360,470,520,560];
+  function scene(o){
+    var b=T(20,22,o.title,"b")+L("M20 110 L620 110");
+    o.win.forEach(function(w,i){b+='<rect class="nd '+(i%2?"acc":"ok")+'" x="'+w[0]+'" y="'+(w[2]||60)+'" width="'+(w[1]-w[0])+'" height="'+(w[3]||40)+'" rx="5" style="fill-opacity:.35"/>'});
+    E.forEach(function(x){b+='<circle class="nd" cx="'+x+'" cy="110" r="6"/>'});
+    return b+T(620,134,"time →","s","end");
+  }
+  return FR([
+    [scene({title:"tumbling window",win:[[24,216],[220,412],[416,608]]}),"Tumbling: equal slots, one after another. Each event is in exactly one."],
+    [scene({title:"sliding window",win:[[24,264,44,24],[144,384,72,24],[264,504,44,24],[384,624,72,24]]}),"Sliding: a fixed length that starts again every so often, so windows overlap."],
+    [scene({title:"session window",win:[[28,214],[316,376],[456,576]]}),"Session: a window per burst of activity, closed after a quiet gap."]
+  ],3.8,176,"Tumbling, sliding and session windows");
+};
+VIS.flwm=function(){
+  function X(t){return 40+t*44}
+  function scene(o){
+    var b=L("M30 110 L620 110")+T(620,159,"event time (when it happened) →","s","end");
+    [0,2,4,6,8,10,12].forEach(function(t){b+=T(X(t),141,"12:"+(t<10?"0":"")+t,"s","middle")});
+    b+='<rect class="nd '+(o.closed?"ok":"")+'" x="'+X(0)+'" y="64" width="'+(X(5)-X(0))+'" height="60" rx="5" style="fill-opacity:.25"/>'+T(X(0)+4,56,o.closed?"closed, to 12:05":"window to 12:05","s");
+    o.ev.forEach(function(e){b+='<circle class="nd '+(e[1]||"ok")+'" cx="'+X(e[0])+'" cy="94" r="8"/>'});
+    if(o.wm!=null) b+=L("M"+X(o.wm)+" 34 L"+X(o.wm)+" 110","acc")+T(X(o.wm),26,"watermark","s acc","middle");
+    return b;
+  }
+  return FR([
+    [scene({ev:[[1],[3],[2,"acc"]]}),"Events arrive out of order: one from 12:02 shows up after one from 12:03."],
+    [scene({ev:[[1],[3],[2],[6,"acc"]],wm:4}),"A watermark says “I do not expect anything older than this”. Here it lags 2 minutes."],
+    [scene({ev:[[1],[3],[2],[4.5,"acc"],[6],[8]],wm:6,closed:true}),"Once the watermark passes 12:05, the window closes and its result is emitted."],
+    [scene({ev:[[1],[3],[2],[4.5],[6],[8],[3.8,"bad"],[10]],wm:8,closed:true}),"An event arriving after that is late: dropped by default, or sent aside."]
+  ],4,196,"Event time, watermarks and late events");
+};
+VIS.flck=function(){
+  var X=[20,184,348,512];
+  function scene(o){
+    var b=B(X[0],60,108,48,"Kafka",o.off,o.k)+B(X[1],60,108,48,"Read","",o.r)+B(X[2],60,108,48,"Count",o.cnt,o.c)+B(X[3],60,108,48,"Sink","",o.s);
+    for(var i=0;i<3;i++) b+=AR(X[i]+110,84,X[i+1]-2,84,o.run||"acc");
+    if(o.bar!=null) b+=L("M"+o.bar+" 44 L"+o.bar+" 120","ok")+T(o.bar,36,"barrier","s ok","middle");
+    if(o.store) b+=B(250,140,200,36,"Checkpoint storage","","ok")+AR(402,110,380,138,"ok")+AR(238,110,300,138,"ok");
+    return b;
+  }
+  return FR([
+    [scene({off:"offset 100",cnt:"total 40",c:"acc",bar:166}),"Flink slips a barrier into the stream. It travels along with the events."],
+    [scene({off:"offset 100",cnt:"total 40",bar:490,store:true}),"As it passes each step, that step saves its state, including the read position."],
+    [scene({off:"offset 130",cnt:"✕ lost",c:"bad",run:"d"}),"A machine fails. The counts in its memory are gone."],
+    [scene({off:"back to 100",k:"ok",cnt:"total 40",c:"ok",store:true}),"Restore the last checkpoint and rewind Kafka. The state counts each event once."]
+  ],3.8,214,"Checkpoint barriers and recovery");
+};
+
 function vis(n){return '<div class="vis" data-vis="'+n+'"></div>'}
 function expandVis(h){return h.replace(/<div class="vis" data-vis="(\w+)"><\/div>/g,function(m,n){return '<div class="vis">'+VIS[n]()+'</div><div class="vctl"></div>'})}
 
@@ -7119,7 +7249,7 @@ var AGROUPS=[
 var DGROUPS=[
   ["Start here",["sd-approach","sd-pick","sd-latency","sd-terms"]],
   ["Building blocks",["sd-v-lb","sd-v-cache","sd-v-rate","sd-data","sd-consistency","sd-saga","sd-v-queue","sd-kafka","sd-api","sd-http","sd-security","sd-reliability","sd-arch","sd-micro"]],
-  ["Data and analytics",["sd-bigdata","sd-bigfast"]],
+  ["Data and analytics",["sd-bigdata","sd-bigfast","sd-spark","sd-flink"]],
   ["Cloud and infrastructure",["sd-datacenter","sd-docker","sd-eks","sd-cloudauth"]],
   ["Databases",["sd-db-index","sd-db-sql","sd-db-dynamo","sd-db-mongo","sd-db-cassandra","sd-db-redis","sd-db-memcached"]],
   ["Designs",["sd-w-url","sd-w-feed","sd-w-chat","sd-slack","sd-zoom","sd-notify","sd-ride","sd-geo","sd-search","sd-video","sd-upload","sd-docs","sd-photos","sd-comments","sd-reviews","sd-ads","sd-w-crawler","sd-w-pay","sd-w-ticket","sd-w-kv"]]
@@ -7140,6 +7270,8 @@ var GIST={
   "sd-bigdata":["Collect, store, process, use","Warehouse, lake, lakehouse","The words to know"],
   "sd-bigfast":["Read less data","Move less between machines","Split the work evenly"],
   "sd-saga":["Local steps with undo","Orchestrate or choreograph","Outbox and idempotency"],
+  "sd-spark":["Driver and executors","Stages split at shuffles","Handle skew"],
+  "sd-flink":["Event time and watermarks","Keyed state","Checkpoints for recovery"],
   "sd-latency":["Cache under 1 ms","Database a few ms","Across the world 200 ms"],
   "sd-approach":["Clarify, estimate, define, draw, go deep","Questions to ask first","Numbers worth knowing"],
   "sd-pick":["Which database, queue and compute","L7, L4, DNS, CDN or gateway","Add a box only when needed"],
@@ -9250,6 +9382,91 @@ sp("sd-bigfast","Making big data fast","columns, partitions, joins and skew","bd
     ])+'<p>Do not partition on something with millions of values, such as user ID: that creates the small files problem.</p>'],
   sayIt("First I cut what is read with a columnar format, partitioning and pushdown. Then I cut the shuffle with broadcast joins and pre-aggregation, and I watch for skew and small files.")
 ]),
+sp("sd-spark","How Spark works","driver, executors, stages and shuffle","spmr",
+  "Spark runs one program across many machines. You describe the result; a driver plans it, and executors work on pieces of the data called partitions.",[
+  ["Animation: map, shuffle, reduce",vis("spmr")],
+  ["Animation: lazy, then stages",vis("spdag")],
+  ["Animation: tasks and recovery",vis("sprun")],
+  ["Words",
+    table(["Word","Means"],[
+      ["<b>Partition</b>","one piece of the data"],
+      ["<b>Transformation</b>","describes a new dataset: filter, select, join"],
+      ["<b>Action</b>","asks for a result: count, collect, write"],
+      ["<b>Job, stage, task</b>","an action; a part between shuffles; one partition’s work"],
+      ["<b>Shuffle</b>","moving data between machines: disk, network and CPU cost"],
+      ["<b>DataFrame</b>","a table with named columns; the usual way to write Spark"]
+    ])],
+  ["Optimizations that matter",
+    table(["Do","Why"],[
+      ["Use DataFrames or SQL","the optimizer can rewrite them"],
+      ["Filter and select early","less data in every later step"],
+      ["Broadcast small tables","automatic below <b>10 MB</b> by default"],
+      ["Set shuffle partitions sensibly","<b>200</b> by default"],
+      ["Leave <b>adaptive execution</b> on","on by default since 3.2; handles skewed joins"],
+      ["<code>cache()</code> only what is reused","memory is limited"],
+      ["Avoid <code>collect()</code> on big data","it pulls everything into the driver"],
+      ["Prefer built-in functions to Python UDFs","they run inside the engine"]
+    ])],
+  ["Code",
+    codeBlk(["from pyspark.sql import SparkSession, functions as F",
+      "spark = SparkSession.builder.appName(\"sales\").getOrCreate()",
+      "",
+      "orders = spark.read.parquet(\"s3://bucket/orders/\")",
+      "daily = (orders.filter(F.col(\"order_date\") >= \"2026-01-01\")",
+      "         .groupBy(\"order_date\", \"store_id\")",
+      "         .agg(F.sum(\"amount\").alias(\"sales\")))",
+      "",
+      "# nothing has run until this line",
+      "daily.write.mode(\"overwrite\").partitionBy(\"order_date\") \\",
+      "     .parquet(\"s3://bucket/daily_sales/\")"])
+    +'<p>Spark also streams (<b>Structured Streaming</b>), by default in small batches. See also <a href="#sd-flink">Flink</a> and <a href="#sd-bigfast">making big data fast</a>.</p>'],
+  sayIt("A driver turns my code into a plan, cut into stages at shuffles, with one task per partition on executors. To make it fast I reduce data early, avoid shuffles, handle skew and let adaptive execution adjust.")
+]),
+
+sp("sd-flink","How Flink works","streaming, windows, watermarks and checkpoints","flwm",
+  "Flink processes events one by one as they arrive, and remembers what it needs between them. That memory is called state.",[
+  ["Animation: batch or stream",vis("flbatch")],
+  ["Animation: windows",vis("flwin")],
+  ["Animation: late events",vis("flwm")],
+  ["Animation: surviving a crash",vis("flck")],
+  ["Words",
+    table(["Word","Means"],[
+      ["<b>Event time</b>","when it happened"],
+      ["<b>Processing time</b>","when the system handles it"],
+      ["<b>Watermark</b>","how far event time has progressed"],
+      ["<b>State</b>","what the job remembers, often per key"],
+      ["<b>Checkpoint</b>","automatic snapshot of state, for recovery"],
+      ["<b>Savepoint</b>","a snapshot you take on purpose, to upgrade or move a job"],
+      ["<b>Backpressure</b>","a slow step slows the ones before it"]
+    ])],
+  ["Spark or Flink",
+    table(["","Spark","Flink"],[
+      ["Born for","large batch jobs","streams"],
+      ["Streaming","small batches by default","event by event"],
+      ["Pick it for","reports, ETL, ML on stored data","low delay, event time, large state"]
+    ])+'<p>Both do both. See <a href="#sd-spark">How Spark works</a> and <a href="#sd-kafka">Kafka</a>.</p>'],
+  ["Optimizations that matter",
+    table(["Do","Why"],[
+      ["Match parallelism to Kafka partitions","extra readers sit idle"],
+      ["Watch for hot keys","one copy gets all the work"],
+      ["Expire old state","it grows without end otherwise"],
+      ["RocksDB for state larger than memory","slower per access, far bigger"],
+      ["Tune the checkpoint interval","shorter replays less, costs more"]
+    ])],
+  ["Code: Flink SQL",
+    codeBlk(["-- allow events up to 5 seconds out of order",
+      "CREATE TABLE orders (",
+      "  store_id INT, amount DECIMAL(10,2), order_time TIMESTAMP(3),",
+      "  WATERMARK FOR order_time AS order_time - INTERVAL '5' SECOND",
+      ") WITH (...);",
+      "",
+      "SELECT window_start, store_id, SUM(amount) AS sales",
+      "FROM TABLE(TUMBLE(TABLE orders, DESCRIPTOR(order_time),",
+      "                  INTERVAL '1' MINUTE))",
+      "GROUP BY window_start, window_end, store_id;"])],
+  sayIt("Flink keeps keyed state, uses event time with watermarks to close windows, and takes checkpoints so that after a failure it restores state and replays the source: each event affects state exactly once.")
+]),
+
 sp("sd-datacenter","How data centers work","power, cooling, network and racks","dcnet",
   "A data center is a building made to keep computers powered, cool, connected and secure, all the time. The cloud is other people’s data centers.",[
   ["Animation: power that never stops",vis("dcpower")],
@@ -11777,9 +11994,9 @@ msg:[
 ["Change data capture","Read the database's change log and send each change to other systems.",{aka:"CDC",p:"sd-search"}],
 ["Event sourcing","Store every change as an event; the current state is what you get by replaying them.",{v:"eventsrc"}],
 ["CQRS","One model for writes and a separate one for reads.",{aka:"command query responsibility segregation",v:"cqrs"}],
-["Batch processing","Work through a large pile of data at set times.",{see:"Stream processing"}],
-["Stream processing","Handle events continuously as they arrive.",{see:"Batch processing"}],
-["MapReduce","Process pieces of data in parallel (map), group by key, then combine (reduce).",{}]
+["Batch processing","Work through a large pile of data at set times.",{p:"sd-flink",v:"flbatch",see:"Stream processing"}],
+["Stream processing","Handle events continuously as they arrive.",{p:"sd-flink",v:"flbatch",see:"Batch processing"}],
+["MapReduce","Process pieces of data in parallel (map), group by key, then combine (reduce).",{p:"sd-spark",v:"spmr"}]
 ],
 api:[
 ["REST","An API of resources and standard HTTP verbs.",{p:"sd-api"}],
@@ -11792,6 +12009,13 @@ api:[
 ["Long polling","The server holds the request open until there is something to say.",{p:"sd-api"}],
 ["Server-sent events","The server pushes a one-way stream to the browser over HTTP.",{aka:"SSE",p:"sd-api"}],
 ["WebSocket","A connection that stays open so both sides can send at any time.",{p:"sd-w-chat",v:"chat"}],
+["Shuffle","Moving data between machines so that rows with the same key end up together.",{p:"sd-spark",v:"spmr"}],
+["Lazy evaluation","Nothing runs until a result is asked for, so the whole chain can be planned at once.",{p:"sd-spark",v:"spdag"}],
+["Driver and executor","In Spark, the process that plans the work, and the processes that carry it out.",{p:"sd-spark",v:"sprun",lab:"xspark"}],
+["Event time","When something actually happened, as opposed to when the system handles it.",{p:"sd-flink",v:"flwm",lab:"flwmk"}],
+["Watermark","A marker saying that events older than a given time are not expected any more.",{p:"sd-flink",v:"flwm",lab:"flwmk"}],
+["Windowing","Grouping an endless stream into time slices: tumbling, sliding or session.",{p:"sd-flink",v:"flwin"}],
+["Checkpoint","A saved snapshot of a job’s state, used to carry on after a failure.",{p:"sd-flink",v:"flck"}],
 ["Compensating transaction","A new action that reverses the effect of an earlier committed one, such as a refund.",{aka:"compensation",p:"sd-saga",v:"saflow",lab:"sarun"}],
 ["Orchestration and choreography","One coordinator tells each service what to do; or services react to one another’s events.",{p:"sd-saga",v:"sacoord"}],
 ["Pivot transaction","The saga step after which it can only go forward.",{p:"sd-saga",lab:"sarun"}],
@@ -12338,6 +12562,10 @@ var LABINFO={
   bdscan:["Data read per query","Change the format, partitioning and query, and watch the data read."],
   sarun:["Run an order saga","Choose what goes wrong, then step through it."],
   xsaga:["Inside an orchestrated saga","Open the orchestrator."],
+  sptask:["Tasks on cores","Change partitions, cores and skew, and watch the stage run."],
+  xspark:["Inside a Spark application","Open the driver and an executor."],
+  flwmk:["Watermarks and late events","Feed events one at a time and watch windows close."],
+  xflink:["Inside a Flink job","Open the TaskManagers."],
   rate:["Inside a rate limiter","Start with the whole path, then open the gateway, the rules, the algorithms, the counter store or the 429 reply. Each level steps through what happens and lists the metrics to watch."],
   ratelab:["Rate limiter lab: six algorithms","Send single requests, a burst of 10 or a burst that straddles a window edge, and watch six algorithms decide on the same traffic. Compare what each accepts, refuses and lets through in any second."],
   lru:["LRU cache","Click keys to access them and watch what gets evicted. The table runs the same sequence through FIFO and LFU."],
@@ -12390,13 +12618,13 @@ var LABINFO={
   dct:["Compress a block","An 8 by 8 block goes through a real DCT and quantization. Pick a pattern, move the quality slider, and watch how many numbers survive and how close the result is."],
   queens:["N-Queens backtracking","Place queens row by row; when a row has no safe column, undo the last choice. Raise N to see how fast the work grows."]
 };
-var LAB_AT={"sd-saga":["sarun","xsaga"],"sd-bigfast":["bdscan"],"sd-latency":["ltsum"],"sd-zoom":["zmbw","xzoom"],"sd-cloudauth":["cadecide","xcauth"],"sd-datacenter":["dcpow","xdc"],"sd-docker":["dkbuild","xdocker"],"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
+var LAB_AT={"sd-spark":["sptask","xspark"],"sd-flink":["flwmk","xflink"],"sd-saga":["sarun","xsaga"],"sd-bigfast":["bdscan"],"sd-latency":["ltsum"],"sd-zoom":["zmbw","xzoom"],"sd-cloudauth":["cadecide","xcauth"],"sd-datacenter":["dcpow","xdc"],"sd-docker":["dkbuild","xdocker"],"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
   "sd-consistency":["quorum","raft"],"sd-v-queue":["pc"],"sd-reliability":["breaker","retry"],"sd-w-crawler":["bloom"],"sd-w-kv":["ring","quorum"],
   "sd-video":["stream","abrsim","codec","gop","dct"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"],"sd-ride":["ride","dispatch"],"sd-notify":["push","pushlab"],"sd-comments":["comments","ranklab","pagelab"],"sd-reviews":["reviews","ratinglab","fakelab"],"sd-ads":["ads","auction","pacing"],
   "sd-l-lru":["lru","lfu"],"sd-l-concurrency":["race","deadlock"],"sd-conpar":["race","deadlock"],"sd-ds-heap":["heap","topk"],"sd-ds-graph":["grid","topo"],"sd-ds-hash":["hashmap","bloom"],
   "sd-al-sort":["sort"],"sd-al-bsearch":["bsearch"],"sd-al-twoptr":["window"],"sd-al-dp":["dp"],"sd-al-dijkstra":["dijkstra"],"sd-al-backtrack":["queens"],
   "sd-al-mono":["mono"],"sd-al-mst":["mst"]};
-var DRL={xsaga:1,xzoom:1,xcauth:1,xdc:1,xdocker:1,xchat:1,xslack:1,xkafka:1,xeks:1,xdrive:1,xdocs:1,xphotos:1,xmysql:1,xoracle:1,xdynamo:1,xmongo:1,xcass:1,xredis:1,xmemc:1,codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
+var DRL={xspark:1,xflink:1,xsaga:1,xzoom:1,xcauth:1,xdc:1,xdocker:1,xchat:1,xslack:1,xkafka:1,xeks:1,xdrive:1,xdocs:1,xphotos:1,xmysql:1,xoracle:1,xdynamo:1,xmongo:1,xcass:1,xredis:1,xmemc:1,codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
 function labBlock(n,pre){return [(DRL[n]?"Explore: ":(pre||""))+LABINFO[n][0],'<p>'+LABINFO[n][1]+'</p>'+lab(n)]}
 /* The same lab used to sit on several pages. Each lab lives on one page; the others point to it. */
 var LAB_ALSO={"sd-w-kv":{ring:"sd-data",quorum:"sd-consistency"},"sd-l-lru":{lru:"sd-v-cache",lfu:"sd-v-cache"},"sd-w-crawler":{bloom:"sd-ds-hash"},
@@ -19718,6 +19946,168 @@ DRILL.xsaga={crumb:"Saga",h:196,label:"Inside an orchestrated saga",summary:"One
   }
 };
 LABS.xsaga=function(el){lxDrill(el,DRILL.xsaga)};
+
+LABS.sptask=function(el){
+  var st={parts:12,cores:4,skew:"no"};
+  var WORK=120,OVER=0.4;
+  el.innerHTML=lxRange("parts","Partitions (tasks)",1,200,1,12)+lxRange("cores","Cores",1,16,1,4)
+    +'<div class="lbtns" role="group" aria-label="Skew"><span class="lk">One very common key</span><button type="button" data-s="no">no</button><button type="button" data-s="yes">yes, 40% of the data</button></div>'
+    +'<div class="lview"></div><p class="lmsg" aria-live="polite"></p><p class="lk lnote"></p>';
+  function sizes(){
+    var n=st.parts,out=[],i;
+    if(st.skew==="yes"&&n>1){out.push(WORK*0.4);for(i=1;i<n;i++) out.push(WORK*0.6/(n-1))}
+    else for(i=0;i<n;i++) out.push(WORK/n);
+    return out;
+  }
+  function draw(){
+    var free=[],i,tasks=[];
+    for(i=0;i<st.cores;i++) free.push(0);
+    sizes().forEach(function(w){
+      var c=0,k;for(k=1;k<free.length;k++) if(free[k]<free[c]-1e-9) c=k;
+      tasks.push([c,free[c],w+OVER]);free[c]+=w+OVER;
+    });
+    var end=Math.max.apply(null,free),busy=0;
+    tasks.forEach(function(t){busy+=t[2]});
+    var H=st.cores*16+6,s="";
+    for(i=0;i<st.cores;i++) s+=T(4,i*16+16,"core "+(i+1),"s");
+    tasks.forEach(function(t){
+      var x=62+t[1]/end*332,w=Math.max(0.8,t[2]/end*332);
+      s+='<rect class="nd '+(st.skew==="yes"&&st.parts>1&&t===tasks[0]?"bad":"ok")+'" x="'+x.toFixed(1)+'" y="'+(t[0]*16+4)+'" width="'+w.toFixed(1)+'" height="13" rx="1"/>';
+    });
+    el.querySelector(".lview").innerHTML='<svg viewBox="0 0 400 '+H+'" style="max-width:520px" role="img" aria-label="Which core runs which task over time">'+s+'</svg>';
+    var used=Math.round(busy/(end*st.cores)*100);
+    el.querySelector(".lmsg").textContent="The stage takes "+(Math.round(end*10)/10)+" s. Cores are busy "+used+"% of that time.";
+    var why=st.skew==="yes"&&st.parts>1?"The red task holds the common key. More partitions do not shrink it: salt the key.":st.parts<st.cores?"Fewer tasks than cores, so some cores sit idle.":st.parts>st.cores*20?"Very many tiny tasks: starting them is now a large part of the time.":"A few tasks per core keeps everyone busy.";
+    el.querySelector(".lnote").innerHTML=why+"<br>Made-up numbers: "+WORK+" s of work in total, plus "+OVER+" s to start each task.";
+    lxPress(el,"[data-s]",el.querySelector('[data-s="'+st.skew+'"]'));
+  }
+  lxBind(el,st,draw);
+  el.addEventListener("click",function(e){var b=e.target.closest("button");if(!b||!b.hasAttribute("data-s")) return;st.skew=b.getAttribute("data-s");draw()});
+  draw();
+};
+DRILL.xspark={crumb:"Spark",h:196,label:"Inside a Spark application",summary:"One driver and many executors. Click Driver or Executors to open them.",
+  nodes:[
+    dbN("code",0,0,"Your program","SQL, DataFrames","What you want, not how to do it."),
+    dbN("drv",1,0,"Driver","plan, schedule","Turns the program into stages and tasks, and tracks them.","acc","drv"),
+    dbN("cm",2,0,"Cluster manager","gives machines","Kubernetes, YARN or Spark standalone."),
+    dbN("exe",1,1,"Executors","run tasks","Processes on worker machines. They keep working data in memory and on disk.","acc","exe"),
+    dbN("src",0,1,"Storage","read, write","Files or tables, usually in object storage."),
+    dbN("shuf",2,1,"Shuffle files","between stages","Intermediate results other executors fetch.")
+  ],
+  edges:dbEdges("code-drv drv-cm drv-exe src-exe exe-shuf"),
+  steps:dbSteps([["code drv","Submit the program."],["drv cm","Ask for executors."],["drv exe","Send tasks."],["src exe","Read the pieces."],["exe shuf","Write shuffle data."]]),
+  metrics:[["Job duration","Is it getting slower","Stable","Creeping up"],["Longest vs median task","Skew","Close together","One far longer"],["Shuffle read and write","Data moved","Small for the input","Close to or above the input"],["Spill to disk","Memory too small","None or little","Large"],["Garbage collection time","Memory pressure","A small share","A large share of task time"],["Failed tasks","Instability","Near zero","Retries piling up"]],
+  fail:"A failed task is retried. If an executor is lost, its work is recomputed from the plan. If the driver is lost, the application fails unless the platform restarts it.",
+  parts:{
+    drv:{name:"Driver",h:196,label:"From your query to tasks",summary:"The query is rewritten before anything runs.",
+      nodes:[
+        dbN("q",0,0,"Your query","DataFrame, SQL","The description of the result."),
+        dbN("log",1,0,"Logical plan","what","The steps in the abstract."),
+        dbN("opt",2,0,"Optimizer","rewrite","Pushes filters down, drops unused columns, orders joins.","acc"),
+        dbN("phy",3,0,"Physical plan","how","Chooses join methods and where to shuffle."),
+        dbN("stg",3,1,"Stages","cut at shuffles","Groups of steps with no data movement."),
+        dbN("tsk",2,1,"Tasks","one per piece","Sent to executors."),
+        dbN("aqe",1,1,"Adaptive","re-plan","Uses real sizes mid-run to merge small partitions, switch joins and split skewed ones.","acc")
+      ],
+      edges:dbEdges("q-log log-opt opt-phy phy-stg stg-tsk aqe-tsk"),
+      steps:dbSteps([["q log","Parse."],["log opt","Optimize."],["opt phy","Choose how."],["phy stg","Cut into stages."],["stg tsk","Make tasks."],["aqe tsk","Adjust while running."]])
+    },
+    exe:{name:"Executor",h:196,label:"Inside one executor",summary:"Task slots share the executor’s memory.",
+      nodes:[
+        dbN("slot",0,0,"Task slots","one per core","Run tasks in parallel."),
+        dbN("mem",1,0,"Working memory","sort, join, sum","Used while a task runs.","acc"),
+        dbN("spill",2,0,"Spill","to disk","When memory runs out, data is written out. Slower, not fatal."),
+        dbN("cache",1,1,"Cached data","reuse","Results you asked to keep, for use again.")
+      ],
+      edges:dbEdges("slot-mem mem-spill slot-cache"),
+      steps:dbSteps([["slot mem","A task works in memory."],["mem spill","Too big: spill."],["slot cache","Keep a reused result."]])
+    }
+  }
+};
+LABS.xspark=function(el){lxDrill(el,DRILL.xspark)};
+
+LABS.flwmk=function(el){
+  /* event times in seconds, listed in the order they arrive */
+  var EV=[1,3,2,7,9,6,12,4,14,18,11,22,25,19,28,33];
+  var st={lag:3,late:0,n:0},SIZE=10;
+  el.innerHTML=lxRange("lag","Watermark lag (seconds)",0,15,1,3)+lxRange("late","Allowed lateness (seconds)",0,15,1,0)
+    +'<div class="lbtns"><button type="button" data-a="next">Next event</button><button type="button" data-a="all">Play all</button><button type="button" data-a="again">Start again</button></div>'
+    +'<div class="lview"></div><p class="lmsg" aria-live="polite"></p><p class="lk lnote"></p>';
+  function run(){
+    var top=-1,wm=-Infinity,count={},fired={},dropped=[],updated=0,log="",i,w;
+    for(i=0;i<st.n;i++){
+      var t=EV[i];w=Math.floor(t/SIZE);
+      var end=(w+1)*SIZE;
+      if(wm>=end+st.late){dropped.push(t);log="Event "+t+" s is too late for window "+w*SIZE+" to "+end+": dropped."}
+      else{
+        count[w]=(count[w]||0)+1;
+        if(fired[w]!=null){fired[w]=count[w];updated++;log="Event "+t+" s is late but allowed: window "+w*SIZE+" to "+end+" is sent again."}
+        else log="Event "+t+" s joins window "+w*SIZE+" to "+end+".";
+      }
+      top=Math.max(top,t);wm=top-st.lag;
+      Object.keys(count).forEach(function(k){
+        var e=(+k+1)*SIZE;
+        if(fired[k]==null&&wm>=e){fired[k]=count[k];log+=" Window "+k*SIZE+" to "+e+" closes with "+count[k]+"."}
+      });
+    }
+    return {wm:wm,count:count,fired:fired,dropped:dropped,updated:updated,log:log};
+  }
+  function draw(){
+    var r=run(),s="";
+    function X(t){return 14+t/40*372}
+    for(var w=0;w<4;w++){
+      var done=r.fired[w]!=null;
+      s+='<rect class="nd '+(done?"ok":"")+'" x="'+X(w*SIZE)+'" y="22" width="'+(X(SIZE)-X(0)-3)+'" height="62" rx="4" style="fill-opacity:.25"/>'+T(X(w*SIZE+5),98,done?"sent: "+r.fired[w]:(r.count[w]?"open: "+r.count[w]:"empty"),"s","middle")+T(X(w*SIZE),114,w*SIZE+" s","s","middle");
+    }
+    for(var i=0;i<st.n;i++){
+      var t=EV[i],bad=r.dropped.indexOf(t)>=0;
+      s+='<circle class="nd '+(bad?"bad":i===st.n-1?"acc":"ok")+'" cx="'+X(t).toFixed(1)+'" cy="'+(36+(i%3)*18)+'" r="6"/>';
+    }
+    if(st.n&&r.wm>=0) s+=L("M"+X(r.wm).toFixed(1)+" 14 L"+X(r.wm).toFixed(1)+" 86","acc")+T(Math.min(360,Math.max(40,X(r.wm))),11,"watermark "+r.wm+" s","s acc","middle");
+    el.querySelector(".lview").innerHTML='<svg viewBox="0 0 400 120" style="max-width:520px" role="img" aria-label="Events placed by event time into 10 second windows, with the watermark">'+s+'</svg>';
+    el.querySelector(".lmsg").textContent=st.n?r.log:"Press Next event. Events arrive out of order.";
+    el.querySelector(".lnote").innerHTML="Arrived <b>"+st.n+"</b> of "+EV.length+" · dropped <b>"+r.dropped.length+"</b> · re-sent results <b>"+r.updated+"</b>"
+      +"<br>More lag or lateness catches more stragglers, but results are final later.";
+    el.querySelector('[data-a="next"]').disabled=st.n>=EV.length;
+  }
+  lxBind(el,st,function(){draw()});
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b) return;var a=b.getAttribute("data-a");
+    if(a==="next"){if(st.n<EV.length) st.n++}
+    else if(a==="all") st.n=EV.length;
+    else if(a==="again") st.n=0;
+    else return;
+    draw();
+  });
+  draw();
+};
+DRILL.xflink={crumb:"Flink",h:196,label:"Inside a Flink job",summary:"A JobManager coordinates; TaskManagers do the work and hold state. Click TaskManagers to open them.",
+  nodes:[
+    dbN("src",0,0,"Source","Kafka","Must be able to replay from a position."),
+    dbN("tm",1,0,"TaskManagers","run, hold state","Run parallel copies of each step.","acc","tm"),
+    dbN("sink",2,0,"Sink","write results","For exactly-once output it must be transactional or idempotent."),
+    dbN("jm",1,1,"JobManager","coordinates","Schedules the job and triggers checkpoints.","acc"),
+    dbN("ck",2,1,"Checkpoints","durable store","Saved state, usually in object storage.")
+  ],
+  edges:dbEdges("src-tm tm-sink jm-tm tm-ck"),
+  steps:dbSteps([["src tm","Events flow in."],["tm sink","Results flow out."],["jm tm","Start a checkpoint."],["tm ck","State is saved."]]),
+  metrics:[["Consumer lag","Falling behind the source","Near zero","Growing"],["Watermark lag","How far event time trails the clock","Steady and small","Growing or stuck"],["Backpressure time","Which step is too slow","Little","A step busy or blocked most of the time"],["Checkpoint duration","Can it keep saving","Well under the interval","Near the interval or timing out"],["State size","Memory and disk growth","Stable","Growing without end"],["Restarts","Stability","Rare","Repeating"]],
+  fail:"On failure the job restarts from the last completed checkpoint and the source replays from there. Outside effects need a transactional or idempotent sink.",
+  parts:{
+    tm:{name:"TaskManager",h:196,label:"One step’s data flow",summary:"A slow step pushes back on the ones before it: backpressure.",
+      nodes:[
+        dbN("map",0,0,"Parse","per event","No memory of earlier events."),
+        dbN("key",1,0,"Key by","e.g. store","All events with one key go to the same copy."),
+        dbN("win",2,0,"Window","count, sum","Remembers per key until the window closes.","acc"),
+        dbN("out",3,0,"Emit","result","Sent on to the sink."),
+        dbN("state",2,1,"State","per key","Kept in memory or in an embedded RocksDB on local disk.","acc")
+      ],
+      edges:dbEdges("map-key key-win win-out win-state"),
+      steps:dbSteps([["map key","Group by key."],["key win","Add to the window."],["win state","Update state."],["win out","Emit when it closes."]])
+    }
+  }
+};
+LABS.xflink=function(el){lxDrill(el,DRILL.xflink)};
 LABS.rate=function(el){lxDrill(el,DRILL.rate)};
 LABS.ratelab=function(el){
   var AL=[["tb","Token bucket"],["lb","Leaky bucket"],["fw","Fixed window"],["sl","Sliding log"],["sc","Two windows"],["cc","Concurrency cap"]];
