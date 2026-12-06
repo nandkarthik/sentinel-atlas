@@ -4679,14 +4679,14 @@ VIS.dsavl=function(){
   F.push([BT(bt(10,null,bt(20)),{20:"ok"},cx,y0,dx,dy),"Insert 20 (right of 10)."]);
   F.push([BT(bt(10,null,bt(20,null,bt(30))),{10:"bad",20:"acc",30:"ok"},cx,y0,dx,dy)+T(226,y0+4,"balance -2","s","end"),"Insert 30: node 10 is right-heavy (right height 2, left 0). Out of balance."]);
   F.push([BT(bt(20,bt(10),bt(30)),{20:"ok"},cx,y0,dx,dy),"Rotate left at 10: 20 becomes the root. Balanced again, heights 1 and 1."]);
-  return FR(F,2.6,160,"AVL: inserting 10, 20, 30 triggers a left rotation");
+  return FR(F,2.6,180,"AVL: inserting 10, 20, 30 triggers a left rotation");
 };
 VIS.dsavl2=function(){
   var F=[],cx=320,y0=30,dx=64,dy=48;
   F.push([BT(bt(30,bt(10,null,bt(20))),{30:"bad",10:"acc",20:"ok"},cx,y0,dx,dy),"Insert 30, 10, 20: 30 is left-heavy, but its left child leans right (a zig-zag)."]);
   F.push([BT(bt(30,bt(20,bt(10))),{10:"ok",20:"acc",30:"bad"},cx,y0,dx,dy),"Step 1: rotate left at 10. The zig-zag becomes a straight line."]);
   F.push([BT(bt(20,bt(10),bt(30)),{20:"ok"},cx,y0,dx,dy),"Step 2: rotate right at 30. Balanced. This is the left-right (double rotation) case."]);
-  return FR(F,2.8,160,"AVL double rotation: left at the child, then right at the root");
+  return FR(F,2.8,180,"AVL double rotation: left at the child, then right at the root");
 };
 VIS.dsbtree=function(){
   var F=[],y=26;
@@ -5887,7 +5887,7 @@ VIS.eksdeploy=function(){
     for(var i=0;i<3;i++) if(o.pods) b+=CL(462+i*52,112,46,34,"pod",o.pods);
     b+=AR(102,54,138,54,o.k?"acc":"")+AR(195,80,195,128,o.etcd?"acc":"")+AR(288,54,252,54,o.ctl?"acc":"")+AR(288,142,238,80,o.sch?"acc":"");
     if(o.kl) b+=L("M590 52 L590 10 L195 10","d")+AR(195,10,195,28,"d")+T(342,25,"kubelet watches the API server","s","middle");
-    return b+(o.note?T(320,206,o.note,"b","middle"):"");
+    return b+(o.note?T(320,201,o.note,"b","middle"):"");
   }
   return FR([
     [scene({k:"acc",api:"acc",etcd:"ok",note:"wanted 3 · actual 0"}),"kubectl apply says “run 3 copies”. The API server records it in etcd."],
@@ -5895,7 +5895,7 @@ VIS.eksdeploy=function(){
     [scene({sch:"acc",api:"acc",note:"each pod now has a node"}),"The scheduler picks a node with room for each pod."],
     [scene({kl:"acc",node:"acc",pods:"acc"}),"The kubelet on that node sees its pods and starts the containers."],
     [scene({node:"ok",pods:"ok",ctl:"ok",note:"wanted 3 · actual 3"}),"The loop never stops: compare wanted with actual, and fix the difference."]
-  ],3.8,232,"How a Kubernetes deployment becomes running pods");
+  ],3.8,244,"How a Kubernetes deployment becomes running pods");
 };
 VIS.eksupgrade=function(){
   function scene(o){
@@ -6075,6 +6075,105 @@ VIS.dcpath=function(){
     [scene(4),"A load balancer picks a healthy server."],
     [scene(5),"It crosses the leaf and spine switches to one server. The answer returns."]
   ],3.4,128,"The path of a request from your phone to a server in a data center");
+};
+
+/* ---- Cloud sign-in and permissions ---- */
+VIS.catwo=function(){
+  function scene(o){
+    var b=B(20,16,150,44,"Person","signs in",o.who===0?"acc":"")+B(20,76,150,44,"Your app","runs on a server",o.who===1?"acc":"")+B(20,136,150,44,"Outside system","CI, partner",o.who===2?"acc":"");
+    b+=B(250,76,140,44,"Who are you?","authentication",o.step===1?"acc":(o.step>1?"ok":""))+B(430,76,100,44,"May you?","",o.step===2?"acc":(o.step>2?"ok":""))+B(552,76,72,44,"Data","",o.step===3?"ok":"");
+    [38,98,158].forEach(function(y,i){b+=AR(172,y,248,98,o.who===i?"acc":"")});
+    return b+AR(392,98,428,98,o.step>1?"ok":"")+AR(532,98,550,98,o.step>2?"ok":"");
+  }
+  return FR([
+    [scene({who:0,step:1}),"People prove who they are, ideally through one company sign-in with a second factor."],
+    [scene({who:1,step:1}),"Software gets an identity too: a role, not a password in a file."],
+    [scene({who:2,step:1}),"Outside systems present a token from a provider you have chosen to trust."],
+    [scene({who:0,step:2}),"Knowing who is not enough: every request is then checked against policies."],
+    [scene({who:0,step:3}),"Only then is the data touched, and the call is written to an audit log."]
+  ],3.6,206,"Authentication first, then authorization, for people, apps and outside systems");
+};
+VIS.casso=function(){
+  function scene(o){
+    var b=B(20,20,120,46,"You","browser",o.u)+B(260,20,120,46,"App","",o.a)+B(500,20,120,46,"Identity","provider",o.i);
+    b+=L("M80 66 L80 186","d")+L("M320 66 L320 186","d")+L("M560 66 L560 186","d");
+    (o.m||[]).forEach(function(m){var x={u:80,a:320,i:560};b+=AR(x[m[0]],m[3],x[m[1]]+(x[m[1]]>x[m[0]]?-4:4),m[3],m[4]||"acc")+T((x[m[0]]+x[m[1]])/2,m[3]-6,m[2],"s","middle")});
+    return b;
+  }
+  return FR([
+    [scene({m:[["u","a","open the app",96],["a","u","go and sign in",140]]}),"The app does not ask for your password. It sends you to the identity provider."],
+    [scene({m:[["u","i","password + second factor",118]],i:"acc"}),"You prove yourself once, to the one system that holds your account."],
+    [scene({m:[["i","u","a one-time code",96,"ok"],["u","a","the code",140,"ok"]]}),"It sends you back with a short code, useless on its own."],
+    [scene({m:[["a","i","code + proof (PKCE)",110],["i","a","tokens",156,"ok"]],a:"ok"}),"The app swaps the code for tokens, proving it started the sign-in."],
+    [scene({a:"ok",u:"ok",m:[["a","u","signed in",120,"ok"]]}),"ID token: who you are, for the app. Access token: for calling APIs."]
+  ],3.8,214,"Single sign-on with OpenID Connect and PKCE");
+};
+VIS.carole=function(){
+  function scene(o){
+    var b=B(20,30,130,52,"Caller","user or app",o.c)+B(250,30,140,52,"Token service","STS",o.s)+B(490,30,130,52,"Service","S3, database",o.r);
+    if(o.ask) b+=AR(152,46,248,46,"acc")+T(200,38,"assume role","s","middle");
+    if(o.trust) b+=B(250,126,140,42,"Trust policy","who may?","ok")+AR(320,84,320,124,"ok");
+    if(o.give) b+=AR(248,66,154,66,"ok")+T(200,84,"temporary keys","s","middle");
+    if(o.use) b+=L("M85 84 L85 152 L555 152","acc")+AR(555,152,555,84,"acc")+T(320,144,"request signed with them","s","middle");
+    if(o.exp) b+=B(20,120,130,40,"keys expired","","bad");
+    return b;
+  }
+  return FR([
+    [scene({ask:true,c:"acc"}),"The caller asks the token service to let it act as a role."],
+    [scene({trust:true,s:"acc"}),"The role’s trust policy says who is allowed to take it on."],
+    [scene({give:true,s:"ok",c:"acc"}),"It returns temporary credentials: an hour by default."],
+    [scene({use:true,c:"ok",r:"acc"}),"The caller uses them. The role’s permissions decide what works."],
+    [scene({exp:true,r:"bad"}),"They expire by themselves, so a leaked copy has a short life."]
+  ],3.6,206,"Assuming a role to get temporary credentials");
+};
+VIS.casign=function(){
+  function scene(o){
+    var b=B(20,30,150,56,"Client","has the secret",o.c)+B(470,30,150,56,"Cloud API","also knows it",o.s);
+    if(o.send) b+=AR(172,58,468,58,o.line||"acc")+T(320,46,o.send,"s","middle");
+    if(o.l) b+=B(20,112,280,44,o.l,"",o.lc);
+    if(o.r) b+=B(340,112,280,44,o.r,"",o.rc);
+    return b;
+  }
+  return FR([
+    [scene({c:"acc",l:"signature = hash(secret, request, time)",lc:"acc"}),"The client computes a signature over the request. The secret itself is not sent."],
+    [scene({send:"request + key ID + signature",l:"secret stays here",lc:"ok"}),"Only the request, the key’s ID and the signature travel."],
+    [scene({s:"acc",send:"request + key ID + signature",r:"compute it again and compare",rc:"acc"}),"The service looks up the key and calculates the same signature."],
+    [scene({s:"bad",send:"changed on the way",line:"bad",r:"signatures differ: rejected",rc:"bad"}),"Change one character and the signatures no longer match."],
+    [scene({s:"bad",send:"old request replayed",line:"bad",r:"too old: rejected",rc:"bad"}),"The time is signed too, so a captured request soon stops working."]
+  ],3.6,196,"Request signing: the secret never travels, and changes or replays are rejected");
+};
+VIS.cawork=function(){
+  function scene(o){
+    var b=B(20,30,130,52,"CI job","or a pod",o.j)+B(250,30,140,52,"Its platform","signs tokens",o.p)+B(490,30,130,52,"Cloud","token service",o.c);
+    if(o.get) b+=AR(248,56,154,56,"ok")+T(200,46,"signed token","s","middle");
+    if(o.show) b+=L("M85 84 L85 130 L555 130","acc")+AR(555,130,555,84,"acc")+T(320,124,"here is my token","s","middle");
+    if(o.chk) b+=B(390,126,230,44,"issuer? repo? branch?","","acc");
+    if(o.give) b+=L("M520 84 L520 106 L120 106","ok")+AR(120,106,120,84,"ok")+T(320,100,"temporary keys","s","middle");
+    return b;
+  }
+  return FR([
+    [scene({get:true,j:"acc",p:"acc"}),"The platform running the job gives it a short signed token saying what it is."],
+    [scene({show:true,c:"acc"}),"The job shows that token to the cloud."],
+    [scene({chk:true,c:"acc"}),"The cloud checks the signature and your rules about who may be trusted."],
+    [scene({give:true,j:"ok",c:"ok"}),"It answers with temporary keys. No long-lived key was ever stored."]
+  ],3.6,200,"Workload identity federation: a platform token is exchanged for temporary cloud credentials");
+};
+VIS.caeval=function(){
+  var q=[["Any explicit","deny?"],["Organization","allows it?"],["A policy","allows it?"],["Boundary and","session allow?"]];
+  function scene(at,res,cls){
+    var b="";
+    q.forEach(function(t,i){b+=B(16+i*130,30,112,52,t[0],t[1],i===at?(cls==="bad"?"bad":"acc"):(i<at?"ok":""));if(i<3) b+=AR(130+i*130,56,144+i*130,56,i<at?"ok":"")});
+    b+=B(536,30,92,52,"Allow","",at===4?"ok":"");
+    b+=AR(520,56,534,56,at===4?"ok":"");
+    return b+T(320,122,res,"b "+(cls==="bad"?"bad":"ok"),"middle");
+  }
+  return FR([
+    [scene(0,"yes → deny, and nothing can undo it","bad"),"First: does any policy say Deny? That ends it."],
+    [scene(1,"no → deny","bad"),"Organization guardrails set the outer limit for the account."],
+    [scene(2,"no → deny: nothing is allowed by default","bad"),"Something must say Allow: an identity policy or a resource policy."],
+    [scene(3,"no → deny","bad"),"Boundaries and session policies can only narrow what was allowed."],
+    [scene(4,"passed everything → allow","ok"),"A simplified order. Some resource policies and cross-account calls add rules."]
+  ],3.6,162,"How a cloud request is allowed or denied");
 };
 
 function vis(n){return '<div class="vis" data-vis="'+n+'"></div>'}
@@ -6630,7 +6729,7 @@ var AGROUPS=[
 var DGROUPS=[
   ["Start here",["sd-approach","sd-pick","sd-terms"]],
   ["Building blocks",["sd-v-lb","sd-v-cache","sd-v-rate","sd-data","sd-consistency","sd-v-queue","sd-kafka","sd-api","sd-http","sd-security","sd-reliability","sd-arch","sd-micro"]],
-  ["Cloud and infrastructure",["sd-datacenter","sd-docker","sd-eks"]],
+  ["Cloud and infrastructure",["sd-datacenter","sd-docker","sd-eks","sd-cloudauth"]],
   ["Databases",["sd-db-index","sd-db-sql","sd-db-dynamo","sd-db-mongo","sd-db-cassandra","sd-db-redis","sd-db-memcached"]],
   ["Designs",["sd-w-url","sd-w-feed","sd-w-chat","sd-slack","sd-notify","sd-ride","sd-geo","sd-search","sd-video","sd-upload","sd-docs","sd-photos","sd-comments","sd-reviews","sd-ads","sd-w-crawler","sd-w-pay","sd-w-ticket","sd-w-kv"]]
 ];
@@ -6674,6 +6773,7 @@ var GIST={
   "sd-w-chat":["Ticks and offline sync","Save, then forward","Groups and encryption"],
   "sd-slack":["Channel and gateway servers","Send by HTTP, receive by socket","Job queue and sharding"],
   "sd-kafka":["Partitions and offsets","Consumer groups","Copies and delivery"],
+  "sd-cloudauth":["Sign-in and roles","Allow and deny rules","No stored keys"],
   "sd-datacenter":["Power and cooling","Leaf and spine network","Zones and regions"],
   "sd-docker":["Containers vs VMs","Image layers","Namespaces and limits"],
   "sd-eks":["Control plane and nodes","Pods and access","Upgrades and failures"],
@@ -8774,6 +8874,63 @@ sp("sd-eks","Kubernetes and EKS","how Amazon runs your containers","eksdeploy",
       "kubectl rollout status deployment/web",
       "kubectl rollout undo deployment/web"])],
   sayIt("AWS runs a highly available control plane; my pods run on nodes in my VPC. Controllers keep actual equal to wanted, access goes through IAM, and I upgrade control plane first, then nodes.")
+]),
+sp("sd-cloudauth","Cloud sign-in and permissions","who you are, and what you may do","caeval",
+  "Authentication proves who is calling. Authorization decides whether this call is allowed. In the cloud, both happen on every API request.",[
+  ["Animation: two questions",vis("catwo")],
+  ["Animation: single sign-on",vis("casso")],
+  ["Animation: roles and temporary keys",vis("carole")],
+  ["Animation: signed requests",vis("casign")],
+  ["Animation: no stored keys",vis("cawork")],
+  ["Animation: allow or deny",vis("caeval")],
+  ["Words",
+    table(["Word","Means"],[
+      ["<b>Principal</b>","whoever is asking: a person, a program or a service"],
+      ["<b>Role</b>","a set of permissions that can be taken on for a while"],
+      ["<b>Policy</b>","a document of allow and deny statements"],
+      ["<b>Federation</b>","trusting sign-ins done by another system"],
+      ["<b>MFA</b>","a second proof besides the password"],
+      ["<b>Least privilege</b>","only the permissions the job needs"]
+    ])],
+  ["Ways to grant access",
+    table(["Model","Access depends on","Example"],[
+      ["<b>RBAC</b>","the role you hold","admins may delete"],
+      ["<b>ABAC</b>","attributes and tags","team = finance may read finance data"],
+      ["<b>Relationships</b>","how you relate to the item","editors of this document"]
+    ])],
+  ["The same ideas in three clouds",
+    table(["","AWS","Azure","Google Cloud"],[
+      ["People","IAM Identity Center","Microsoft Entra ID","Cloud Identity"],
+      ["Permissions","IAM policies","role assignments (Azure RBAC)","IAM roles and allow policies"],
+      ["Programs","IAM roles","managed identities","service accounts"]
+    ])],
+  ["A policy",
+    codeBlk(["{",
+      "  \"Version\": \"2012-10-17\",",
+      "  \"Statement\": [{",
+      "    \"Effect\": \"Allow\",",
+      "    \"Action\": \"s3:GetObject\",",
+      "    \"Resource\": \"arn:aws:s3:::reports/*\",",
+      "    \"Condition\": {\"StringEquals\":",
+      "      {\"aws:PrincipalTag/team\": \"finance\"}}",
+      "  }]",
+      "}"])
+    +codeBlk(["# who am I right now?",
+      "aws sts get-caller-identity",
+      "",
+      "# sign in through single sign-on",
+      "aws sso login --profile dev",
+      "",
+      "# take on a role for a while",
+      "aws sts assume-role \\",
+      "  --role-arn arn:aws:iam::123456789012:role/reader \\",
+      "  --role-session-name check"])],
+  ["Good habits",
+    ul(["People sign in with SSO and MFA. Do not use the root account for daily work.",
+        "Programs use roles or workload identity, not access keys in files.",
+        "Start with little, read the audit log, and remove what is unused.",
+        "Tokens, sessions and web attacks: see <a href='#sd-security'>Security and auth</a>. Pods: <a href='#sd-eks'>EKS</a>."])],
+  sayIt("Federated sign-in with MFA for people, roles with short-lived credentials for software, signed requests, and policies where an explicit deny wins and nothing is allowed by default.")
 ]),
 sp("sd-micro","Microservices","when to split, where to cut, how services talk","strangler",
   "Start with one well-divided application. Split a part out only when you can name the pain it fixes.",[
@@ -11150,6 +11307,15 @@ conc:[
 ],
 sec:[
 ["Authentication","Checking who you are.",{p:"sd-security",see:"Authorization"}],
+["Principal","Whoever is asking: a person, a program or a service.",{p:"sd-cloudauth",v:"catwo"}],
+["IAM role","A set of permissions that can be taken on for a while, with temporary credentials.",{p:"sd-cloudauth",v:"carole"}],
+["Policy","A document of allow and deny statements that decides what may be done.",{p:"sd-cloudauth",v:"caeval"}],
+["Multi-factor authentication","A second proof besides the password.",{aka:"MFA",p:"sd-cloudauth"}],
+["Workload identity federation","A program swaps a token from its platform for temporary cloud credentials.",{p:"sd-cloudauth",v:"cawork"}],
+["Request signing","Proving you hold a secret by signing the request, without sending the secret.",{aka:"SigV4",p:"sd-cloudauth",v:"casign"}],
+["RBAC","Role-based access control: access follows the role you hold.",{p:"sd-cloudauth"}],
+["ABAC","Attribute-based access control: access follows tags and attributes.",{p:"sd-cloudauth"}],
+["Least privilege","Give only the permissions the job needs.",{p:"sd-cloudauth"}],
 ["Authorization","Checking what you are allowed to do.",{p:"sd-security",see:"Authentication"}],
 ["Session","The server remembers you and gives the browser a random ID in a cookie.",{p:"sd-security"}],
 ["JWT","A signed token carrying who you are, checked without a database lookup. Hard to cancel early.",{aka:"JSON Web Token",p:"sd-security",v:"auth"}],
@@ -11569,6 +11735,8 @@ var LABINFO={
   xdc:["Inside a data center","Open the power chain, the network and a rack."],
   dkbuild:["The build cache","Change your code or a dependency and see which layers are rebuilt with each Dockerfile order."],
   xdocker:["Inside Docker","The daemon, the runtime and what makes up a container."],
+  cadecide:["Allow or deny?","Change each policy and see whether the call gets through, and why."],
+  xcauth:["From sign-in to API call","Follow the path, then open the policy check."],
   rate:["Inside a rate limiter","Start with the whole path, then open the gateway, the rules, the algorithms, the counter store or the 429 reply. Each level steps through what happens and lists the metrics to watch."],
   ratelab:["Rate limiter lab: six algorithms","Send single requests, a burst of 10 or a burst that straddles a window edge, and watch six algorithms decide on the same traffic. Compare what each accepts, refuses and lets through in any second."],
   lru:["LRU cache","Click keys to access them and watch what gets evicted. The table runs the same sequence through FIFO and LFU."],
@@ -11621,13 +11789,13 @@ var LABINFO={
   dct:["Compress a block","An 8 by 8 block goes through a real DCT and quantization. Pick a pattern, move the quality slider, and watch how many numbers survive and how close the result is."],
   queens:["N-Queens backtracking","Place queens row by row; when a row has no safe column, undo the last choice. Raise N to see how fast the work grows."]
 };
-var LAB_AT={"sd-datacenter":["dcpow","xdc"],"sd-docker":["dkbuild","xdocker"],"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
+var LAB_AT={"sd-cloudauth":["cadecide","xcauth"],"sd-datacenter":["dcpow","xdc"],"sd-docker":["dkbuild","xdocker"],"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
   "sd-consistency":["quorum","raft"],"sd-v-queue":["pc"],"sd-reliability":["breaker","retry"],"sd-w-crawler":["bloom"],"sd-w-kv":["ring","quorum"],
   "sd-video":["stream","abrsim","codec","gop","dct"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"],"sd-ride":["ride","dispatch"],"sd-notify":["push","pushlab"],"sd-comments":["comments","ranklab","pagelab"],"sd-reviews":["reviews","ratinglab","fakelab"],"sd-ads":["ads","auction","pacing"],
   "sd-l-lru":["lru","lfu"],"sd-l-concurrency":["race","deadlock"],"sd-conpar":["race","deadlock"],"sd-ds-heap":["heap","topk"],"sd-ds-graph":["grid","topo"],"sd-ds-hash":["hashmap","bloom"],
   "sd-al-sort":["sort"],"sd-al-bsearch":["bsearch"],"sd-al-twoptr":["window"],"sd-al-dp":["dp"],"sd-al-dijkstra":["dijkstra"],"sd-al-backtrack":["queens"],
   "sd-al-mono":["mono"],"sd-al-mst":["mst"]};
-var DRL={xdc:1,xdocker:1,xchat:1,xslack:1,xkafka:1,xeks:1,xdrive:1,xdocs:1,xphotos:1,xmysql:1,xoracle:1,xdynamo:1,xmongo:1,xcass:1,xredis:1,xmemc:1,codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
+var DRL={xcauth:1,xdc:1,xdocker:1,xchat:1,xslack:1,xkafka:1,xeks:1,xdrive:1,xdocs:1,xphotos:1,xmysql:1,xoracle:1,xdynamo:1,xmongo:1,xcass:1,xredis:1,xmemc:1,codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
 function labBlock(n,pre){return [(DRL[n]?"Explore: ":(pre||""))+LABINFO[n][0],'<p>'+LABINFO[n][1]+'</p>'+lab(n)]}
 /* The same lab used to sit on several pages. Each lab lives on one page; the others point to it. */
 var LAB_ALSO={"sd-w-kv":{ring:"sd-data",quorum:"sd-consistency"},"sd-l-lru":{lru:"sd-v-cache",lfu:"sd-v-cache"},"sd-w-crawler":{bloom:"sd-ds-hash"},
@@ -18647,6 +18815,68 @@ LABS.dcpow=function(el){
     else return;
     draw();
   });
+  draw();
+};
+DRILL.xcauth={crumb:"Cloud access",h:196,label:"From sign-in to a cloud API call",summary:"A person or program gets short-lived credentials, then every call is checked. Click Policy check to open it.",
+  nodes:[
+    dbN("who",0,0,"Caller","person or app","A person through single sign-on, or software with a role."),
+    dbN("idp",1,0,"Identity","provider","Confirms who the caller is."),
+    dbN("sts",2,0,"Token service","short-lived","Issues temporary credentials for a role.","acc"),
+    dbN("api",3,0,"Service API","signed call","Receives the signed request and verifies the signature."),
+    dbN("data",4,0,"Resource","bucket, table","The thing being protected."),
+    dbN("pol",3,1,"Policy check","allow, deny","Every request is evaluated against the policies that apply.","acc","pol"),
+    dbN("log",4,1,"Audit log","who did what","A record of calls, for investigation and compliance.")
+  ],
+  edges:dbEdges("who-idp idp-sts sts-api api-data api-pol pol-log"),
+  steps:dbSteps([["who idp","Sign in."],["idp sts","Exchange that proof for temporary credentials."],["sts api","Call the API with them."],["api pol","The call is checked."],["pol log","The call is recorded."],["api data","If allowed, the action happens."]]),
+  metrics:[["Denied requests","Misconfiguration or probing","Low and steady","A sudden jump"],["Long-lived access keys","Risk if leaked","None, or very few","Any old or unused key"],["Unused permissions","More power than needed","Shrinking","Broad rights nobody uses"],["Sign-ins without MFA","Weak accounts","None","Any"],["Root account use","Should be rare","None","Any use"]],
+  fail:"If the identity provider is down, new sign-ins fail while existing sessions continue until they expire. Keep a tested emergency (break-glass) account.",
+  parts:{pol:{name:"Policy check",h:196,label:"What is looked at for one request",summary:"All the policies that apply are gathered, then judged together.",
+    nodes:[
+      dbN("org",0,0,"Guardrails","organization","Limits for whole accounts."),
+      dbN("id",1,0,"Identity","policies","What this user or role may do."),
+      dbN("eval",2,0,"Decision","deny wins","An explicit deny beats every allow.","acc"),
+      dbN("res",3,0,"Resource","policy","What the bucket or queue itself permits."),
+      dbN("ses",1,1,"Boundary","and session","Can only narrow."),
+      dbN("ctx",2,1,"Conditions","tags, time, IP","Statements can apply only when these match.")
+    ],
+    edges:dbEdges("id-eval res-eval ses-eval ctx-eval org-id"),
+    steps:dbSteps([["org id","Start inside what the organization permits."],["id eval","What do the identity policies say?"],["res eval","What does the resource say?"],["ses eval","Is it narrowed?"],["ctx eval","Do the conditions match?"]])
+  }}
+};
+LABS.xcauth=function(el){lxDrill(el,DRILL.xcauth)};
+LABS.cadecide=function(el){
+  var G={
+    acct:["Resource is in",[["same","the same account"],["other","another account"]]],
+    id:["Identity policy",[["allow","allows"],["none","says nothing"],["deny","denies"]]],
+    res:["Resource policy",[["allow","allows the role"],["none","says nothing"],["deny","denies"]]],
+    org:["Organization guardrail",[["allow","allows"],["none","does not allow"],["deny","denies"]]],
+    bnd:["Permissions boundary",[["off","none set"],["allow","allows"],["none","does not allow"]]]
+  };
+  var st={acct:"same",id:"allow",res:"none",org:"allow",bnd:"off"};
+  el.innerHTML='<p class="lk">A program using an IAM role calls <code>s3:GetObject</code>.</p>'
+    +Object.keys(G).map(function(k){return '<div class="lbtns" role="group" aria-label="'+G[k][0]+'"><span class="lk">'+G[k][0]+'</span>'+G[k][1].map(function(o){return '<button type="button" data-g="'+k+'" data-v="'+o[0]+'">'+o[1]+'</button>'}).join("")+'</div>'}).join("")
+    +'<p class="lsay" aria-live="polite"></p><p class="lk">Simplified. It leaves out session policies, resource control policies and VPC endpoint policies, and some resources (such as KMS keys and role trust policies) have stricter rules.</p>';
+  function decide(){
+    if(st.id==="deny"||st.res==="deny"||st.org==="deny") return [false,"An explicit Deny applies. It beats every Allow."];
+    if(st.org==="none") return [false,"The organization guardrail does not allow it, so nothing inside the account can."];
+    if(st.bnd==="none") return [false,"The permissions boundary does not allow it, and the boundary caps this role."];
+    if(st.acct==="other"){
+      if(st.id!=="allow"&&st.res!=="allow") return [false,"Across accounts both sides must allow. Neither does."];
+      if(st.id!=="allow") return [false,"Across accounts the caller’s own account must allow it too."];
+      if(st.res!=="allow") return [false,"Across accounts the resource’s owner must allow it too."];
+      return [true,"Both accounts allow it."];
+    }
+    if(st.id!=="allow"&&st.res!=="allow") return [false,"Nothing says Allow, and the default is Deny."];
+    return [true,st.id==="allow"?"The identity policy allows it and nothing denies it.":"In the same account, the resource policy’s Allow is enough."];
+  }
+  function draw(){
+    var bs=el.querySelectorAll("button[data-g]");
+    for(var i=0;i<bs.length;i++) bs[i].setAttribute("aria-pressed",String(st[bs[i].getAttribute("data-g")]===bs[i].getAttribute("data-v")));
+    var d=decide();
+    el.querySelector(".lsay").innerHTML="<b>"+(d[0]?"✓ Allowed.":"✕ Denied.")+"</b> "+d[1];
+  }
+  el.addEventListener("click",function(e){var b=e.target.closest("button[data-g]");if(!b) return;st[b.getAttribute("data-g")]=b.getAttribute("data-v");draw()});
   draw();
 };
 LABS.rate=function(el){lxDrill(el,DRILL.rate)};
