@@ -6919,6 +6919,58 @@ VIS.awstream=function(){
   ],4.2,230,"Kinesis: records spread over shards and read by independent readers");
 };
 
+/* ---- AWS Lambda ---- */
+VIS.lmlife=function(){
+  function env(x,y,t,sub,c){return B(x,y,130,48,t,sub,c)}
+  function scene(o){
+    var b=B(20,66,100,44,"Request","")+AR(122,88,208,88,"acc");
+    if(o.envs) o.envs.forEach(function(e,i){b+=env(210,e[0],"Environment "+(i+1),e[1],e[2])});
+    if(o.none) b+=T(230,100,"no ready environment","s bad");
+    if(o.two) b+=AR(122,90,208,146,"acc")+B(20,126,100,44,"Request 2","");
+    if(o.out) b+=AR(342,88,418,88,"ok")+B(420,66,100,44,"Response","");
+    return b;
+  }
+  return FR([
+    [scene({none:true}),"A request arrives and no environment is ready for your function."],
+    [scene({envs:[[64,"cold start: set up","acc"]]}),"Lambda creates an environment: fetches your code, starts the runtime, runs your setup code."],
+    [scene({envs:[[64,"running your code","acc"]],out:true}),"Then your handler runs. The setup cost was paid once, by this first request."],
+    [scene({envs:[[64,"warm: reused","ok"]],out:true}),"The next request reuses the warm environment. It starts at once."],
+    [scene({envs:[[34,"busy","acc"],[116,"new: cold start","acc"]],two:true}),"Two requests at the same moment need two environments, so the second starts cold."]
+  ],3.8,214,"A Lambda environment: cold start, warm reuse, and one environment per simultaneous request");
+};
+VIS.lmtrig=function(){
+  function scene(o){
+    var b=B(250,70,140,48,"Lambda","your function","acc");
+    o.src.forEach(function(s){
+      b+=B(20,s[1],150,40,s[0],s[2]||"");
+      b+=o.poll?AR(250,s[1]+20<94?94:112,172,s[1]+20,"acc"):AR(172,s[1]+20,248,s[1]+20<94?90:100,"acc");
+    });
+    if(o.caller) b+=T(320,56,o.caller,"s acc","middle");
+    if(o.q) b+=B(250,150,140,36,"Hidden queue","retry twice")+AR(320,120,320,148,"acc");
+    return b;
+  }
+  return FR([
+    [scene({src:[["API Gateway",30,"a web request"]],caller:"caller waits"}),"Synchronous: the caller waits for the answer. Errors go straight back to it."],
+    [scene({src:[["Event source",30,"S3, SNS, EventBridge"]],q:true,caller:"caller does not wait"}),"Asynchronous: Lambda queues the event and answers at once. It retries a failed run twice."],
+    [scene({src:[["Queue or stream",30,"SQS, Kinesis"]],poll:true,caller:"Lambda polls it"}),"Polling: Lambda reads the queue or stream itself, and hands your function batches."]
+  ],4.2,226,"Three ways Lambda is called: synchronous, asynchronous, and polling");
+};
+VIS.lmsqs=function(){
+  function msgs(bad,gone){
+    var b="";
+    for(var i=0;i<5;i++){
+      var c=gone.indexOf(i)>=0?"":(i===bad?"bad":"ok");
+      b+=gone.indexOf(i)>=0?CL(30+i*50,66,44,34,"","d"):CL(30+i*50,66,44,34,"m"+(i+1),c);
+    }
+    return b;
+  }
+  return FR([
+    [T(20,30,"Lambda takes a batch from the queue","b")+msgs(-1,[])+B(330,56,130,50,"Function","batch of 5","acc")+AR(282,83,328,83,"acc"),"Lambda reads several messages at once and calls your function once with all of them."],
+    [T(20,30,"message 3 fails","b")+msgs(2,[])+B(330,56,130,50,"Function","m3 failed","bad")+AR(282,83,328,83,"acc"),"If the function throws, the whole batch is treated as failed and every message comes back."],
+    [T(20,30,"report only the failure","b")+msgs(2,[0,1,3,4])+B(330,56,130,50,"Function","reports m3","ok")+T(30,134,"only m3 comes back","s acc"),"With partial batch responses on, the function names the failures, so only those return."]
+  ],4,184,"Lambda reading an SQS batch, and reporting only the failed message");
+};
+
 function vis(n){return '<div class="vis" data-vis="'+n+'"></div>'}
 function expandVis(h){return h.replace(/<div class="vis" data-vis="(\w+)"><\/div>/g,function(m,n){return '<div class="vis">'+VIS[n]()+'</div><div class="vctl"></div>'})}
 
@@ -7473,7 +7525,7 @@ var DGROUPS=[
   ["Start here",["sd-approach","sd-pick","sd-latency","sd-terms"]],
   ["Building blocks",["sd-v-lb","sd-v-cache","sd-v-rate","sd-data","sd-consistency","sd-saga","sd-v-queue","sd-kafka","sd-api","sd-http","sd-security","sd-reliability","sd-arch","sd-micro"]],
   ["Data and analytics",["sd-bigdata","sd-bigfast","sd-spark","sd-flink"]],
-  ["AWS services",["sd-aws-msg"]],
+  ["AWS services",["sd-aws-msg","sd-aws-lambda"]],
   ["Cloud and infrastructure",["sd-datacenter","sd-docker","sd-eks","sd-cloudauth"]],
   ["Databases",["sd-db-index","sd-db-sql","sd-db-dynamo","sd-db-mongo","sd-db-cassandra","sd-db-redis","sd-db-memcached"]],
   ["Designs",["sd-w-url","sd-w-feed","sd-w-chat","sd-slack","sd-zoom","sd-notify","sd-ride","sd-delivery","sd-ship","sd-geo","sd-search","sd-video","sd-upload","sd-docs","sd-photos","sd-comments","sd-reviews","sd-ads","sd-w-crawler","sd-w-pay","sd-w-ticket","sd-w-kv"]]
@@ -7499,6 +7551,7 @@ var GIST={
   "sd-delivery":["Order state machine","Time the courier","Stock is a guess"],
   "sd-ship":["Hubs and sorting","Scans are events","Plan the last mile"],
   "sd-aws-msg":["SQS: one consumer each","SNS: a copy for everyone","EventBridge routes, Kinesis replays"],
+  "sd-aws-lambda":["Cold start, then warm","Three ways it is called","Idempotent, with a dead-letter queue"],
   "sd-latency":["Cache under 1 ms","Database a few ms","Across the world 200 ms"],
   "sd-approach":["Clarify, estimate, define, draw, go deep","Questions to ask first","Numbers worth knowing"],
   "sd-pick":["Which database, queue and compute","L7, L4, DNS, CDN or gateway","Add a box only when needed"],
@@ -9742,6 +9795,55 @@ sp("sd-aws-msg","SQS, SNS, EventBridge, Kinesis","AWS messaging, and which to us
       "    --wait-time-seconds 20 --visibility-timeout 60",
       "aws sqs delete-message --queue-url $URL --receipt-handle \"$HANDLE\""])],
   sayIt("SQS for work queues, SNS to fan out to several queues, EventBridge to route events by content, Kinesis or Kafka when I need an ordered, replayable stream. Consumers are idempotent, with a visibility timeout longer than the work and a dead-letter queue.")
+]),
+sp("sd-aws-lambda","Lambda and serverless","run code without running servers","lmlife",
+  "Lambda runs your function when something happens, and charges for the time it runs. You never see a server: AWS starts as many copies as the traffic needs.",[
+  ["Animation: cold and warm",vis("lmlife")],
+  ["Animation: how it is called",vis("lmtrig")],
+  ["Animation: Lambda and SQS",vis("lmsqs")],
+  ["What it is good for",
+    table(["Good","Not so good"],[
+      ["Spiky or rare traffic","steady, heavy load all day"],
+      ["Small jobs triggered by events","work longer than 15 minutes"],
+      ["Glue between AWS services","a very strict, tiny delay on every call"],
+      ["No servers to patch","state kept in the process"]
+    ])+'<p>For steady load, containers on <a href="#sd-eks">EKS</a> or Fargate may cost less: see <a href="#sd-docker">Docker</a>.</p>'],
+  ["Limits worth knowing",
+    table(["","Value"],[
+      ["Longest run","15 minutes"],
+      ["Memory","up to 10 GB; more memory also means more CPU"],
+      ["Request size","6 MB synchronous, 1 MB asynchronous"],
+      ["Concurrent runs","1,000 per Region by default, can be raised"],
+      ["Setup (init) time","10 seconds"],
+      ["Failed asynchronous run","retried twice; events kept up to 6 hours"],
+      ["Cold start","usually under 1% of calls; about 100 ms to over 1 s"]
+    ])+'<p>From AWS documentation, which can change.</p>'],
+  ["Rules that save you",
+    ul(["Create clients and connections <b>outside</b> the handler, so warm calls reuse them.",
+        "Make the function <b>idempotent</b>: retries and queue redelivery will run it twice.",
+        "For SQS, make the queue’s visibility timeout at least <b>6 times</b> the function timeout, and turn on <b>partial batch responses</b>.",
+        "Set a timeout and a <b>dead-letter queue</b> or failure destination.",
+        "Many Lambdas opening many database connections can overwhelm it: put a proxy such as RDS Proxy in front."])],
+  ["Often used with",
+    table(["Service","Role"],[
+      ["<b>API Gateway</b>","front door for web requests: auth, throttling, then Lambda"],
+      ["<b>SQS, SNS, EventBridge</b>","what triggers it: see <a href='#sd-aws-msg'>messaging</a>"],
+      ["<b>Step Functions</b>","a workflow of steps, with retries and undo: see <a href='#sd-saga'>sagas</a>"]
+    ])],
+  ["Code",
+    codeBlk(["import json, boto3",
+      "s3 = boto3.client(\"s3\")      # created once per environment",
+      "",
+      "def handler(event, context):",
+      "    failures = []",
+      "    for record in event[\"Records\"]:          # an SQS batch",
+      "        try:",
+      "            body = json.loads(record[\"body\"])   # must be safe to run twice",
+      "            print(body[\"id\"])",
+      "        except Exception:",
+      "            failures.append({\"itemIdentifier\": record[\"messageId\"]})",
+      "    return {\"batchItemFailures\": failures}"])],
+  sayIt("Lambda gives an event-driven function with automatic scale and per-use billing. I keep setup outside the handler, make it idempotent, size the queue timeout against the function timeout, add a dead-letter queue, and move to containers when load is steady.")
 ]),
 sp("sd-datacenter","How data centers work","power, cooling, network and racks","dcnet",
   "A data center is a building made to keep computers powered, cool, connected and secure, all the time. The cloud is other people’s data centers.",[
@@ -12350,6 +12452,9 @@ api:[
 ["Long polling","The server holds the request open until there is something to say.",{p:"sd-api"}],
 ["Server-sent events","The server pushes a one-way stream to the browser over HTTP.",{aka:"SSE",p:"sd-api"}],
 ["WebSocket","A connection that stays open so both sides can send at any time.",{p:"sd-w-chat",v:"chat"}],
+["AWS Lambda","A function that AWS runs when an event arrives, scaling copies up and down and billing by run time.",{p:"sd-aws-lambda",v:"lmlife",aka:"Lambda"}],
+["Provisioned concurrency","Lambda environments kept ready in advance so requests skip the cold start.",{p:"sd-aws-lambda",lab:"lmconc"}],
+["Partial batch response","A queue-triggered function names only the messages that failed, so just those return to the queue.",{p:"sd-aws-lambda",v:"lmsqs"}],
 ["Visibility timeout","How long SQS hides a received message. If it is not deleted by then, it reappears.",{p:"sd-aws-msg",v:"awqueue",lab:"awvis"}],
 ["Event bus","A channel where events are posted, with rules that send each to the right targets.",{p:"sd-aws-msg",v:"awbus"}],
 ["Last mile","The final leg of a delivery, from the local depot to the door.",{p:"sd-ship",v:"shpath"}],
@@ -12488,8 +12593,8 @@ arch:[
 ["Event-driven architecture","Parts react to events instead of calling each other directly.",{see:"Publish/subscribe"}],
 ["Hexagonal architecture","Core logic in the middle, with databases and APIs plugged in through interfaces.",{aka:"ports and adapters"}],
 ["Polyglot programming","Different parts of a system written in different languages, each chosen for its job.",{see:"Polyglot persistence"}],
-["Serverless","You supply code; the provider runs and scales it and bills by use.",{aka:"functions as a service",p:"sd-pick",v:"coldstart"}],
-["Cold start","The extra delay when a new instance must start before it can answer.",{v:"coldstart"}],
+["Serverless","You supply code; the provider runs and scales it and bills by use.",{aka:"functions as a service",p:"sd-aws-lambda",v:"lmlife"}],
+["Cold start","The extra delay when a new instance must start before it can answer.",{p:"sd-aws-lambda",v:"coldstart"}],
 ["Container","An app packaged with what it needs, so it runs the same anywhere.",{p:"sd-docker",v:"dkvm"}],
 ["Virtual machine","A computer made of software, with its own operating system, running on a real one.",{aka:"VM",p:"sd-docker",v:"dkvm"}],
 ["Hypervisor","The layer that creates virtual machines and shares the hardware among them.",{p:"sd-docker",v:"dkvm"}],
@@ -12919,6 +13024,8 @@ var LABINFO={
   xship:["Inside parcel tracking","Open Scan intake."],
   awvis:["Visibility timeout","Change processing time and the timeout, and see when a message is handled twice."],
   xawsq:["Inside a queue system","Open the SQS queue."],
+  lmconc:["How many environments","Change traffic and duration, and see concurrency, throttling and cold starts."],
+  xlambda:["Inside Lambda","Open the execution environment."],
   rate:["Inside a rate limiter","Start with the whole path, then open the gateway, the rules, the algorithms, the counter store or the 429 reply. Each level steps through what happens and lists the metrics to watch."],
   ratelab:["Rate limiter lab: six algorithms","Send single requests, a burst of 10 or a burst that straddles a window edge, and watch six algorithms decide on the same traffic. Compare what each accepts, refuses and lets through in any second."],
   lru:["LRU cache","Click keys to access them and watch what gets evicted. The table runs the same sequence through FIFO and LFU."],
@@ -12971,13 +13078,13 @@ var LABINFO={
   dct:["Compress a block","An 8 by 8 block goes through a real DCT and quantization. Pick a pattern, move the quality slider, and watch how many numbers survive and how close the result is."],
   queens:["N-Queens backtracking","Place queens row by row; when a row has no safe column, undo the last choice. Raise N to see how fast the work grows."]
 };
-var LAB_AT={"sd-aws-msg":["awvis","xawsq"],"sd-ship":["shtrack","xship"],"sd-delivery":["dvsend","xdeliv"],"sd-spark":["sptask","xspark"],"sd-flink":["flwmk","xflink"],"sd-saga":["sarun","xsaga"],"sd-bigfast":["bdscan"],"sd-latency":["ltsum"],"sd-zoom":["zmbw","xzoom"],"sd-cloudauth":["cadecide","xcauth"],"sd-datacenter":["dcpow","xdc"],"sd-docker":["dkbuild","xdocker"],"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
+var LAB_AT={"sd-aws-lambda":["lmconc","xlambda"],"sd-aws-msg":["awvis","xawsq"],"sd-ship":["shtrack","xship"],"sd-delivery":["dvsend","xdeliv"],"sd-spark":["sptask","xspark"],"sd-flink":["flwmk","xflink"],"sd-saga":["sarun","xsaga"],"sd-bigfast":["bdscan"],"sd-latency":["ltsum"],"sd-zoom":["zmbw","xzoom"],"sd-cloudauth":["cadecide","xcauth"],"sd-datacenter":["dcpow","xdc"],"sd-docker":["dkbuild","xdocker"],"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
   "sd-consistency":["quorum","raft"],"sd-v-queue":["pc"],"sd-reliability":["breaker","retry"],"sd-w-crawler":["bloom"],"sd-w-kv":["ring","quorum"],
   "sd-video":["stream","abrsim","codec","gop","dct"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"],"sd-ride":["ride","dispatch"],"sd-notify":["push","pushlab"],"sd-comments":["comments","ranklab","pagelab"],"sd-reviews":["reviews","ratinglab","fakelab"],"sd-ads":["ads","auction","pacing"],
   "sd-l-lru":["lru","lfu"],"sd-l-concurrency":["race","deadlock"],"sd-conpar":["race","deadlock"],"sd-ds-heap":["heap","topk"],"sd-ds-graph":["grid","topo"],"sd-ds-hash":["hashmap","bloom"],
   "sd-al-sort":["sort"],"sd-al-bsearch":["bsearch"],"sd-al-twoptr":["window"],"sd-al-dp":["dp"],"sd-al-dijkstra":["dijkstra"],"sd-al-backtrack":["queens"],
   "sd-al-mono":["mono"],"sd-al-mst":["mst"]};
-var DRL={xawsq:1,xship:1,xdeliv:1,xspark:1,xflink:1,xsaga:1,xzoom:1,xcauth:1,xdc:1,xdocker:1,xchat:1,xslack:1,xkafka:1,xeks:1,xdrive:1,xdocs:1,xphotos:1,xmysql:1,xoracle:1,xdynamo:1,xmongo:1,xcass:1,xredis:1,xmemc:1,codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
+var DRL={xlambda:1,xawsq:1,xship:1,xdeliv:1,xspark:1,xflink:1,xsaga:1,xzoom:1,xcauth:1,xdc:1,xdocker:1,xchat:1,xslack:1,xkafka:1,xeks:1,xdrive:1,xdocs:1,xphotos:1,xmysql:1,xoracle:1,xdynamo:1,xmongo:1,xcass:1,xredis:1,xmemc:1,codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
 function labBlock(n,pre){return [(DRL[n]?"Explore: ":(pre||""))+LABINFO[n][0],'<p>'+LABINFO[n][1]+'</p>'+lab(n)]}
 /* The same lab used to sit on several pages. Each lab lives on one page; the others point to it. */
 var LAB_ALSO={"sd-w-kv":{ring:"sd-data",quorum:"sd-consistency"},"sd-l-lru":{lru:"sd-v-cache",lfu:"sd-v-cache"},"sd-w-crawler":{bloom:"sd-ds-hash"},
@@ -20652,6 +20759,55 @@ DRILL.xawsq={crumb:"Queue system",h:196,label:"Inside a queue-based system on AW
   }
 };
 LABS.xawsq=function(el){lxDrill(el,DRILL.xawsq)};
+
+LABS.lmconc=function(el){
+  var st={rps:200,ms:300,cap:0,prov:0},LIMIT=1000;
+  el.innerHTML=lxRange("rps","Requests per second",1,3000,1,200)+lxRange("ms","Each takes (milliseconds)",10,5000,10,300)
+    +lxRange("cap","Reserved concurrency cap (0 = none)",0,1000,10,0)+lxRange("prov","Provisioned concurrency (kept warm)",0,1000,10,0)
+    +'<div class="lview"></div><p class="lmsg" aria-live="polite"></p><p class="lk lnote"></p>';
+  function draw(){
+    var need=Math.ceil(st.rps*st.ms/1000),limit=st.cap?Math.min(st.cap,LIMIT):LIMIT,run=Math.min(need,limit),throttled=need>limit?Math.round((1-limit/need)*100):0;
+    var cold=Math.max(0,run-st.prov),max=Math.max(need,limit,st.prov,1);
+    function X(v){return 4+v/max*380}
+    var s=T(4,12,"needed","s")+'<rect class="nd '+(need>limit?"bad":"ok")+'" x="4" y="16" width="'+Math.max(2,X(need)-4).toFixed(1)+'" height="16" rx="3"/>'
+      +T(4,52,"allowed","s")+'<rect class="nd acc" x="4" y="56" width="'+Math.max(2,X(limit)-4).toFixed(1)+'" height="16" rx="3"/>'
+      +T(4,92,"kept warm","s")+'<rect class="nd ok" x="4" y="96" width="'+Math.max(2,X(Math.min(st.prov,run))-4).toFixed(1)+'" height="16" rx="3"/>';
+    el.querySelector(".lview").innerHTML='<svg viewBox="0 0 400 120" style="max-width:520px" role="img" aria-label="Concurrent environments needed, allowed and kept warm">'+s+'</svg>';
+    el.querySelector(".lmsg").textContent=throttled?need.toLocaleString("en-US")+" environments are needed but only "+limit.toLocaleString("en-US")+" are allowed: about "+throttled+"% of requests are throttled.":need.toLocaleString("en-US")+" environments run at once. "+(cold?"Up to "+cold.toLocaleString("en-US")+" may need a cold start as traffic grows.":"All are kept warm, so no cold starts.");
+    el.querySelector(".lnote").innerHTML="Concurrency = requests per second × seconds per request. The account limit is 1,000 per Region by default and can be raised on request."
+      +"<br>Reserved concurrency guarantees and caps; provisioned concurrency pre-starts environments. A steady-state estimate.";
+  }
+  lxBind(el,st,draw);
+  draw();
+};
+DRILL.xlambda={crumb:"Lambda",h:196,label:"Inside Lambda",summary:"What sits between an event and your code. Click Environment to open it.",
+  nodes:[
+    dbN("src",0,0,"Event source","API, queue, S3","Whatever triggers the function."),
+    dbN("svc",1,0,"Lambda service","routes, scales","Finds or creates an environment, and tracks concurrency."),
+    dbN("env",2,0,"Environment","your code runs","An isolated sandbox with your code and a share of memory and CPU.","acc","env"),
+    dbN("role",3,0,"IAM role","what it may do","The function’s permissions, not yours."),
+    dbN("logs",2,1,"CloudWatch","logs, metrics","Output and metrics appear here automatically."),
+    dbN("vpc",3,1,"Your network","VPC, database","Optional: reach private resources.")
+  ],
+  edges:dbEdges("src-svc svc-env env-role env-logs env-vpc"),
+  steps:dbSteps([["src svc","An event arrives."],["svc env","An environment is found or created."],["env role","Your code calls services with the role."],["env logs","Logs and metrics go out."],["env vpc","Or reaches a private database."]]),
+  metrics:[["Invocations","Load","Follows the traffic","Unexpected drop"],["Errors","Failed runs","Near zero","Rising"],["Throttles","Out of concurrency","Zero","Any, for a user-facing function"],["Duration (p99)","Slow tail, cold starts","Well under the timeout","Near the timeout"],["ConcurrentExecutions","How close to the limit","Below the limit","Near the limit"],["IteratorAge (streams)","How far behind","Small","Growing"],["AsyncEventAge, DeadLetterErrors","Async backlog and lost events","Small, zero","Growing, any"]],
+  fail:"A failed asynchronous run is retried twice by default, then dropped unless a dead-letter queue or failure destination catches it. A failed queue batch returns to the queue.",
+  parts:{
+    env:{name:"Environment",h:196,label:"The life of an execution environment",summary:"The setup work is done once, then reused for many requests.",
+      nodes:[
+        dbN("init",0,0,"INIT","once per start","Start the runtime, load code, run code outside the handler.","acc"),
+        dbN("inv",1,0,"INVOKE","each request","Your handler runs. Billed by duration.","acc"),
+        dbN("idle",2,0,"Idle","waits, frozen","Kept for a while for the next request."),
+        dbN("end",3,0,"SHUTDOWN","retired","Replaced after idle time or every few hours."),
+        dbN("tmp",1,1,"Memory and /tmp","survive reuse","Values outside the handler persist between requests.")
+      ],
+      edges:dbEdges("init-inv inv-idle idle-end inv-tmp"),
+      steps:dbSteps([["init inv","Setup finishes: handle the first request."],["inv idle","Done: wait."],["idle end","Eventually retired."],["inv tmp","State may carry over, so never rely on it."]])
+    }
+  }
+};
+LABS.xlambda=function(el){lxDrill(el,DRILL.xlambda)};
 LABS.rate=function(el){lxDrill(el,DRILL.rate)};
 LABS.ratelab=function(el){
   var AL=[["tb","Token bucket"],["lb","Leaky bucket"],["fw","Fixed window"],["sl","Sliding log"],["sc","Two windows"],["cc","Concurrency cap"]];
