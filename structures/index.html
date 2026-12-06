@@ -6971,6 +6971,98 @@ VIS.lmsqs=function(){
   ],4,184,"Lambda reading an SQS batch, and reporting only the failed message");
 };
 
+/* ---- AWS data stores ---- */
+VIS.awrds=function(){
+  function scene(o){
+    var b=B(20,92,100,44,"App","");
+    b+=B(230,40,130,48,o.p||"Primary","zone A",o.pc||"acc");
+    b+=B(230,150,130,48,o.s||"Standby","zone B",o.sc||"");
+    b+=B(470,40,130,48,"Read replica","zone A or B",o.rc||"");
+    b+=o.w?AR(122,106,228,68,"acc"):"";
+    if(o.sync) b+=AR(295,90,295,148,"ok")+T(305,124,"copied first","s ok");
+    if(o.async) b+=AR(362,64,468,64,"acc d")+T(366,54,"later","s");
+    if(o.read) b+=L("M70 90 L70 22 L535 22","acc")+AR(535,22,535,38,"acc");
+    if(o.fail) b+=AR(122,126,228,170,"ok");
+    return b;
+  }
+  return FR([
+    [scene({w:1}),"A write goes to the primary database."],
+    [scene({w:1,sync:1}),"With Multi-AZ, it is copied to the standby in another zone before the write is confirmed."],
+    [scene({w:1,sync:1,async:1}),"A read replica is fed afterwards. It can lag behind the primary."],
+    [scene({read:1,rc:"acc"}),"Reads can go to the replica to spread load, but may return slightly old data."],
+    [scene({p:"Primary",pc:"bad",s:"New primary",sc:"ok",fail:1}),"Primary fails: the standby takes over and the address stays the same. The app reconnects."]
+  ],4.2,250,"RDS: a primary with a standby for failover and a read replica for reads");
+};
+VIS.awaur=function(){
+  function scene(o){
+    var b=B(30,30,120,44,o.w||"Writer","",o.wc||"acc")+B(30,90,120,44,o.r1?"New writer":"Reader","",o.r1||"")+B(30,150,120,44,"Reader","","");
+    b+=L("M300 26 H620 V198 H300 Z","d");
+    ["Zone A","Zone B","Zone C"].forEach(function(z,i){
+      var x=312+i*100,bad=o.lost===i;
+      b+=T(x+42,46,z,"s","middle");
+      [0,1].forEach(function(k){
+        var on=o.ok&&o.ok.indexOf(i*2+k)>=0;
+        b+=CL(x,58+k*48,84,40,"copy",bad?"bad":(on?"ok":""));
+      });
+    });
+    b+=T(460,184,"six copies in three zones","s","middle");
+    if(o.write) b+=AR(152,52,298,52,"acc");
+    if(o.read) b+=AR(152,112,298,112,"acc")+AR(152,172,298,172,"acc");
+    return b;
+  }
+  return FR([
+    [scene({}),"A cluster has a writer and readers on top of one shared storage volume."],
+    [scene({write:1,ok:[0,1,2,3]}),"A write is confirmed when four of the six copies have it."],
+    [scene({read:1}),"Readers read the same volume, so there is no separate copy to keep up to date."],
+    [scene({lost:0,ok:[2,3,4,5],write:1}),"Lose a whole zone and the other four copies still accept writes."],
+    [scene({w:"Writer",wc:"bad",r1:"ok"}),"If the writer fails, a reader is promoted. The data is already in the shared storage."]
+  ],4.2,252,"Aurora: writer and readers sharing six copies of storage across three zones");
+};
+VIS.awec=function(){
+  function shard(i,o){
+    var y=24+i*60,p=o.fail===i;
+    return B(300,y,120,40,p?"Primary":"Primary","slots "+["0-5460","5461-10922","10923-16383"][i],p?"bad":(o.hit===i?"acc":""))
+      +B(460,y,120,40,p?"New primary":"Replica","a copy",p?"ok":(o.rep===i?"acc":""));
+  }
+  function scene(o){
+    var b=B(20,84,110,44,"App","key user:42");
+    for(var i=0;i<3;i++) b+=shard(i,o);
+    if(o.go) b+=AR(132,106,298,104,"acc");
+    if(o.copy) b+=AR(422,104,458,104,"acc d");
+    if(o.rread) b+=L("M75 82 L75 14 L520 14","acc")+AR(520,14,520,22,"acc");
+    if(o.failover) b+=AR(132,106,458,104,"ok");
+    return b;
+  }
+  return FR([
+    [scene({go:1}),"The key is hashed to one of 16,384 slots. The shard that owns that slot gets the request."],
+    [scene({go:1,hit:1}),"The write lands on that shard’s primary, and the app gets its answer."],
+    [scene({go:1,hit:1,copy:1,rep:1}),"The primary copies it to the replica afterwards, without making the app wait."],
+    [scene({rread:1}),"Reads can be sent to replicas to spread the load. They may be slightly behind."],
+    [scene({fail:1}),"Primary fails: the replica with the least lag is promoted. The last writes may be lost."]
+  ],4.2,230,"ElastiCache cluster: keys hashed to shards, each with a primary and a replica");
+};
+VIS.awss3=function(){
+  function obj(x,y,t,c){return CL(x,y,96,30,t,c||"")}
+  function bucket(o){
+    return B(20,84,90,44,"Client","")
+      +L("M180 26 H440 V176 H180 Z","d")+T(310,46,"bucket: my-photos","s","middle")
+      +obj(196,58,"a.jpg")+obj(310,58,"b.jpg")+obj(196,100,"c.pdf")+obj(310,100,o.n?"d.jpg":"",o.n?"ok":"")
+      +(o.put?AR(112,106,178,106,"acc"):"")+(o.get?AR(178,126,112,126,"ok"):"");
+  }
+  function classes(){
+    return B(20,70,140,50,"Standard","fast, costs most")+AR(162,95,198,95,"acc")
+      +B(200,70,190,50,"Infrequent access","cheaper, rarely read")+AR(392,95,428,95,"acc")
+      +B(430,70,190,50,"Archive (Glacier)","cheapest, slow to read")
+      +T(320,150,"a lifecycle rule moves objects as they age","s","middle");
+  }
+  return FR([
+    [bucket({}),"A bucket holds objects. Each object is found by its key, such as photos/2026/a.jpg."],
+    [bucket({put:1,n:1}),"You upload by key. A big file is sent in parts, in parallel, and joined at the end."],
+    [bucket({put:1,n:1,get:1}),"Read it back right away and you get the new version. Reads and lists are strongly consistent."],
+    [classes(),"Rules can move old objects to cheaper, slower storage classes, or delete them."]
+  ],4.2,220,"S3: a bucket of objects found by key, strong consistency, and storage classes");
+};
+
 function vis(n){return '<div class="vis" data-vis="'+n+'"></div>'}
 function expandVis(h){return h.replace(/<div class="vis" data-vis="(\w+)"><\/div>/g,function(m,n){return '<div class="vis">'+VIS[n]()+'</div><div class="vctl"></div>'})}
 
@@ -7525,7 +7617,7 @@ var DGROUPS=[
   ["Start here",["sd-approach","sd-pick","sd-latency","sd-terms"]],
   ["Building blocks",["sd-v-lb","sd-v-cache","sd-v-rate","sd-data","sd-consistency","sd-saga","sd-v-queue","sd-kafka","sd-api","sd-http","sd-security","sd-reliability","sd-arch","sd-micro"]],
   ["Data and analytics",["sd-bigdata","sd-bigfast","sd-spark","sd-flink"]],
-  ["AWS services",["sd-aws-msg","sd-aws-lambda"]],
+  ["AWS services",["sd-aws-msg","sd-aws-lambda","sd-aws-data"]],
   ["Cloud and infrastructure",["sd-datacenter","sd-docker","sd-eks","sd-cloudauth"]],
   ["Databases",["sd-db-index","sd-db-sql","sd-db-dynamo","sd-db-mongo","sd-db-cassandra","sd-db-redis","sd-db-memcached"]],
   ["Designs",["sd-w-url","sd-w-feed","sd-w-chat","sd-slack","sd-zoom","sd-notify","sd-ride","sd-delivery","sd-ship","sd-geo","sd-search","sd-video","sd-upload","sd-docs","sd-photos","sd-comments","sd-reviews","sd-ads","sd-w-crawler","sd-w-pay","sd-w-ticket","sd-w-kv"]]
@@ -7552,6 +7644,7 @@ var GIST={
   "sd-ship":["Hubs and sorting","Scans are events","Plan the last mile"],
   "sd-aws-msg":["SQS: one consumer each","SNS: a copy for everyone","EventBridge routes, Kinesis replays"],
   "sd-aws-lambda":["Cold start, then warm","Three ways it is called","Idempotent, with a dead-letter queue"],
+  "sd-aws-data":["Pick the store by how you read","Multi-AZ for failover, replicas for reads","Pool connections, read primary after a write"],
   "sd-latency":["Cache under 1 ms","Database a few ms","Across the world 200 ms"],
   "sd-approach":["Clarify, estimate, define, draw, go deep","Questions to ask first","Numbers worth knowing"],
   "sd-pick":["Which database, queue and compute","L7, L4, DNS, CDN or gateway","Add a box only when needed"],
@@ -9844,6 +9937,53 @@ sp("sd-aws-lambda","Lambda and serverless","run code without running servers","l
       "            failures.append({\"itemIdentifier\": record[\"messageId\"]})",
       "    return {\"batchItemFailures\": failures}"])],
   sayIt("Lambda gives an event-driven function with automatic scale and per-use billing. I keep setup outside the handler, make it idempotent, size the queue timeout against the function timeout, add a dead-letter queue, and move to containers when load is steady.")
+]),
+sp("sd-aws-data","Data stores on AWS","RDS, Aurora, DynamoDB, ElastiCache, S3","awrds",
+  "AWS runs a managed version of each store in this sheet: it keeps the copies, the backups and the failover. You choose by how you read the data.",[
+  ["Animation: RDS",vis("awrds")],
+  ["Animation: Aurora",vis("awaur")],
+  ["Animation: ElastiCache",vis("awec")],
+  ["Animation: S3",vis("awss3")],
+  ["Pick by need",
+    table(["You need","Use","Learn more"],[
+      ["Related tables and transactions","<b>RDS</b> (MySQL, PostgreSQL, …)","<a href='#sd-db-sql'>SQL databases</a>"],
+      ["The same, with more readers and quick failover","<b>Aurora</b>","<a href='#sd-data'>Databases</a>"],
+      ["Get and put by key at huge scale","<b>DynamoDB</b>","<a href='#sd-db-dynamo'>DynamoDB</a>"],
+      ["Speed in front of a database","<b>ElastiCache</b> (Valkey or Redis)","<a href='#sd-db-redis'>Redis</a>, <a href='#sd-v-cache'>caching</a>"],
+      ["Files, images, data lake","<b>S3</b>","<a href='#sd-upload'>File storage</a>"]
+    ])],
+  ["When something fails",
+    table(["Store","What protects you","Watch for"],[
+      ["RDS Multi-AZ","a synchronous standby in another zone; the address stays the same","the standby does not serve reads"],
+      ["RDS read replica","asynchronous copy that serves reads","it lags; not a failover plan alone"],
+      ["Aurora","six copies in three zones; replicas take over","up to 15 replicas; reads can lag a little"],
+      ["ElastiCache","a replica is promoted","asynchronous: last writes may be lost"],
+      ["S3","stored redundantly, designed for 11 nines of durability","strongly consistent reads and lists"]
+    ])],
+  ["Limits worth knowing",
+    table(["","Value"],[
+      ["DynamoDB item","400 KB"],
+      ["DynamoDB partition","about 3,000 read units and 1,000 write units per second"],
+      ["Aurora replicas","up to 15 per cluster"],
+      ["ElastiCache cluster","up to 500 shards (after a limit increase), each with up to 5 replicas"],
+      ["S3 one upload","5 GB; larger objects use multipart, up to about 48.8 TiB"],
+      ["S3 reads per prefix","at least 11,000 per second (it was 5,500)"]
+    ])+'<p>From AWS documentation, which can change. Work out DynamoDB units in the lab.</p>'],
+  ["Rules that save you",
+    ul(["A read replica lags: after a write, <b>read from the primary</b> for a moment, or the user may not see their own change.",
+        "Multi-AZ is for <b>failover</b>, replicas are for <b>read scale</b>. They are different things.",
+        "Many Lambdas open many connections: put <b>RDS Proxy</b> in front.",
+        "Put big files in S3 and only the <b>key</b> in the database. Upload with a presigned link so the file skips your server.",
+        "A cache should speed things up, never be required: handle a miss and a failover.",
+        "Spread DynamoDB keys, or one hot key throttles even when the table has room."])],
+  ["Code",
+    codeBlk(["import boto3","s3 = boto3.client(\"s3\")","",
+      "# a link the browser can PUT to for five minutes",
+      "url = s3.generate_presigned_url(",
+      "    \"put_object\",",
+      "    Params={\"Bucket\": \"my-uploads\", \"Key\": \"u42/photo.jpg\"},",
+      "    ExpiresIn=300)"])],
+  sayIt("I match each need to a store: RDS or Aurora for related data, DynamoDB for key access at scale, ElastiCache in front, S3 for files. I use Multi-AZ for failover and replicas for reads, keep connections pooled, and read from the primary right after a write.")
 ]),
 sp("sd-datacenter","How data centers work","power, cooling, network and racks","dcnet",
   "A data center is a building made to keep computers powered, cool, connected and secure, all the time. The cloud is other people’s data centers.",[
@@ -12452,6 +12592,12 @@ api:[
 ["Long polling","The server holds the request open until there is something to say.",{p:"sd-api"}],
 ["Server-sent events","The server pushes a one-way stream to the browser over HTTP.",{aka:"SSE",p:"sd-api"}],
 ["WebSocket","A connection that stays open so both sides can send at any time.",{p:"sd-w-chat",v:"chat"}],
+["Amazon RDS","A managed relational database on AWS: AWS runs the servers, backups and failover.",{p:"sd-aws-data",v:"awrds",aka:"RDS"}],
+["Amazon Aurora","A managed MySQL- and PostgreSQL-compatible database whose readers and writer share one six-copy storage volume.",{p:"sd-aws-data",v:"awaur",aka:"Aurora"}],
+["Multi-AZ","A synchronous standby in another zone that takes over if the primary fails.",{p:"sd-aws-data",v:"awrds"}],
+["Amazon ElastiCache","A managed Valkey, Redis OSS or Memcached cache, with shards and replicas.",{p:"sd-aws-data",v:"awec",aka:"ElastiCache"}],
+["RDS Proxy","A pool that shares a few database connections among many callers, such as Lambdas.",{p:"sd-aws-data",lab:"xawdata"}],
+["Storage class","How S3 stores an object: faster and dearer, or slower and cheaper for rarely used data.",{p:"sd-aws-data",v:"awss3"}],
 ["AWS Lambda","A function that AWS runs when an event arrives, scaling copies up and down and billing by run time.",{p:"sd-aws-lambda",v:"lmlife",aka:"Lambda"}],
 ["Provisioned concurrency","Lambda environments kept ready in advance so requests skip the cold start.",{p:"sd-aws-lambda",lab:"lmconc"}],
 ["Partial batch response","A queue-triggered function names only the messages that failed, so just those return to the queue.",{p:"sd-aws-lambda",v:"lmsqs"}],
@@ -13026,6 +13172,8 @@ var LABINFO={
   xawsq:["Inside a queue system","Open the SQS queue."],
   lmconc:["How many environments","Change traffic and duration, and see concurrency, throttling and cold starts."],
   xlambda:["Inside Lambda","Open the execution environment."],
+  awcap:["DynamoDB units","Item size and traffic give read units, write units and partitions."],
+  xawdata:["Inside a data tier","Cache, proxy, writer, readers and Aurora storage."],
   rate:["Inside a rate limiter","Start with the whole path, then open the gateway, the rules, the algorithms, the counter store or the 429 reply. Each level steps through what happens and lists the metrics to watch."],
   ratelab:["Rate limiter lab: six algorithms","Send single requests, a burst of 10 or a burst that straddles a window edge, and watch six algorithms decide on the same traffic. Compare what each accepts, refuses and lets through in any second."],
   lru:["LRU cache","Click keys to access them and watch what gets evicted. The table runs the same sequence through FIFO and LFU."],
@@ -13078,13 +13226,13 @@ var LABINFO={
   dct:["Compress a block","An 8 by 8 block goes through a real DCT and quantization. Pick a pattern, move the quality slider, and watch how many numbers survive and how close the result is."],
   queens:["N-Queens backtracking","Place queens row by row; when a row has no safe column, undo the last choice. Raise N to see how fast the work grows."]
 };
-var LAB_AT={"sd-aws-lambda":["lmconc","xlambda"],"sd-aws-msg":["awvis","xawsq"],"sd-ship":["shtrack","xship"],"sd-delivery":["dvsend","xdeliv"],"sd-spark":["sptask","xspark"],"sd-flink":["flwmk","xflink"],"sd-saga":["sarun","xsaga"],"sd-bigfast":["bdscan"],"sd-latency":["ltsum"],"sd-zoom":["zmbw","xzoom"],"sd-cloudauth":["cadecide","xcauth"],"sd-datacenter":["dcpow","xdc"],"sd-docker":["dkbuild","xdocker"],"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
+var LAB_AT={"sd-aws-data":["awcap","xawdata"],"sd-aws-lambda":["lmconc","xlambda"],"sd-aws-msg":["awvis","xawsq"],"sd-ship":["shtrack","xship"],"sd-delivery":["dvsend","xdeliv"],"sd-spark":["sptask","xspark"],"sd-flink":["flwmk","xflink"],"sd-saga":["sarun","xsaga"],"sd-bigfast":["bdscan"],"sd-latency":["ltsum"],"sd-zoom":["zmbw","xzoom"],"sd-cloudauth":["cadecide","xcauth"],"sd-datacenter":["dcpow","xdc"],"sd-docker":["dkbuild","xdocker"],"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
   "sd-consistency":["quorum","raft"],"sd-v-queue":["pc"],"sd-reliability":["breaker","retry"],"sd-w-crawler":["bloom"],"sd-w-kv":["ring","quorum"],
   "sd-video":["stream","abrsim","codec","gop","dct"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"],"sd-ride":["ride","dispatch"],"sd-notify":["push","pushlab"],"sd-comments":["comments","ranklab","pagelab"],"sd-reviews":["reviews","ratinglab","fakelab"],"sd-ads":["ads","auction","pacing"],
   "sd-l-lru":["lru","lfu"],"sd-l-concurrency":["race","deadlock"],"sd-conpar":["race","deadlock"],"sd-ds-heap":["heap","topk"],"sd-ds-graph":["grid","topo"],"sd-ds-hash":["hashmap","bloom"],
   "sd-al-sort":["sort"],"sd-al-bsearch":["bsearch"],"sd-al-twoptr":["window"],"sd-al-dp":["dp"],"sd-al-dijkstra":["dijkstra"],"sd-al-backtrack":["queens"],
   "sd-al-mono":["mono"],"sd-al-mst":["mst"]};
-var DRL={xlambda:1,xawsq:1,xship:1,xdeliv:1,xspark:1,xflink:1,xsaga:1,xzoom:1,xcauth:1,xdc:1,xdocker:1,xchat:1,xslack:1,xkafka:1,xeks:1,xdrive:1,xdocs:1,xphotos:1,xmysql:1,xoracle:1,xdynamo:1,xmongo:1,xcass:1,xredis:1,xmemc:1,codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
+var DRL={xawdata:1,xlambda:1,xawsq:1,xship:1,xdeliv:1,xspark:1,xflink:1,xsaga:1,xzoom:1,xcauth:1,xdc:1,xdocker:1,xchat:1,xslack:1,xkafka:1,xeks:1,xdrive:1,xdocs:1,xphotos:1,xmysql:1,xoracle:1,xdynamo:1,xmongo:1,xcass:1,xredis:1,xmemc:1,codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
 function labBlock(n,pre){return [(DRL[n]?"Explore: ":(pre||""))+LABINFO[n][0],'<p>'+LABINFO[n][1]+'</p>'+lab(n)]}
 /* The same lab used to sit on several pages. Each lab lives on one page; the others point to it. */
 var LAB_ALSO={"sd-w-kv":{ring:"sd-data",quorum:"sd-consistency"},"sd-l-lru":{lru:"sd-v-cache",lfu:"sd-v-cache"},"sd-w-crawler":{bloom:"sd-ds-hash"},
@@ -20808,6 +20956,57 @@ DRILL.xlambda={crumb:"Lambda",h:196,label:"Inside Lambda",summary:"What sits bet
   }
 };
 LABS.xlambda=function(el){lxDrill(el,DRILL.xlambda)};
+
+LABS.awcap=function(el){
+  var st={kb:4,rps:2000,wps:300,mode:"strong"},F={strong:1,eventual:0.5,transactional:2};
+  el.innerHTML=lxRange("kb","Item size (KB)",1,400,1,4)+lxRange("rps","Reads per second",0,50000,50,2000)+lxRange("wps","Writes per second",0,20000,50,300)
+    +'<div class="lbtns" role="group" aria-label="Kind of read"><span class="lk">Kind of read</span><button type="button" data-b="strong">strong</button><button type="button" data-b="eventual">eventual</button><button type="button" data-b="transactional">transactional</button></div>'
+    +'<div class="lview"></div><p class="lmsg" aria-live="polite"></p><p class="lk lnote"></p>';
+  function f(v){return v.toLocaleString("en-US")}
+  function draw(){
+    var perR=Math.ceil(st.kb/4)*F[st.mode],perW=st.kb;
+    var ru=Math.ceil(st.rps*perR),wu=Math.ceil(st.wps*perW),parts=Math.max(1,Math.ceil(ru/3000),Math.ceil(wu/1000)),mx=Math.max(ru,wu,1);
+    function X(v){return Math.max(2,v/mx*300)}
+    var s=T(4,12,"read units per second","s")+'<rect class="nd acc" x="4" y="16" width="'+X(ru).toFixed(1)+'" height="16" rx="3"/>'
+      +T(4,56,"write units per second","s")+'<rect class="nd ok" x="4" y="60" width="'+X(wu).toFixed(1)+'" height="16" rx="3"/>';
+    el.querySelector(".lview").innerHTML='<svg viewBox="0 0 400 86" style="max-width:520px" role="img" aria-label="Read and write units needed per second">'+s+'</svg>';
+    el.querySelector(".lmsg").textContent="Each read costs "+f(perR)+(perR===1?" unit":" units")+" and each write "+f(perW)+(perW===1?" unit":" units")+". That is "+f(ru)+" read units and "+f(wu)+" write units per second: spread across at least "+f(parts)+(parts===1?" partition’s":" partitions’")+" worth of keys.";
+    el.querySelector(".lnote").innerHTML="A read unit is a 4 KB strong read per second (two eventual reads, or half a transactional read). A write unit is 1 KB per second. Each partition handles about 3,000 read and 1,000 write units."
+      +"<br>Sizes round up. A single hot key is limited to one partition, however many you need in total.";
+    el.querySelectorAll("[data-b]").forEach(function(b){b.setAttribute("aria-pressed",String(b.getAttribute("data-b")===st.mode))});
+  }
+  lxBind(el,st,draw);
+  el.addEventListener("click",function(e){var b=e.target.closest("button");if(!b||!b.hasAttribute("data-b")) return;st.mode=b.getAttribute("data-b");draw()});
+  draw();
+};
+DRILL.xawdata={crumb:"Data tier",h:196,label:"Inside a typical AWS data tier",summary:"A cache in front, a pooled connection to the writer, readers for reads. Click Storage to open it.",
+  nodes:[
+    dbN("app",0,0,"Your app","web or Lambda","Reads the cache first, then the database."),
+    dbN("cache",1,0,"ElastiCache","hot reads","Answers repeated reads from memory.","acc"),
+    dbN("proxy",1,1,"RDS Proxy","pooling","Shares a few database connections among many callers."),
+    dbN("writer",2,0,"Writer","takes all writes","The one instance that accepts writes.","acc"),
+    dbN("reader",2,1,"Reader","takes reads","Serves reads. On Aurora it shares the writer’s storage."),
+    dbN("store",3,0,"Storage","six copies","Aurora’s shared volume, copied across three zones.","acc","store")
+  ],
+  edges:dbEdges("app-cache app-proxy proxy-writer proxy-reader writer-reader writer-store reader-store"),
+  steps:dbSteps([["app cache","Look in the cache first."],["app proxy","On a miss, go through the proxy."],["proxy writer","Writes go to the writer."],["proxy reader","Reads can go to a reader."],["writer store","The writer saves to shared storage."],["reader store","Readers read the same storage."]]),
+  metrics:[["CPUUtilization","Database load","Well below 100%","Steady high"],["DatabaseConnections","Connections held","Below the limit","Near the limit"],["AuroraReplicaLag / ReplicaLag","How stale readers are","Milliseconds to seconds","Growing"],["CacheHitRate","Reads the cache answered","High","Falling"],["Evictions","Cache is full","Zero","Rising"],["ThrottledRequests (DynamoDB)","Over capacity","Zero","Any"],["4xxErrors, 5xxErrors (S3)","Failed requests","Near zero","Rising"]],
+  fail:"If the writer fails, a standby or a reader is promoted and the app reconnects, so keep connection retries on. A cache failure should slow the app, not stop it.",
+  parts:{
+    store:{name:"Storage",h:196,label:"Aurora’s shared storage",summary:"One volume, six copies, three zones; a write needs four.",
+      nodes:[
+        dbN("log",0,0,"Write","from the writer","The writer sends changes to storage.","acc"),
+        dbN("quorum",1,0,"4 of 6","write quorum","A write is confirmed once four copies have it.","acc"),
+        dbN("za",2,0,"Zone A","two copies","Two of the six copies."),
+        dbN("zb",2,1,"Zone C","two copies","Two of the six copies."),
+        dbN("zc",1,1,"Zone B","two copies","Two of the six copies.")
+      ],
+      edges:dbEdges("log-quorum quorum-za quorum-zb quorum-zc"),
+      steps:dbSteps([["log quorum","A change is sent to all six copies."],["quorum za","Zone A stores two."],["quorum zc","Zone B stores two."],["quorum zb","Zone C stores two."]])
+    }
+  }
+};
+LABS.xawdata=function(el){lxDrill(el,DRILL.xawdata)};
 LABS.rate=function(el){lxDrill(el,DRILL.rate)};
 LABS.ratelab=function(el){
   var AL=[["tb","Token bucket"],["lb","Leaky bucket"],["fw","Fixed window"],["sl","Sliding log"],["sc","Two windows"],["cc","Concurrency cap"]];
