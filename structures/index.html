@@ -7144,6 +7144,48 @@ VIS.awemr=function(){
   ],4.4,250,"EMR: a primary, core nodes, task nodes added for peaks, and shutdown when done");
 };
 
+/* ---- AWS service map ---- */
+VIS.awmap=function(){
+  var X1=[10,140,270,400,530],X2=[530,400,270,140,10];
+  function scene(n){
+    var r1=[["User","a browser",""],["Route 53","DNS",""],["CloudFront","CDN","acc"],["Front door","ALB or API GW","acc"],["Compute","code runs","acc"]];
+    var r2=[["Cache","ElastiCache",""],["Database","RDS, DynamoDB",""],["S3","files",""],["Queue","SQS",""],["Workers","Lambda or ECS",""]];
+    var b="",i;
+    for(i=0;i<5;i++) if(i<n) b+=B(X1[i],30,100,44,r1[i][0],r1[i][1],i===n-1?"ok":r1[i][2]);
+    for(i=1;i<n&&i<5;i++) b+=AR(X1[i-1]+102,52,X1[i]-2,52,"acc");
+    if(n>=6){
+      for(i=0;i<5;i++) b+=B(X2[i],130,100,44,r2[i][0],r2[i][1],(n===6&&i<3)?"ok":(n===7&&i>=3?"ok":""));
+      [0,1,2].forEach(function(k){b+=AR(580,76,X2[k]+50,128,"acc")});
+    }
+    if(n>=7){b+=AR(580,76,190,128,"acc")+AR(138,152,112,152,"acc")}
+    return b;
+  }
+  return FR([
+    [scene(2),"Route 53 turns the name into an address, and can send users to the nearest region."],
+    [scene(3),"CloudFront, a CDN, serves cached copies from a place near the user."],
+    [scene(4),"A load balancer or API Gateway is the front door: it spreads requests and checks access."],
+    [scene(5),"Your code runs on Lambda, containers (ECS or EKS) or plain servers (EC2)."],
+    [scene(6),"It reads and writes a cache, a database and files in S3."],
+    [scene(7),"Slow work goes into a queue, and workers pick it up later."]
+  ],4.2,210,"A request through AWS: DNS, CDN, front door, compute, data and a queue for slow work");
+};
+VIS.awmanage=function(){
+  var C=[["EC2","servers, OS, app"],["ECS/EKS on EC2","nodes + app"],["Fargate","containers only"],["Lambda","functions only"]];
+  function scene(hi){
+    var b="";
+    C.forEach(function(c,i){b+=B(10+i*160,34,140,60,c[0],c[1],hi===i?"ok":"")});
+    b+=AR(10,128,620,128,"acc")+T(315,150,"you run less, you control less","s","middle");
+    return b;
+  }
+  return FR([
+    [scene(-1),"Compute services trade control for convenience. Further right, AWS runs more for you."],
+    [scene(0),"EC2: a server you manage. Full control, any software, GPUs. You patch and scale it."],
+    [scene(1),"Containers on servers you manage: pick it for Kubernetes (EKS) or tight control."],
+    [scene(2),"Fargate: containers with no servers. Up to 32 vCPU and 244 GiB per task, and no GPU."],
+    [scene(3),"Lambda: just functions, up to 15 minutes each. It scales itself and bills per run."]
+  ],4,196,"Compute services from most control to least: EC2, containers on EC2, Fargate, Lambda");
+};
+
 function vis(n){return '<div class="vis" data-vis="'+n+'"></div>'}
 function expandVis(h){return h.replace(/<div class="vis" data-vis="(\w+)"><\/div>/g,function(m,n){return '<div class="vis">'+VIS[n]()+'</div><div class="vctl"></div>'})}
 
@@ -7698,7 +7740,7 @@ var DGROUPS=[
   ["Start here",["sd-approach","sd-pick","sd-latency","sd-terms"]],
   ["Building blocks",["sd-v-lb","sd-v-cache","sd-v-rate","sd-data","sd-consistency","sd-saga","sd-v-queue","sd-kafka","sd-api","sd-http","sd-security","sd-reliability","sd-arch","sd-micro"]],
   ["Data and analytics",["sd-bigdata","sd-bigfast","sd-spark","sd-flink"]],
-  ["AWS services",["sd-aws-msg","sd-aws-lambda","sd-aws-data","sd-aws-analytics"]],
+  ["AWS services",["sd-aws-map","sd-aws-msg","sd-aws-lambda","sd-aws-data","sd-aws-analytics"]],
   ["Cloud and infrastructure",["sd-datacenter","sd-docker","sd-eks","sd-cloudauth"]],
   ["Databases",["sd-db-index","sd-db-sql","sd-db-dynamo","sd-db-mongo","sd-db-cassandra","sd-db-redis","sd-db-memcached"]],
   ["Designs",["sd-w-url","sd-w-feed","sd-w-chat","sd-slack","sd-zoom","sd-notify","sd-ride","sd-delivery","sd-ship","sd-geo","sd-search","sd-video","sd-upload","sd-docs","sd-photos","sd-comments","sd-reviews","sd-ads","sd-w-crawler","sd-w-pay","sd-w-ticket","sd-w-kv"]]
@@ -7727,6 +7769,7 @@ var GIST={
   "sd-aws-lambda":["Cold start, then warm","Three ways it is called","Idempotent, with a dead-letter queue"],
   "sd-aws-data":["Pick the store by how you read","Multi-AZ for failover, replicas for reads","Pool connections, read primary after a write"],
   "sd-aws-analytics":["Athena asks, Glue prepares","Redshift is the warehouse","EMR for your own code"],
+  "sd-aws-map":["A request through AWS","Control versus convenience","Fewest services that work"],
   "sd-latency":["Cache under 1 ms","Database a few ms","Across the world 200 ms"],
   "sd-approach":["Clarify, estimate, define, draw, go deep","Questions to ask first","Numbers worth knowing"],
   "sd-pick":["Which database, queue and compute","L7, L4, DNS, CDN or gateway","Add a box only when needed"],
@@ -10115,6 +10158,65 @@ sp("sd-aws-analytics","Analytics on AWS","Athena, Glue, Redshift, EMR","awathena
       "SELECT item, SUM(amount) FROM sales_parquet",
       "WHERE sale_date = DATE '2026-12-01' GROUP BY item;"])],
   sayIt("Athena queries files in S3 and bills by data scanned, Glue catalogs and converts the data, Redshift is the always-ready warehouse, and EMR runs custom Spark. I store Parquet partitioned by date and share one catalog.")
+]),
+sp("sd-aws-map","Which AWS service?","the map: I need X, so use Y","awmap",
+  "AWS has hundreds of services, but a typical app uses about a dozen. Here is the path a request takes, and which service does each job.",[
+  ["Animation: a request through AWS",vis("awmap")],
+  ["Animation: how much you run",vis("awmanage")],
+  ["The services that do each job",
+    table(["Service","Job","Remember"],[
+      ["<b>Route 53</b>","DNS, health checks, route by region","name to address"],
+      ["<b>CloudFront</b>","CDN: cached copies near users","cuts delay and load: <a href='#sd-v-cache'>caching</a>"],
+      ["<b>ALB</b>","HTTP load balancer, routes by path","layer 7"],
+      ["<b>NLB</b>","TCP and UDP load balancer, static IP","layer 4"],
+      ["<b>API Gateway</b>","front door for APIs: auth, throttling","pairs with <a href='#sd-aws-lambda'>Lambda</a>"],
+      ["<b>Step Functions</b>","a workflow of steps with retries and undo","<a href='#sd-saga'>sagas</a>"],
+      ["<b>ECS, Fargate, EC2</b>","where containers or servers run","<a href='#sd-docker'>Docker</a>, <a href='#sd-eks'>EKS</a>"],
+      ["<b>Cognito, IAM</b>","sign-in for users, permissions for services","<a href='#sd-cloudauth'>cloud auth</a>"],
+      ["<b>KMS, Secrets Manager</b>","encryption keys, stored secrets","never put secrets in code"],
+      ["<b>WAF</b>","blocks bad web requests","sits in front of CloudFront or ALB"],
+      ["<b>CloudWatch</b>","logs, metrics, alarms","alarm on the numbers in the drill-down"]
+    ])],
+  ["Explained in their own pages",
+    table(["Group","Services","Page"],[
+      ["Messaging","SQS, SNS, EventBridge, Kinesis","<a href='#sd-aws-msg'>Messaging</a>, <a href='#sd-kafka'>Kafka</a>"],
+      ["Compute","Lambda","<a href='#sd-aws-lambda'>Lambda</a>"],
+      ["Data stores","RDS, Aurora, DynamoDB, ElastiCache, S3","<a href='#sd-aws-data'>Data stores</a>, <a href='#sd-pick'>what to pick</a>"],
+      ["Analytics","Athena, Glue, Redshift, EMR","<a href='#sd-aws-analytics'>Analytics</a>"]
+    ])],
+  ["Common stacks",
+    table(["Build","Use together"],[
+      ["Static website","S3 + CloudFront"],
+      ["Serverless API","API Gateway + Lambda + DynamoDB"],
+      ["Web app","Route 53 + CloudFront + ALB + Fargate + Aurora + ElastiCache"],
+      ["Event pipeline","EventBridge or SNS + SQS + Lambda"],
+      ["Data lake","S3 + Glue + Athena"]
+    ])],
+  ["Limits worth knowing",
+    table(["","Value"],[
+      ["Step Functions Standard","up to 1 year; each step runs exactly once"],
+      ["Step Functions Express","up to 5 minutes; steps can run more than once (asynchronous)"],
+      ["API Gateway payload","REST API 10 MB; WebSocket message 128 KB"],
+      ["API Gateway timeout","HTTP API 30 s default; WebSocket 29 s"],
+      ["Fargate task","up to 32 vCPU and 244 GiB (Linux); no GPU"]
+    ])+'<p>From AWS documentation, which can change.</p>'],
+  ["Rules that save you",
+    ul(["Start with the <b>fewest services</b> that work, and add one when a number demands it.",
+        "Prefer the managed version: RDS over your own database on EC2.",
+        "Use Step Functions Standard for steps that must not repeat, such as a payment."])],
+  ["Code",
+    codeBlk(["{",
+      "  \"StartAt\": \"Charge\",",
+      "  \"States\": {",
+      "    \"Charge\": {\"Type\": \"Task\", \"Resource\": \"<charge-function-arn>\",",
+      "      \"Retry\": [{\"ErrorEquals\": [\"States.TaskFailed\"],",
+      "                 \"MaxAttempts\": 3, \"BackoffRate\": 2.0}],",
+      "      \"Catch\": [{\"ErrorEquals\": [\"States.ALL\"], \"Next\": \"Refund\"}],",
+      "      \"End\": true},",
+      "    \"Refund\": {\"Type\": \"Task\", \"Resource\": \"<refund-function-arn>\", \"End\": true}",
+      "  }",
+      "}"])],
+  sayIt("A request goes Route 53, CloudFront, a load balancer or API Gateway, compute, then a cache, database and S3, with a queue for slow work. I use the fewest managed services that work, and Step Functions with retries and a refund step for multi-step flows.")
 ]),
 sp("sd-datacenter","How data centers work","power, cooling, network and racks","dcnet",
   "A data center is a building made to keep computers powered, cool, connected and secure, all the time. The cloud is other people’s data centers.",[
@@ -12723,6 +12825,15 @@ api:[
 ["Long polling","The server holds the request open until there is something to say.",{p:"sd-api"}],
 ["Server-sent events","The server pushes a one-way stream to the browser over HTTP.",{aka:"SSE",p:"sd-api"}],
 ["WebSocket","A connection that stays open so both sides can send at any time.",{p:"sd-w-chat",v:"chat"}],
+["Amazon Route 53","The AWS DNS service: names to addresses, with health checks and routing by region.",{p:"sd-aws-map",v:"awmap",aka:"Route 53"}],
+["Amazon CloudFront","The AWS CDN: cached copies of your content served near users.",{p:"sd-aws-map",v:"awmap",aka:"CloudFront"}],
+["Application Load Balancer","An AWS load balancer for HTTP and HTTPS that routes by path or host.",{p:"sd-aws-map",lab:"xawmap",aka:"ALB"}],
+["Network Load Balancer","An AWS load balancer for TCP and UDP with very low delay and static IPs.",{p:"sd-aws-map",lab:"xawmap",aka:"NLB"}],
+["Amazon API Gateway","A managed front door for APIs: access checks, throttling and routing.",{p:"sd-aws-map",lab:"xawmap",aka:"API Gateway"}],
+["AWS Step Functions","A managed workflow of steps with retries, branches and error handling.",{p:"sd-aws-map",aka:"Step Functions"}],
+["AWS Fargate","Runs containers without you managing the servers underneath.",{p:"sd-aws-map",v:"awmanage",aka:"Fargate"}],
+["Amazon EC2","Virtual servers you manage yourself, with full control.",{p:"sd-aws-map",v:"awmanage",aka:"EC2"}],
+["Amazon CloudWatch","AWS logs, metrics and alarms.",{p:"sd-aws-map",lab:"xawmap",aka:"CloudWatch"}],
 ["Amazon Athena","A serverless service that runs SQL on files in S3 and bills by data scanned.",{p:"sd-aws-analytics",v:"awathena",aka:"Athena"}],
 ["AWS Glue","A serverless service that catalogs data and runs Spark ETL jobs.",{p:"sd-aws-analytics",v:"awglue",aka:"Glue"}],
 ["Glue Data Catalog","The AWS list of tables and columns that Athena, Redshift Spectrum and EMR share.",{p:"sd-aws-analytics",v:"awglue"}],
@@ -13314,6 +13425,8 @@ var LABINFO={
   xawdata:["Inside a data tier","Cache, proxy, writer, readers and Aurora storage."],
   awpick:["Which analytics service","Pick the job, the use and where the data is."],
   xawan:["Inside an analytics setup","Raw files, Glue, curated Parquet and the engines on top."],
+  awcomp:["Which compute service","Pick the work and the traffic."],
+  xawmap:["Inside a web app on AWS","Route 53 to the database, with a queue on the side."],
   rate:["Inside a rate limiter","Start with the whole path, then open the gateway, the rules, the algorithms, the counter store or the 429 reply. Each level steps through what happens and lists the metrics to watch."],
   ratelab:["Rate limiter lab: six algorithms","Send single requests, a burst of 10 or a burst that straddles a window edge, and watch six algorithms decide on the same traffic. Compare what each accepts, refuses and lets through in any second."],
   lru:["LRU cache","Click keys to access them and watch what gets evicted. The table runs the same sequence through FIFO and LFU."],
@@ -13366,13 +13479,13 @@ var LABINFO={
   dct:["Compress a block","An 8 by 8 block goes through a real DCT and quantization. Pick a pattern, move the quality slider, and watch how many numbers survive and how close the result is."],
   queens:["N-Queens backtracking","Place queens row by row; when a row has no safe column, undo the last choice. Raise N to see how fast the work grows."]
 };
-var LAB_AT={"sd-aws-analytics":["awpick","xawan"],"sd-aws-data":["awcap","xawdata"],"sd-aws-lambda":["lmconc","xlambda"],"sd-aws-msg":["awvis","xawsq"],"sd-ship":["shtrack","xship"],"sd-delivery":["dvsend","xdeliv"],"sd-spark":["sptask","xspark"],"sd-flink":["flwmk","xflink"],"sd-saga":["sarun","xsaga"],"sd-bigfast":["bdscan"],"sd-latency":["ltsum"],"sd-zoom":["zmbw","xzoom"],"sd-cloudauth":["cadecide","xcauth"],"sd-datacenter":["dcpow","xdc"],"sd-docker":["dkbuild","xdocker"],"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
+var LAB_AT={"sd-aws-map":["awcomp","xawmap"],"sd-aws-analytics":["awpick","xawan"],"sd-aws-data":["awcap","xawdata"],"sd-aws-lambda":["lmconc","xlambda"],"sd-aws-msg":["awvis","xawsq"],"sd-ship":["shtrack","xship"],"sd-delivery":["dvsend","xdeliv"],"sd-spark":["sptask","xspark"],"sd-flink":["flwmk","xflink"],"sd-saga":["sarun","xsaga"],"sd-bigfast":["bdscan"],"sd-latency":["ltsum"],"sd-zoom":["zmbw","xzoom"],"sd-cloudauth":["cadecide","xcauth"],"sd-datacenter":["dcpow","xdc"],"sd-docker":["dkbuild","xdocker"],"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
   "sd-consistency":["quorum","raft"],"sd-v-queue":["pc"],"sd-reliability":["breaker","retry"],"sd-w-crawler":["bloom"],"sd-w-kv":["ring","quorum"],
   "sd-video":["stream","abrsim","codec","gop","dct"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"],"sd-ride":["ride","dispatch"],"sd-notify":["push","pushlab"],"sd-comments":["comments","ranklab","pagelab"],"sd-reviews":["reviews","ratinglab","fakelab"],"sd-ads":["ads","auction","pacing"],
   "sd-l-lru":["lru","lfu"],"sd-l-concurrency":["race","deadlock"],"sd-conpar":["race","deadlock"],"sd-ds-heap":["heap","topk"],"sd-ds-graph":["grid","topo"],"sd-ds-hash":["hashmap","bloom"],
   "sd-al-sort":["sort"],"sd-al-bsearch":["bsearch"],"sd-al-twoptr":["window"],"sd-al-dp":["dp"],"sd-al-dijkstra":["dijkstra"],"sd-al-backtrack":["queens"],
   "sd-al-mono":["mono"],"sd-al-mst":["mst"]};
-var DRL={xawan:1,xawdata:1,xlambda:1,xawsq:1,xship:1,xdeliv:1,xspark:1,xflink:1,xsaga:1,xzoom:1,xcauth:1,xdc:1,xdocker:1,xchat:1,xslack:1,xkafka:1,xeks:1,xdrive:1,xdocs:1,xphotos:1,xmysql:1,xoracle:1,xdynamo:1,xmongo:1,xcass:1,xredis:1,xmemc:1,codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
+var DRL={xawmap:1,xawan:1,xawdata:1,xlambda:1,xawsq:1,xship:1,xdeliv:1,xspark:1,xflink:1,xsaga:1,xzoom:1,xcauth:1,xdc:1,xdocker:1,xchat:1,xslack:1,xkafka:1,xeks:1,xdrive:1,xdocs:1,xphotos:1,xmysql:1,xoracle:1,xdynamo:1,xmongo:1,xcass:1,xredis:1,xmemc:1,codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
 function labBlock(n,pre){return [(DRL[n]?"Explore: ":(pre||""))+LABINFO[n][0],'<p>'+LABINFO[n][1]+'</p>'+lab(n)]}
 /* The same lab used to sit on several pages. Each lab lives on one page; the others point to it. */
 var LAB_ALSO={"sd-w-kv":{ring:"sd-data",quorum:"sd-consistency"},"sd-l-lru":{lru:"sd-v-cache",lfu:"sd-v-cache"},"sd-w-crawler":{bloom:"sd-ds-hash"},
@@ -21211,6 +21324,64 @@ DRILL.xawan={crumb:"Data platform",h:196,label:"Inside an analytics setup on AWS
   }
 };
 LABS.xawan=function(el){lxDrill(el,DRILL.xawan)};
+
+LABS.awcomp=function(el){
+  var st={work:"event",traffic:"spiky"};
+  function grp(k,label,opts){return '<div class="lbtns" role="group" aria-label="'+label+'"><span class="lk">'+label+'</span>'+opts.map(function(o){return '<button type="button" data-g="'+k+'" data-v="'+o[0]+'">'+o[1]+'</button>'}).join("")+'</div>'}
+  el.innerHTML=grp("work","The work is",[["event","a short job or event handler"],["web","an always-on web service"],["long","long-running or needs a GPU"],["k8s","already on Kubernetes"]])
+    +grp("traffic","Traffic is",[["spiky","spiky or rare"],["steady","steady and heavy"]])
+    +'<div class="lview"></div><p class="lmsg" aria-live="polite"></p><p class="lk lnote"></p>';
+  var NAMES=["Lambda","Fargate","EC2","EKS"];
+  function rec(){
+    if(st.work==="k8s") return ["EKS","Your team and tools already speak Kubernetes. Nodes can be EC2 or Fargate."];
+    if(st.work==="long") return ["EC2","Lambda stops at 15 minutes and Fargate has no GPUs. EC2 gives full control and GPU instances."];
+    if(st.traffic==="spiky") return ["Lambda",st.work==="web"?"Traffic comes and goes, so pay per request. Put API Gateway in front.":"Run only when an event arrives and pay only for the run time."];
+    return ["Fargate","Steady load keeps containers busy, so they often cost less than per-run billing. No servers to patch."];
+  }
+  function draw(){
+    var r=rec(),s="";
+    NAMES.forEach(function(n,i){
+      s+='<rect class="nd '+(n===r[0]?"ok":"")+'" x="'+(4+i*98)+'" y="8" width="92" height="38" rx="6"/>'+T(50+i*98,31,n,"b","middle");
+    });
+    el.querySelector(".lview").innerHTML='<svg viewBox="0 0 400 54" style="max-width:520px" role="img" aria-label="The recommended compute service is highlighted">'+s+'</svg>';
+    el.querySelector(".lmsg").textContent=r[0]+": "+r[1];
+    el.querySelector(".lnote").innerHTML="A starting point, not a rule. Cost, team skills and existing tools also decide."
+      +"<br>ECS, Fargate and EKS can all run on Fargate; ECS is AWS’s own container service, EKS is Kubernetes.";
+    el.querySelectorAll("[data-g]").forEach(function(b){b.setAttribute("aria-pressed",String(st[b.getAttribute("data-g")]===b.getAttribute("data-v")))});
+  }
+  el.addEventListener("click",function(e){var b=e.target.closest("button");if(!b||!b.hasAttribute("data-g")) return;st[b.getAttribute("data-g")]=b.getAttribute("data-v");draw()});
+  draw();
+};
+DRILL.xawmap={crumb:"Request path",h:196,label:"Inside a typical AWS web app",summary:"From a name to a database row, and the queue on the side. Click Front door to open it.",
+  nodes:[
+    dbN("dns",0,0,"Route 53","name to address","Answers DNS, and can check health and route by region."),
+    dbN("cdn",1,0,"CloudFront","CDN","Serves cached copies and passes the rest on.","acc"),
+    dbN("fd",2,0,"Front door","ALB or API GW","Spreads requests, ends TLS, checks access.","acc","fd"),
+    dbN("app",3,0,"Compute","Lambda, ECS, EKS","Runs your code.","acc"),
+    dbN("cache",4,0,"Cache","ElastiCache","Answers repeated reads from memory."),
+    dbN("files",1,1,"S3","images, files","Static files that CloudFront serves."),
+    dbN("q",2,1,"Queue","SQS","Holds slow work for later."),
+    dbN("db",3,1,"Database","RDS, DynamoDB","The source of truth.")
+  ],
+  edges:dbEdges("dns-cdn cdn-fd fd-app app-cache app-db app-q cdn-files"),
+  steps:dbSteps([["dns cdn","The name resolves to the CDN."],["cdn files","Static files come from S3."],["cdn fd","Everything else goes to the front door."],["fd app","Requests reach your code."],["app cache","It checks the cache first."],["app db","Then the database."],["app q","Slow work is queued."]]),
+  metrics:[["CacheHitRate (CloudFront)","How much the CDN answers","High for static files","Falling"],["TargetResponseTime (ALB)","Speed users feel","Steady","Rising"],["HTTPCode_Target_5XX_Count","Errors from your code","Near zero","Rising"],["HealthyHostCount","Targets in service","All of them","Fewer than expected"],["Throttles (Lambda)","Out of concurrency","Zero","Any"],["CPUUtilization (database)","Load","Headroom","Steady high"],["ApproximateAgeOfOldestMessage (SQS)","How far behind workers are","Seconds","Growing"]],
+  fail:"A failed target is taken out of the load balancer’s rotation, a queue absorbs bursts, and a cache failure should only slow things down.",
+  parts:{
+    fd:{name:"Front door",h:196,label:"Which front door",summary:"All three spread traffic; they differ in what they understand.",
+      nodes:[
+        dbN("c",0,0,"Client","web or app","Sends a request."),
+        dbN("alb",1,0,"ALB","layer 7: HTTP","Routes by path or host, and ends TLS.","acc"),
+        dbN("nlb",1,1,"NLB","layer 4: TCP","An alternative to the ALB for raw TCP or UDP and static IPs. It sends traffic to your compute directly.","acc"),
+        dbN("api",2,0,"API Gateway","API front","Optional in front of the ALB or Lambda, for API keys, auth and throttling.","acc"),
+        dbN("t",3,0,"Targets","your compute","Containers, servers or Lambda.")
+      ],
+      edges:dbEdges("c-alb c-nlb alb-api api-t"),
+      steps:dbSteps([["c alb","Web traffic can go through an ALB."],["c nlb","Raw TCP or UDP can use an NLB."],["alb api","An API may sit behind API Gateway."],["api t","Then your compute."]])
+    }
+  }
+};
+LABS.xawmap=function(el){lxDrill(el,DRILL.xawmap)};
 LABS.rate=function(el){lxDrill(el,DRILL.rate)};
 LABS.ratelab=function(el){
   var AL=[["tb","Token bucket"],["lb","Leaky bucket"],["fw","Fixed window"],["sl","Sliding log"],["sc","Two windows"],["cc","Concurrency cap"]];
