@@ -6314,6 +6314,185 @@ VIS.ltquery=function(){
   ],3.8,246,"What happens during one database call");
 };
 
+/* ---- Big data ---- */
+VIS.bdflow=function(){
+  var X=[12,140,268,396,524],W=104;
+  var H=["sources","collect","store","process","use"];
+  var C=[[["App database",40],["Click events",92],["Files, logs",144]],
+    [["Change copy",66],["Event stream",118]],
+    [["Lake or",66],["warehouse",118]],
+    [["SQL",66],["Spark, Flink",118]],
+    [["Dashboards",40],["ML models",92],["Back to apps",144]]];
+  function scene(on){
+    var b="";
+    H.forEach(function(h,i){
+      b+=T(X[i]+W/2,24,h,i===on?"b":"s","middle");
+      if(i===2) b+=B(X[i],66,W,88,"Lake or","warehouse",i===on?"acc":(i<on?"ok":""));
+      else C[i].forEach(function(c){b+=B(X[i],c[1],W,36,c[0],"",i===on?"acc":(i<on?"ok":""))});
+      if(i<4) b+=AR(X[i]+W+2,110,X[i+1]-3,110,i<on?"ok":"");
+    });
+    return b;
+  }
+  return FR([
+    [scene(0),"Data is born in many places: app databases, clicks, sensors, files."],
+    [scene(1),"It is collected, either copied in batches or streamed as it happens."],
+    [scene(2),"It lands in cheap, large storage, kept for years."],
+    [scene(3),"Many machines clean, join and sum it, each working on a piece."],
+    [scene(4),"The results feed dashboards, models and the apps themselves."]
+  ],3.4,218,"The path of data: sources, collect, store, process, use");
+};
+VIS.bdstores=function(){
+  function wh(){
+    var s=T(20,24,"data warehouse","b");
+    ["sales","customers","stores"].forEach(function(n,i){
+      var x=60+i*190;
+      s+=CL(x,48,140,28,n,"ok");
+      for(var r=0;r<3;r++) for(var c=0;c<3;c++) s+=CL(x+c*47,80+r*26,45,22,"");
+    });
+    return s+T(320,182,"clean tables, a fixed shape, SQL","s","middle");
+  }
+  function files(y,names){
+    var s="";
+    (names||["csv","json","logs","images","video","parquet"]).forEach(function(n,i){s+=CL(38+i*96,y,80,36,n,i%2?"acc":"")});
+    return s;
+  }
+  function lake(){return T(20,24,"data lake","b")+files(70)+files(118,["xml","audio","pdf","avro","text","orc"])+T(320,182,"any file, any shape, very cheap to keep","s","middle")}
+  function house(){
+    var s=T(20,24,"lakehouse","b");
+    s+=B(80,36,150,38,"SQL reports","")+B(245,36,150,38,"ML and notebooks","")+B(410,36,150,38,"Streaming jobs","");
+    s+=B(80,96,480,38,"Table layer: Iceberg, Delta, Hudi","","ok")+files(152);
+    s+=AR(155,76,155,94,"acc")+AR(320,76,320,94,"acc")+AR(485,76,485,94,"acc")+AR(320,136,320,150,"acc");
+    return s;
+  }
+  function mart(){
+    var s=T(20,24,"data mart","b")+B(40,76,170,56,"Warehouse","everything","ok");
+    [["Sales mart",34],["Finance mart",86],["Marketing mart",138]].forEach(function(m){s+=B(420,m[1],180,40,m[0],"")+AR(212,104,418,m[1]+20,"acc")});
+    return s;
+  }
+  return FR([
+    [wh(),"A warehouse holds cleaned tables. You decide the shape before loading."],
+    [lake(),"A lake keeps raw files. You decide the shape when you read. Unmanaged, it becomes a swamp."],
+    [house(),"A lakehouse adds a table layer over lake files: transactions, schemas, history."],
+    [mart(),"A data mart is a small slice of the warehouse for one team."]
+  ],4.2,214,"Warehouse, lake, lakehouse and data mart compared");
+};
+VIS.bdetl=function(){
+  function scene(o){
+    var b=B(20,70,120,50,"Source","app data",o.src);
+    if(o.k==="etl") b+=B(250,70,150,50,"Transform","own machines","acc")+B(500,70,120,50,"Warehouse","clean only","ok")+AR(142,95,248,95,"acc")+AR(402,95,498,95,"acc")+T(20,30,"ETL","b");
+    if(o.k==="elt") b+=B(250,70,120,50,"Warehouse","raw copy","ok")+B(470,70,150,50,"Clean tables","made with SQL","acc")+AR(142,95,248,95,"acc")+AR(372,95,468,95,"acc")+L("M250 142 L620 142","d")+T(435,162,"both inside the warehouse","s","middle")+T(20,30,"ELT","b");
+    if(o.k==="cdc") b+=B(230,70,150,50,"Change log","insert, update","acc")+B(500,70,120,50,"Copy","stays fresh","ok")+AR(142,95,228,95,"acc")+AR(382,95,498,95,"acc")+T(20,30,"change data capture (CDC)","b");
+    return b;
+  }
+  return FR([
+    [scene({k:"etl",src:"acc"}),"ETL: extract, transform on separate machines, then load the clean result."],
+    [scene({k:"elt",src:"acc"}),"ELT: load the raw data first, then transform it where it landed. Common now."],
+    [scene({k:"cdc",src:"acc"}),"CDC reads the database’s change log, so only what changed is moved."]
+  ],4,196,"ETL, ELT and change data capture");
+};
+VIS.bdlayers=function(){
+  function card(x,title,rows,cls){
+    var s=T(x+90,30,title,"b","middle");
+    rows.forEach(function(r,i){s+=CL(x,44+i*34,180,28,r[0],r[1]||cls)});
+    return s;
+  }
+  function scene(n){
+    var b=card(20,"bronze: as it arrived",[["ann, 20, TX"],["ann, 20, TX"],["Bob, ??, tx","bad"],["cy, 35, CA"]],n===1?"acc":"");
+    if(n>1) b+=card(230,"silver: cleaned",[["Ann, 20, TX"],["Bob, unknown, TX"],["Cy, 35, CA"]],n===2?"acc":"")+AR(202,90,228,90,"acc");
+    if(n>2) b+=card(440,"gold: ready to use",[["TX: 2 people"],["CA: 1 person"]],"ok")+AR(412,90,438,90,"acc");
+    return b;
+  }
+  return FR([
+    [scene(1),"Keep the raw data exactly as it came, duplicates and mistakes included."],
+    [scene(2),"Clean it: remove duplicates, fix formats, mark what is unknown."],
+    [scene(3),"Summarize it for the questions people ask. Raw data lets you rebuild the rest."]
+  ],4,212,"Bronze, silver and gold layers of data");
+};
+VIS.bdstar=function(){
+  function scene(o){
+    var b=B(250,74,140,58,"Sales (fact)","date, item, amt",o.f);
+    [["Date","day, month",30,24],["Product","name, type",470,24],["Store","city, state",30,138],["Customer","age, tier",470,138]].forEach(function(d){
+      if(!o.dims) return;
+      var left=d[2]<320;
+      b+=B(d[2],d[3],140,46,d[0],d[1],(o.join===d[0])?"acc":"")+L("M"+(left?d[2]+140:d[2])+" "+(d[3]+23)+" L"+(left?250:390)+" "+(d[3]<80?90:118),o.join===d[0]?"acc":"");
+    });
+    return b;
+  }
+  return FR([
+    [scene({f:"acc"}),"The fact table has one row per event: what was sold, when, for how much."],
+    [scene({dims:true,f:"ok"}),"Dimension tables describe it: which product, which store. This shape is a star."],
+    [scene({dims:true,f:"ok",join:"Store"}),"“Sales by city” joins the facts to Store, then adds up the amounts."]
+  ],4,214,"A star schema: one fact table and its dimension tables");
+};
+VIS.bdcol=function(){
+  var D=[["1","Austin","40"],["2","Austin","15"],["3","Dallas","90"],["4","Austin","25"]];
+  function grid(o){
+    var s="";
+    ["id","city","amount"].forEach(function(h,c){s+=T(180+c*140+60,26,h,"b","middle")});
+    D.forEach(function(r,i){r.forEach(function(v,c){s+=CL(180+c*140,36+i*34,120,28,v,o(i,c))})});
+    return s;
+  }
+  var packed=T(20,24,"stored","b")+T(20,40,"as columns","s");
+  ["id","city","amount"].forEach(function(h,c){packed+=T(180+c*140+60,26,h,"b","middle")});
+  packed+=CL(180,36,120,130,"1 to 4")+CL(320,36,120,62,"Austin ×2","ok")+CL(320,100,120,30,"Dallas ×1","ok")+CL(320,132,120,34,"Austin ×1","ok")+CL(460,36,120,130,"40 15 90 25");
+  return FR([
+    [grid(function(){return "bad"})+T(20,24,"row storage","b")+T(20,64,"sum of amount","s")+T(20,82,"reads every cell","s bad"),"Row storage keeps a whole row together, so summing one column reads them all."],
+    [grid(function(i,c){return c===2?"ok":""})+T(20,24,"column storage","b")+T(20,64,"sum of amount","s")+T(20,82,"reads one column","s ok"),"Column storage keeps each column together, so only that one is read."],
+    [packed,"Similar values sit together, so they shrink well. Less to store, less to read."]
+  ],4,204,"Row storage compared with column storage");
+};
+VIS.bdprune=function(){
+  var DAYS=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
+  function days(f){var s="";DAYS.forEach(function(d,i){s+=B(24+i*86,70,72,50,d,"folder",f(i))});return s}
+  function groups(){
+    var s=T(320,30,"inside Wednesday’s file: where amount > 900","s","middle");
+    [["rows 1","10 to 300",false],["rows 2","50 to 480",false],["rows 3","700 to 990",true],["rows 4","5 to 120",false]].forEach(function(g,i){
+      s+=B(30+i*152,60,130,58,g[0],g[1],g[2]?"ok":"")+T(95+i*152,140,g[2]?"read":"skipped","s "+(g[2]?"ok":""),"middle");
+    });
+    return s;
+  }
+  return FR([
+    [T(320,40,"sales for Wednesday, all in one pile","s","middle")+days(function(){return "bad"}),"Without partitions, every file is read to find one day."],
+    [T(320,40,"sales stored in a folder per day","s","middle")+days(function(i){return i===2?"ok":""}),"Partitioned by date: only Wednesday is opened. This is partition pruning."],
+    [groups(),"Files record the smallest and largest value per block, so whole blocks are skipped."]
+  ],4,196,"Skipping data with partitions and file statistics");
+};
+VIS.bdsmall=function(){
+  var many="",i;
+  for(i=0;i<40;i++) many+=CL(40+(i%10)*58,50+Math.floor(i/10)*30,46,22,"","bad");
+  var few="";
+  for(i=0;i<4;i++) few+=B(40+i*148,70,120,70,"File "+(i+1),"large","ok");
+  return FR([
+    [T(320,32,"thousands of tiny files","b","middle")+many,"Each file must be found, opened and read. For tiny ones that overhead dominates."],
+    [T(320,32,"after compaction","b","middle")+few,"Compaction rewrites them into fewer large files. Reads speed up."]
+  ],4,206,"Many small files compacted into a few large ones");
+};
+VIS.bdjoin=function(){
+  var X=[40,260,480];
+  function nodes(sub){var s="";X.forEach(function(x,i){s+=B(x,118,120,50,"Machine "+(i+1),sub)});return s}
+  var shuffle="";
+  X.forEach(function(x){shuffle+=B(x,24,120,44,"Piece","orders + users","")});
+  X.forEach(function(a){X.forEach(function(c){shuffle+=AR(a+60,70,c+60,116,"bad")})});
+  var bc=B(260,24,120,44,"Small table","stores","acc");
+  X.forEach(function(x){bc+=AR(320,70,x+60,116,"ok")});
+  return FR([
+    [shuffle+nodes("same keys meet")+T(20,96,"shuffle join","b"),"Shuffle join: both tables are re-split by key and sent across the network."],
+    [bc+nodes("big part stays")+T(20,96,"broadcast join","b"),"Broadcast join: copy the small table to every machine. The big one never moves."]
+  ],4.2,208,"Shuffle join compared with broadcast join");
+};
+VIS.bdskew=function(){
+  function bars(list){
+    var s="";
+    list.forEach(function(b,i){var y=36+i*34;s+=T(20,y+18,b[0],"s")+'<rect class="nd '+b[2]+'" x="150" y="'+y+'" width="'+b[1]+'" height="26" rx="4"/>'});
+    return s;
+  }
+  return FR([
+    [T(20,22,"one task per key group","b")+bars([["task 1",80,"ok"],["task 2",90,"ok"],["task 3",440,"bad"],["task 4",70,"ok"]]),"One very common key makes one task huge. Everyone waits for it. That is skew."],
+    [T(20,22,"salting: add a random number to the common key","b")+bars([["task 1",190,"acc"],["task 2",200,"acc"],["task 3",180,"acc"],["task 4",180,"acc"]]),"Salting splits the big key into several, so the work spreads out."],
+    [T(20,22,"then a second, small step","b")+B(60,60,120,44,"part A","")+B(260,60,120,44,"part B","")+B(460,60,120,44,"part C","")+B(260,140,120,36,"One total","","ok")+AR(120,106,262,142,"acc")+AR(320,106,320,138,"acc")+AR(520,106,378,142,"acc"),"The partial results are then combined into one answer for that key."]
+  ],4,206,"Data skew and salting");
+};
+
 function vis(n){return '<div class="vis" data-vis="'+n+'"></div>'}
 function expandVis(h){return h.replace(/<div class="vis" data-vis="(\w+)"><\/div>/g,function(m,n){return '<div class="vis">'+VIS[n]()+'</div><div class="vctl"></div>'})}
 
@@ -6867,6 +7046,7 @@ var AGROUPS=[
 var DGROUPS=[
   ["Start here",["sd-approach","sd-pick","sd-latency","sd-terms"]],
   ["Building blocks",["sd-v-lb","sd-v-cache","sd-v-rate","sd-data","sd-consistency","sd-v-queue","sd-kafka","sd-api","sd-http","sd-security","sd-reliability","sd-arch","sd-micro"]],
+  ["Data and analytics",["sd-bigdata","sd-bigfast"]],
   ["Cloud and infrastructure",["sd-datacenter","sd-docker","sd-eks","sd-cloudauth"]],
   ["Databases",["sd-db-index","sd-db-sql","sd-db-dynamo","sd-db-mongo","sd-db-cassandra","sd-db-redis","sd-db-memcached"]],
   ["Designs",["sd-w-url","sd-w-feed","sd-w-chat","sd-slack","sd-zoom","sd-notify","sd-ride","sd-geo","sd-search","sd-video","sd-upload","sd-docs","sd-photos","sd-comments","sd-reviews","sd-ads","sd-w-crawler","sd-w-pay","sd-w-ticket","sd-w-kv"]]
@@ -6884,6 +7064,8 @@ var TABINTRO={
   lld:["Design the classes","The approach and principles, the patterns you will name, concurrency, then the classic class-design problems with code.",["SOLID","strategy","observer","factory","singleton","threads vs async","race condition","deadlock","parking lot","LRU cache","elevator"]]
 };
 var GIST={
+  "sd-bigdata":["Collect, store, process, use","Warehouse, lake, lakehouse","The words to know"],
+  "sd-bigfast":["Read less data","Move less between machines","Split the work evenly"],
   "sd-latency":["Cache under 1 ms","Database a few ms","Across the world 200 ms"],
   "sd-approach":["Clarify, estimate, define, draw, go deep","Questions to ask first","Numbers worth knowing"],
   "sd-pick":["Which database, queue and compute","L7, L4, DNS, CDN or gateway","Add a box only when needed"],
@@ -8889,6 +9071,80 @@ sp("sd-arch","Deploy and observability","release safely and see what is happenin
   sayIt("Canary releases with automatic rollback, metrics, logs and traces, and alerts tied to an SLO.")
 ]),
 
+sp("sd-bigdata","Big data and its words","warehouse, lake, lakehouse, ETL and the rest","bdflow",
+  "Big data is data too large or too fast for one database. It is collected, stored cheaply, processed by many machines at once, and used by people and programs.",[
+  ["Animation: the whole path",vis("bdflow")],
+  ["Animation: warehouse, lake, lakehouse",vis("bdstores")],
+  ["Animation: ETL, ELT, CDC",vis("bdetl")],
+  ["Animation: raw to ready",vis("bdlayers")],
+  ["Animation: star schema",vis("bdstar")],
+  ["Where data lives",
+    table(["Place","What it is","For example"],[
+      ["<b>Database</b> (OLTP)","runs the app: many small reads and writes","PostgreSQL, MySQL, DynamoDB"],
+      ["<b>Warehouse</b> (OLAP)","clean tables for big reports","Snowflake, BigQuery, Redshift"],
+      ["<b>Data lake</b>","raw files of any kind","S3, Azure Data Lake, Google Cloud Storage"],
+      ["<b>Lakehouse</b>","a lake with a table layer","Databricks; Iceberg or Delta tables"],
+      ["<b>Data mart</b>","one team’s slice","a sales or finance schema"]
+    ])],
+  ["Words: moving and running",
+    table(["Word","In plain terms"],[
+      ["<b>Ingestion</b>","bringing data in"],
+      ["<b>Pipeline</b>","the chain of steps data goes through"],
+      ["<b>Orchestration</b>","running the steps in order, on time (Airflow)"],
+      ["<b>Batch</b>","process a pile at set times"],
+      ["<b>Stream</b>","process each event as it arrives"],
+      ["<b>Backfill</b>","re-running the past after a fix"],
+      ["<b>Idempotent job</b>","safe to run twice"],
+      ["<b>Lambda</b> and <b>Kappa</b>","batch and stream paths side by side; or one stream path for both"]
+    ])],
+  ["Words: shape and trust",
+    table(["Word","In plain terms"],[
+      ["<b>Schema on write / read</b>","fix the shape when storing, or when reading"],
+      ["<b>Fact / dimension</b>","what happened / what describes it"],
+      ["<b>Grain</b>","what one row stands for"],
+      ["<b>Slowly changing dimension</b>","how to keep history when a description changes"],
+      ["<b>Data catalog</b>","the list of what data exists and who owns it"],
+      ["<b>Lineage</b>","where a number came from"],
+      ["<b>Data quality</b>","checks for missing, late or wrong data"],
+      ["<b>Governance</b>","who may see what, and for how long"]
+    ])],
+  ["Four kinds of analytics",
+    table(["Kind","Answers"],[
+      ["<b>Descriptive</b>","what happened?"],
+      ["<b>Diagnostic</b>","why did it happen?"],
+      ["<b>Predictive</b>","what is likely next?"],
+      ["<b>Prescriptive</b>","what should we do?"]
+    ])+'<p>Next: <a href="#sd-bigfast">making these queries fast</a>.</p>'],
+  sayIt("Operational databases feed a pipeline into a lake or warehouse. I keep raw data, clean it in layers, model facts and dimensions, and pick batch or streaming by how fresh the answer must be.")
+]),
+
+sp("sd-bigfast","Making big data fast","columns, partitions, joins and skew","bdcol",
+  "The cheapest data is the data you never read. After that: move less between machines, and split the work evenly.",[
+  ["Animation: columns, not rows",vis("bdcol")],
+  ["Animation: skipping data",vis("bdprune")],
+  ["Animation: small files",vis("bdsmall")],
+  ["Animation: two kinds of join",vis("bdjoin")],
+  ["Animation: skew",vis("bdskew")],
+  ["Read less",
+    table(["Do this","Why"],[
+      ["Store as <b>Parquet</b> or <b>ORC</b>","columns only, compressed"],
+      ["<b>Partition</b> by what you filter on, often date","whole folders are skipped"],
+      ["<b>Sort or cluster</b> inside files","block statistics skip more"],
+      ["Filter early (<b>predicate pushdown</b>)","rows are dropped while reading"],
+      ["Name the columns, not <code>SELECT *</code>","fewer columns read"],
+      ["<b>Compact</b> small files","less opening and listing"],
+      ["Keep <b>materialized views</b> or summary tables","do the sum once, read it often"]
+    ])],
+  ["Move less, balance more",
+    table(["Do this","Why"],[
+      ["<b>Broadcast</b> the small side of a join","no shuffle of the big side"],
+      ["Add up before shuffling","less data crosses the network"],
+      ["<b>Bucket</b> tables joined often on one key","matching rows are already together"],
+      ["<b>Salt</b> a very common key","no single huge task"],
+      ["Process only what is new (<b>incremental</b>)","not the whole history every run"]
+    ])+'<p>Do not partition on something with millions of values, such as user ID: that creates the small files problem.</p>'],
+  sayIt("First I cut what is read with a columnar format, partitioning and pushdown. Then I cut the shuffle with broadcast joins and pre-aggregation, and I watch for skew and small files.")
+]),
 sp("sd-datacenter","How data centers work","power, cooling, network and racks","dcnet",
   "A data center is a building made to keep computers powered, cool, connected and secure, all the time. The cloud is other people’s data centers.",[
   ["Animation: power that never stops",vis("dcpower")],
@@ -11356,12 +11612,12 @@ data:[
 ["Leaderless replication","Any copy accepts reads and writes; quorums keep them in step.",{see:"Quorum"}],
 ["Read replica","A copy used only for reading, to take load off the leader.",{p:"sd-data"}],
 ["Replication lag","The delay before a change on the leader appears on a copy.",{see:"Eventual consistency"}],
-["OLTP","Many small reads and writes that run the app, such as placing an order.",{see:"OLAP"}],
-["OLAP","Large queries over lots of data for reports and analysis.",{see:"OLTP"}],
-["Data warehouse","A separate database shaped for reports, filled from the live systems.",{p:"sd-data"}],
-["Data lake","Cheap storage for raw data of any shape, processed when needed.",{see:"Data warehouse"}],
-["ETL","Extract data, transform it, load it somewhere else. ELT loads first and transforms inside the destination.",{aka:"ELT"}],
-["Columnar storage","Store each column together, so a report reads only the columns it needs.",{see:"OLAP"}]
+["OLTP","Many small reads and writes that run the app, such as placing an order.",{p:"sd-bigdata",see:"OLAP"}],
+["OLAP","Large queries over lots of data for reports and analysis.",{p:"sd-bigdata",see:"OLTP"}],
+["Data warehouse","A separate database shaped for reports, filled from the live systems.",{p:"sd-bigdata",v:"bdstores"}],
+["Data lake","Cheap storage for raw data of any shape, processed when needed.",{p:"sd-bigdata",v:"bdstores",see:"Data warehouse"}],
+["ETL","Extract data, transform it, load it somewhere else. ELT loads first and transforms inside the destination.",{aka:"ELT",p:"sd-bigdata",v:"bdetl"}],
+["Columnar storage","Store each column together, so a report reads only the columns it needs.",{p:"sd-bigfast",v:"bdcol",lab:"bdscan",see:"OLAP"}]
 ],
 cons:[
 ["CAP theorem","When the network splits, a distributed store must choose between consistent answers and staying available.",{p:"sd-consistency",v:"cap"}],
@@ -11431,6 +11687,19 @@ api:[
 ["Long polling","The server holds the request open until there is something to say.",{p:"sd-api"}],
 ["Server-sent events","The server pushes a one-way stream to the browser over HTTP.",{aka:"SSE",p:"sd-api"}],
 ["WebSocket","A connection that stays open so both sides can send at any time.",{p:"sd-w-chat",v:"chat"}],
+["Lakehouse","A data lake with a table layer that adds transactions, schemas and history.",{p:"sd-bigdata",v:"bdstores"}],
+["Data mart","A small part of a warehouse set aside for one team.",{p:"sd-bigdata",v:"bdstores"}],
+["Star schema","One table of events (facts) joined to tables that describe them (dimensions).",{aka:"fact and dimension tables",p:"sd-bigdata",v:"bdstar"}],
+["Medallion layers","Data kept as raw (bronze), cleaned (silver) and ready to use (gold).",{aka:"bronze silver gold",p:"sd-bigdata",v:"bdlayers"}],
+["Data lineage","The record of where a piece of data came from and what changed it.",{p:"sd-bigdata"}],
+["Data catalog","A searchable list of the data that exists, what it means and who owns it.",{p:"sd-bigdata"}],
+["Parquet","A common file format that stores data by column and compresses it.",{p:"sd-bigfast",v:"bdcol",lab:"bdscan"}],
+["Partition pruning","Skipping whole partitions that cannot match the query.",{p:"sd-bigfast",v:"bdprune",lab:"bdscan"}],
+["Predicate pushdown","Applying the filter while reading, so unwanted blocks are never loaded.",{p:"sd-bigfast",v:"bdprune"}],
+["Broadcast join","Copying a small table to every machine so the large table need not move.",{p:"sd-bigfast",v:"bdjoin"}],
+["Data skew","A few keys holding most of the data, so a few tasks do most of the work.",{p:"sd-bigfast",v:"bdskew"}],
+["Salting","Adding a random part to a very common key to spread it over several tasks.",{p:"sd-bigfast",v:"bdskew"}],
+["Small files problem","So many tiny files that opening them costs more than reading them.",{p:"sd-bigfast",v:"bdsmall"}],
 ["Round trip","The time for a message to reach the other side and the reply to come back.",{aka:"RTT",p:"sd-latency",v:"ltquery"}],
 ["N+1 query","One query for a list, then one more for every item in it, instead of a single query.",{p:"sd-latency",lab:"ltsum"}],
 ["SFU","Selective forwarding unit: a server that passes each viewer the video streams it needs, without re-encoding.",{p:"sd-zoom",v:"zmtopo"}],
@@ -11957,6 +12226,7 @@ var LABINFO={
   zmbw:["Bandwidth per person","Change how many people join and compare the three designs."],
   xzoom:["Inside a meeting service","Open your app and the media server."],
   ltsum:["Add up a request","Choose the calls, where the data is, and how the calls are made."],
+  bdscan:["Data read per query","Change the format, partitioning and query, and watch the data read."],
   rate:["Inside a rate limiter","Start with the whole path, then open the gateway, the rules, the algorithms, the counter store or the 429 reply. Each level steps through what happens and lists the metrics to watch."],
   ratelab:["Rate limiter lab: six algorithms","Send single requests, a burst of 10 or a burst that straddles a window edge, and watch six algorithms decide on the same traffic. Compare what each accepts, refuses and lets through in any second."],
   lru:["LRU cache","Click keys to access them and watch what gets evicted. The table runs the same sequence through FIFO and LFU."],
@@ -12009,7 +12279,7 @@ var LABINFO={
   dct:["Compress a block","An 8 by 8 block goes through a real DCT and quantization. Pick a pattern, move the quality slider, and watch how many numbers survive and how close the result is."],
   queens:["N-Queens backtracking","Place queens row by row; when a row has no safe column, undo the last choice. Raise N to see how fast the work grows."]
 };
-var LAB_AT={"sd-latency":["ltsum"],"sd-zoom":["zmbw","xzoom"],"sd-cloudauth":["cadecide","xcauth"],"sd-datacenter":["dcpow","xdc"],"sd-docker":["dkbuild","xdocker"],"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
+var LAB_AT={"sd-bigfast":["bdscan"],"sd-latency":["ltsum"],"sd-zoom":["zmbw","xzoom"],"sd-cloudauth":["cadecide","xcauth"],"sd-datacenter":["dcpow","xdc"],"sd-docker":["dkbuild","xdocker"],"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
   "sd-consistency":["quorum","raft"],"sd-v-queue":["pc"],"sd-reliability":["breaker","retry"],"sd-w-crawler":["bloom"],"sd-w-kv":["ring","quorum"],
   "sd-video":["stream","abrsim","codec","gop","dct"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"],"sd-ride":["ride","dispatch"],"sd-notify":["push","pushlab"],"sd-comments":["comments","ranklab","pagelab"],"sd-reviews":["reviews","ratinglab","fakelab"],"sd-ads":["ads","auction","pacing"],
   "sd-l-lru":["lru","lfu"],"sd-l-concurrency":["race","deadlock"],"sd-conpar":["race","deadlock"],"sd-ds-heap":["heap","topk"],"sd-ds-graph":["grid","topo"],"sd-ds-hash":["hashmap","bloom"],
@@ -19204,6 +19474,43 @@ LABS.ltsum=function(el){
     var b=e.target.closest("button");if(!b) return;
     if(b.hasAttribute("data-w")) st.where=b.getAttribute("data-w");
     else if(b.hasAttribute("data-h")) st.how=b.getAttribute("data-h");
+    else return;
+    draw();
+  });
+  draw();
+};
+
+LABS.bdscan=function(el){
+  var st={cols:3,days:7,mach:10,fmt:"csv",part:"no"};
+  el.innerHTML='<div class="lbtns" role="group" aria-label="File format"><span class="lk">Files are</span><button type="button" data-f="csv">CSV text</button><button type="button" data-f="col">Parquet (columns)</button></div>'
+    +'<div class="lbtns" role="group" aria-label="Partitioning"><span class="lk">Folder per day</span><button type="button" data-p="no">no</button><button type="button" data-p="yes">yes</button></div>'
+    +lxRange("cols","Columns the query needs (of 50)",1,50,1,3)+lxRange("days","Days it needs (of 365)",1,365,1,7)+lxRange("mach","Machines",1,100,1,10)
+    +'<div class="lview"></div><p class="lmsg" aria-live="polite"></p><p class="lk lnote"></p>';
+  function gb(x){return x>=100?Math.round(x)+" GB":x>=1?(Math.round(x*10)/10)+" GB":Math.round(x*1000)+" MB"}
+  function secs(x){return x>=90?"about "+(Math.round(x/6)/10)+" min":x>=1?"about "+(Math.round(x*10)/10)+" s":"under 1 s"}
+  function draw(){
+    var TOTAL=1000;
+    var read=TOTAL*(st.fmt==="col"?0.25*st.cols/50:1)*(st.part==="yes"?st.days/365:1);
+    var rows=[["As plain CSV, all of it",TOTAL,"bad"],["Your choices",read,"ok"]];
+    var s="";
+    rows.forEach(function(r,i){
+      var y=6+i*52,w=Math.max(2,r[1]/TOTAL*290);
+      s+=T(4,y+12,r[0],"s")+'<rect class="nd '+r[2]+'" x="4" y="'+(y+18)+'" width="'+w.toFixed(1)+'" height="22" rx="3"/>'+T(396,y+34,gb(r[1]),"s","end");
+    });
+    el.querySelector(".lview").innerHTML='<svg viewBox="0 0 400 110" style="max-width:520px" role="img" aria-label="Data read compared with reading everything">'+s+'</svg>';
+    var t=read/(st.mach*0.5),cost=read/1000*5;
+    var times=TOTAL/read;
+    el.querySelector(".lmsg").textContent="Reads "+gb(read)+(times>1.05?", "+(times>=10?Math.round(times).toLocaleString("en-US"):Math.round(times*10)/10)+" times less than everything":"")+". Takes "+secs(t)+" on "+st.mach+(st.mach===1?" machine.":" machines.");
+    el.querySelector(".lnote").innerHTML="At an example price of $5 per TB read, this query costs about <b>$"+(cost<0.01?cost.toFixed(4):cost.toFixed(2))+"</b>."
+      +"<br>Assumed: 1,000 GB as CSV, Parquet is 4 times smaller, columns and days are equal in size, each machine reads 500 MB a second. Only reading is counted.";
+    lxPress(el,"[data-f]",el.querySelector('[data-f="'+st.fmt+'"]'));
+    lxPress(el,"[data-p]",el.querySelector('[data-p="'+st.part+'"]'));
+  }
+  lxBind(el,st,draw);
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b) return;
+    if(b.hasAttribute("data-f")) st.fmt=b.getAttribute("data-f");
+    else if(b.hasAttribute("data-p")) st.part=b.getAttribute("data-p");
     else return;
     draw();
   });
