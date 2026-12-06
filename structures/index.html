@@ -6766,6 +6766,85 @@ VIS.dvsub=function(){
   ],3.6,206,"Grocery shopping with a substitution");
 };
 
+/* ---- Parcel shipping ---- */
+VIS.shpath=function(){
+  var N=[["Your door","pickup"],["Local depot","first mile"],["Hub","sort"],["Local depot","near them"],["Their door","last mile"]],X=[12,142,272,402,532];
+  var W=["van","truck or plane","truck or plane","van"];
+  function scene(on){
+    var b="";
+    N.forEach(function(n,i){
+      b+=B(X[i],62,96,52,n[0],n[1],i===on?"acc":(i<on?"ok":""));
+      if(i<4) b+=AR(X[i]+98,88,X[i+1]-2,88,i<on?"ok":"");
+    });
+    if(on>0) b+=T(X[on-1]+112,134,W[on-1],"s acc","middle");
+    return b;
+  }
+  return FR([
+    [scene(0),"A label is made with a tracking number, and the parcel is collected."],
+    [scene(1),"First mile: vans bring parcels to a local depot."],
+    [scene(2),"Line haul: trucks or planes take them to a hub, where they are sorted."],
+    [scene(3),"Then on to the depot that serves the destination."],
+    [scene(4),"Last mile: a driver delivers it. This is often the costliest part."]
+  ],3.2,176,"A parcel’s path from sender to receiver");
+};
+VIS.shhub=function(){
+  var P=[[80,40],[250,22],[500,36],[570,130],[390,164],[130,150]];
+  function dots(){return P.map(function(p,i){return ND(p[0],p[1],String.fromCharCode(65+i))}).join("")}
+  var direct="",spoke="";
+  for(var i=0;i<6;i++) for(var j=i+1;j<6;j++) direct+=ED(P[i][0],P[i][1],P[j][0],P[j][1],"bad");
+  P.forEach(function(p){var dx=320-p[0],dy=94-p[1],k=1-Math.min(50/Math.abs(dx||1),28/Math.abs(dy||1));spoke+=ED(p[0],p[1],(p[0]+dx*k).toFixed(0),(p[1]+dy*k).toFixed(0),"ok")});
+  return FR([
+    [direct+dots(),"Direct links between 6 cities need 15 routes, each carrying a small load."],
+    [spoke+dots()+B(274,70,92,48,"Hub","sort","acc"),"Through a hub only 6 are needed, each fuller. The price: longer trips and a busy hub."]
+  ],4.4,214,"Direct routes compared with a hub and spokes");
+};
+VIS.shscan=function(){
+  var E=[["09:00","Label created"],["13:10","Picked up"],["19:40","Arrived at depot"],["02:15","Arrived at hub"],["07:05","Out for delivery"],["11:32","Delivered"]];
+  function scene(n){
+    var b=T(20,22,"tracking events, newest last","b");
+    E.forEach(function(e,i){
+      if(i>=n) return;
+      var x=i<3?20:340,y=34+(i%3)*40;
+      b+=CL(x,y,280,32,"",i===n-1?"acc":"ok")+T(x+12,y+21,e[0],"s")+T(x+80,y+21,e[1],"b");
+    });
+    return b;
+  }
+  return FR([
+    [scene(1),"Nothing is overwritten. Every scan adds one more event."],
+    [scene(3),"The status you see is worked out from the events."],
+    [scene(4),"Handhelds can be offline, so events may arrive late: sort by scan time."],
+    [scene(6),"The full history stays, which settles questions and drives the metrics."]
+  ],3.4,184,"A parcel’s tracking history as a growing list of events");
+};
+VIS.shsort=function(){
+  function scene(o){
+    var b=L("M20 92 L620 92")+L("M20 120 L620 120")+B(130,20,110,42,"Scanner","reads label",o.s===1?"acc":"")+L("M185 64 L185 90",o.s===1?"acc":"d");
+    ["Dallas","Denver","Boston"].forEach(function(n,i){var x=300+i*110;b+=B(x,150,96,36,n,"",o.to===i&&o.s===3?"ok":"");if(!(o.s===3&&o.to===i)) b+=AR(x+48,122,x+48,148,o.to===i&&o.s>1?"ok":"d")});
+    var px=o.s===1?171:o.s===2?334:334;
+    b+=CL(px,o.s===3?126:94,28,24,"P","acc");
+    return b+T(20,40,o.t,"s");
+  }
+  return FR([
+    [scene({s:1,to:0,t:"read barcode"}),"On the belt a scanner reads the label and looks up where the parcel goes."],
+    [scene({s:2,to:0,t:"choose chute"}),"The system chooses the chute for that destination and the time it will arrive there."],
+    [scene({s:3,to:0,t:"divert"}),"A diverter pushes it off at that moment, into the load for Dallas."]
+  ],3.4,214,"Automatic sorting on a conveyor belt");
+};
+VIS.shroute=function(){
+  var D=[60,150],S=[[170,40],[560,150],[250,140],[470,35],[350,60]];
+  function draw(order,cls){
+    var out=[D[0]+36,D[1]],b="",prev=out;
+    order.forEach(function(i){b+=ED(prev[0],prev[1],S[i][0],S[i][1],cls);prev=S[i]});
+    b+=ED(prev[0],prev[1],out[0],out[1],cls)+B(D[0]-34,D[1]-18,68,36,"Depot","","acc");
+    order.forEach(function(i,k){b+=ND(S[i][0],S[i][1],String(k+1))});
+    return b;
+  }
+  return FR([
+    [draw([0,1,2,3,4],"bad"),"Stops in the order the parcels were loaded: the driver crisscrosses the town."],
+    [draw([2,0,4,3,1],"ok"),"A planned order drives far less. Time windows and one-way streets add rules."]
+  ],4.4,204,"A delivery route before and after planning the stop order");
+};
+
 function vis(n){return '<div class="vis" data-vis="'+n+'"></div>'}
 function expandVis(h){return h.replace(/<div class="vis" data-vis="(\w+)"><\/div>/g,function(m,n){return '<div class="vis">'+VIS[n]()+'</div><div class="vctl"></div>'})}
 
@@ -7322,7 +7401,7 @@ var DGROUPS=[
   ["Data and analytics",["sd-bigdata","sd-bigfast","sd-spark","sd-flink"]],
   ["Cloud and infrastructure",["sd-datacenter","sd-docker","sd-eks","sd-cloudauth"]],
   ["Databases",["sd-db-index","sd-db-sql","sd-db-dynamo","sd-db-mongo","sd-db-cassandra","sd-db-redis","sd-db-memcached"]],
-  ["Designs",["sd-w-url","sd-w-feed","sd-w-chat","sd-slack","sd-zoom","sd-notify","sd-ride","sd-delivery","sd-geo","sd-search","sd-video","sd-upload","sd-docs","sd-photos","sd-comments","sd-reviews","sd-ads","sd-w-crawler","sd-w-pay","sd-w-ticket","sd-w-kv"]]
+  ["Designs",["sd-w-url","sd-w-feed","sd-w-chat","sd-slack","sd-zoom","sd-notify","sd-ride","sd-delivery","sd-ship","sd-geo","sd-search","sd-video","sd-upload","sd-docs","sd-photos","sd-comments","sd-reviews","sd-ads","sd-w-crawler","sd-w-pay","sd-w-ticket","sd-w-kv"]]
 ];
 var LGROUPS=[
   ["Start here",["sd-l-approach","sd-l-solid"]],
@@ -7343,6 +7422,7 @@ var GIST={
   "sd-spark":["Driver and executors","Stages split at shuffles","Handle skew"],
   "sd-flink":["Event time and watermarks","Keyed state","Checkpoints for recovery"],
   "sd-delivery":["Order state machine","Time the courier","Stock is a guess"],
+  "sd-ship":["Hubs and sorting","Scans are events","Plan the last mile"],
   "sd-latency":["Cache under 1 ms","Database a few ms","Across the world 200 ms"],
   "sd-approach":["Clarify, estimate, define, draw, go deep","Questions to ask first","Numbers worth knowing"],
   "sd-pick":["Which database, queue and compute","L7, L4, DNS, CDN or gateway","Add a box only when needed"],
@@ -9947,6 +10027,37 @@ sp("sd-delivery","Food and grocery delivery","Uber Eats and Instacart style","dv
     '<p>A typical design for this kind of product, not a description of Uber Eats’ or Instacart’s internal systems.</p>'],
   sayIt("An order state machine at the center, cached menus with location-based search, a dispatcher that times and batches couriers using predicted preparation time, live locations in memory, and authorize now, capture later.")
 ]),
+sp("sd-ship","Parcel shipping","how UPS and FedEx style delivery works","shpath",
+  "A parcel network is trucks, planes and sorting hubs, plus software that knows where each parcel is and where it should go next.",[
+  ["Animation: door to door",vis("shpath")],
+  ["Animation: why hubs",vis("shhub")],
+  ["Animation: tracking",vis("shscan")],
+  ["Animation: sorting",vis("shsort")],
+  ["Animation: the driver’s route",vis("shroute")],
+  ["Words",
+    table(["Word","Means"],[
+      ["<b>First mile</b>","from the sender into the network"],
+      ["<b>Line haul</b>","the long legs between depots and hubs"],
+      ["<b>Last mile</b>","from the local depot to the door"],
+      ["<b>Hub and spoke</b>","send through central sorting points"],
+      ["<b>Cut-off time</b>","latest drop-off that still makes tonight’s departure"],
+      ["<b>Manifest</b>","the list of what a truck or plane carries"],
+      ["<b>Dimensional weight</b>","price by size when a parcel is big but light"],
+      ["<b>Proof of delivery</b>","signature, photo or location at the door"]
+    ])],
+  ["The software",
+    table(["Part","Design"],[
+      ["Label and tracking number","unique ID, with a check digit to catch typing errors"],
+      ["Tracking","append events; derive the status"],
+      ["Route through the network","shortest path under departure times and capacity"],
+      ["Stop order","a travelling salesman problem: solved well enough, not perfectly"],
+      ["Arrival estimate","history of the lane, plus weather and load"],
+      ["Peak season","extra capacity, forecasts and queues in front of intake"]
+    ])+'<p>See <a href="#sd-kafka">Kafka</a> for the event log and <a href="#sd-geo">maps</a> for routing.</p>'],
+  ["About this design",
+    '<p>The general way parcel networks work, not a description of UPS’s or FedEx’s internal systems.</p>'],
+  sayIt("Hub and spoke for the physical network, an append-only stream of scan events keyed by tracking number with status derived from it, notifications off the same stream, and route planning as a separate optimization problem.")
+]),
 sp("sd-geo","Maps","the picture, finding places and the best route","geo",
   "A map app is three systems: drawing the map, finding places, and finding a route with live traffic.",[
   ["Animation: cells and nearby search",vis("geo")],
@@ -12114,6 +12225,8 @@ api:[
 ["Long polling","The server holds the request open until there is something to say.",{p:"sd-api"}],
 ["Server-sent events","The server pushes a one-way stream to the browser over HTTP.",{aka:"SSE",p:"sd-api"}],
 ["WebSocket","A connection that stays open so both sides can send at any time.",{p:"sd-w-chat",v:"chat"}],
+["Last mile","The final leg of a delivery, from the local depot to the door.",{p:"sd-ship",v:"shpath"}],
+["Hub and spoke","Sending everything through central points instead of linking every pair of places.",{p:"sd-ship",v:"shhub"}],
 ["Batching orders","Giving one courier two or more orders that can share a trip.",{p:"sd-delivery",v:"dvbatch"}],
 ["Authorize and capture","Reserve money on a card first, and take the final amount later.",{p:"sd-delivery",v:"dvsub"}],
 ["Shuffle","Moving data between machines so that rows with the same key end up together.",{p:"sd-spark",v:"spmr"}],
@@ -12675,6 +12788,8 @@ var LABINFO={
   xflink:["Inside a Flink job","Open the TaskManagers."],
   dvsend:["When to send the courier","Change cooking time, drive time and the moment you send."],
   xdeliv:["Inside a delivery system","Open Orders or Dispatch."],
+  shtrack:["Late and repeated scans","Receive events one at a time and compare two ways of choosing the status."],
+  xship:["Inside parcel tracking","Open Scan intake."],
   rate:["Inside a rate limiter","Start with the whole path, then open the gateway, the rules, the algorithms, the counter store or the 429 reply. Each level steps through what happens and lists the metrics to watch."],
   ratelab:["Rate limiter lab: six algorithms","Send single requests, a burst of 10 or a burst that straddles a window edge, and watch six algorithms decide on the same traffic. Compare what each accepts, refuses and lets through in any second."],
   lru:["LRU cache","Click keys to access them and watch what gets evicted. The table runs the same sequence through FIFO and LFU."],
@@ -12727,13 +12842,13 @@ var LABINFO={
   dct:["Compress a block","An 8 by 8 block goes through a real DCT and quantization. Pick a pattern, move the quality slider, and watch how many numbers survive and how close the result is."],
   queens:["N-Queens backtracking","Place queens row by row; when a row has no safe column, undo the last choice. Raise N to see how fast the work grows."]
 };
-var LAB_AT={"sd-delivery":["dvsend","xdeliv"],"sd-spark":["sptask","xspark"],"sd-flink":["flwmk","xflink"],"sd-saga":["sarun","xsaga"],"sd-bigfast":["bdscan"],"sd-latency":["ltsum"],"sd-zoom":["zmbw","xzoom"],"sd-cloudauth":["cadecide","xcauth"],"sd-datacenter":["dcpow","xdc"],"sd-docker":["dkbuild","xdocker"],"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
+var LAB_AT={"sd-ship":["shtrack","xship"],"sd-delivery":["dvsend","xdeliv"],"sd-spark":["sptask","xspark"],"sd-flink":["flwmk","xflink"],"sd-saga":["sarun","xsaga"],"sd-bigfast":["bdscan"],"sd-latency":["ltsum"],"sd-zoom":["zmbw","xzoom"],"sd-cloudauth":["cadecide","xcauth"],"sd-datacenter":["dcpow","xdc"],"sd-docker":["dkbuild","xdocker"],"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
   "sd-consistency":["quorum","raft"],"sd-v-queue":["pc"],"sd-reliability":["breaker","retry"],"sd-w-crawler":["bloom"],"sd-w-kv":["ring","quorum"],
   "sd-video":["stream","abrsim","codec","gop","dct"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"],"sd-ride":["ride","dispatch"],"sd-notify":["push","pushlab"],"sd-comments":["comments","ranklab","pagelab"],"sd-reviews":["reviews","ratinglab","fakelab"],"sd-ads":["ads","auction","pacing"],
   "sd-l-lru":["lru","lfu"],"sd-l-concurrency":["race","deadlock"],"sd-conpar":["race","deadlock"],"sd-ds-heap":["heap","topk"],"sd-ds-graph":["grid","topo"],"sd-ds-hash":["hashmap","bloom"],
   "sd-al-sort":["sort"],"sd-al-bsearch":["bsearch"],"sd-al-twoptr":["window"],"sd-al-dp":["dp"],"sd-al-dijkstra":["dijkstra"],"sd-al-backtrack":["queens"],
   "sd-al-mono":["mono"],"sd-al-mst":["mst"]};
-var DRL={xdeliv:1,xspark:1,xflink:1,xsaga:1,xzoom:1,xcauth:1,xdc:1,xdocker:1,xchat:1,xslack:1,xkafka:1,xeks:1,xdrive:1,xdocs:1,xphotos:1,xmysql:1,xoracle:1,xdynamo:1,xmongo:1,xcass:1,xredis:1,xmemc:1,codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
+var DRL={xship:1,xdeliv:1,xspark:1,xflink:1,xsaga:1,xzoom:1,xcauth:1,xdc:1,xdocker:1,xchat:1,xslack:1,xkafka:1,xeks:1,xdrive:1,xdocs:1,xphotos:1,xmysql:1,xoracle:1,xdynamo:1,xmongo:1,xcass:1,xredis:1,xmemc:1,codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
 function labBlock(n,pre){return [(DRL[n]?"Explore: ":(pre||""))+LABINFO[n][0],'<p>'+LABINFO[n][1]+'</p>'+lab(n)]}
 /* The same lab used to sit on several pages. Each lab lives on one page; the others point to it. */
 var LAB_ALSO={"sd-w-kv":{ring:"sd-data",quorum:"sd-consistency"},"sd-l-lru":{lru:"sd-v-cache",lfu:"sd-v-cache"},"sd-w-crawler":{bloom:"sd-ds-hash"},
@@ -20280,6 +20395,75 @@ DRILL.xdeliv={crumb:"Delivery",h:196,label:"Inside a delivery system",summary:"A
   }
 };
 LABS.xdeliv=function(el){lxDrill(el,DRILL.xdeliv)};
+
+LABS.shtrack=function(el){
+  /* [scan time in minutes, event, status it means]; listed in the order they reach the server */
+  var A=[[0,"Label created","Label created"],[250,"Picked up","In transit"],[640,"Arrived at depot","In transit"],
+    [1325,"Out for delivery","Out for delivery"],[1035,"Arrived at hub","In transit"],[250,"Picked up","In transit"],[1592,"Delivered","Delivered"],[1325,"Out for delivery","Out for delivery"]];
+  var st={n:0,how:"arrive"};
+  el.innerHTML='<div class="lbtns" role="group" aria-label="How status is chosen"><span class="lk">Status is</span><button type="button" data-h="arrive">the last one received</button><button type="button" data-h="scan">the latest by scan time</button></div>'
+    +'<div class="lbtns"><button type="button" data-a="next">Receive next event</button><button type="button" data-a="again">Start again</button></div>'
+    +'<div class="lview"></div><p class="lmsg" aria-live="polite"></p><p class="lk lnote"></p>';
+  function clock(m){var h=(9+Math.floor(m/60))%24,mm=m%60;return (h<10?"0":"")+h+":"+(mm<10?"0":"")+mm+(m>=900?" +1 day":"")}
+  function draw(){
+    var seen={},kept=[],dup=0,i,rows="";
+    for(i=0;i<st.n;i++){
+      var e=A[i],key=e[0]+"|"+e[1],again=!!seen[key];
+      seen[key]=1;if(again) dup++; else kept.push(e);
+      rows+='<tr><th>'+(i+1)+'</th><td>'+e[1]+'</td><td>'+clock(e[0])+'</td><td>'+(again?"repeat, ignored":"stored")+'</td></tr>';
+    }
+    var show="Nothing yet";
+    if(st.n){
+      var last=A[st.n-1];
+      var latest=kept.slice().sort(function(a,b){return a[0]-b[0]})[kept.length-1];
+      show=st.how==="arrive"?last[2]:latest[2];
+    }
+    el.querySelector(".lview").innerHTML='<div class="lscroll"><table class="ltab"><thead><tr><th>#</th><th>Event</th><th>Scanned</th><th>Server</th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+    var truth=kept.length?kept.slice().sort(function(a,b){return a[0]-b[0]})[kept.length-1][2]:"Nothing yet";
+    el.querySelector(".lmsg").textContent="Customer sees: "+show+"."+(show!==truth?" Wrong: the parcel is really “"+truth+"”.":"");
+    el.querySelector(".lnote").innerHTML="Received <b>"+st.n+"</b> of "+A.length+" · repeats ignored <b>"+dup+"</b><br>A handheld that was offline sends late, and retries send twice.";
+    el.querySelector('[data-a="next"]').disabled=st.n>=A.length;
+    lxPress(el,"[data-h]",el.querySelector('[data-h="'+st.how+'"]'));
+  }
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b) return;
+    if(b.hasAttribute("data-h")) st.how=b.getAttribute("data-h");
+    else if(b.getAttribute("data-a")==="next"){if(st.n<A.length) st.n++}
+    else if(b.getAttribute("data-a")==="again") st.n=0;
+    else return;
+    draw();
+  });
+  draw();
+};
+DRILL.xship={crumb:"Shipping",h:196,label:"Inside a parcel tracking system",summary:"A typical design. Click Scan intake to open it.",
+  nodes:[
+    dbN("scan",0,0,"Scanners","hubs, vans","Handhelds and fixed scanners. They keep events while offline."),
+    dbN("in",1,0,"Scan intake","accept fast","Takes events and puts them on a log.","acc","in"),
+    dbN("log",2,0,"Event log","Kafka","Ordered per tracking number."),
+    dbN("trk",3,0,"Tracking store","by number","The history of each parcel, read by key."),
+    dbN("web",4,0,"Track page","cache","What customers check."),
+    dbN("note",2,1,"Notifications","text, email","Out for delivery, delivered, delayed."),
+    dbN("lake",1,1,"Analytics","delays","Finds slow lanes and predicts arrival.")
+  ],
+  edges:dbEdges("scan-in in-log log-trk trk-web log-note log-lake"),
+  steps:dbSteps([["scan in","A parcel is scanned."],["in log","The event is appended."],["log trk","History is updated."],["trk web","The customer sees it."],["log note","Messages go out."],["log lake","Kept for analysis."]]),
+  metrics:[["Scan delay","Time from scan to visible","Seconds when online","Minutes and growing"],["Consumer lag","Is processing keeping up","Near zero","Climbing at peak"],["Missing scans","Lost or unscanned parcels","Rare","Rising at one site"],["Mis-sorts","Wrong chute or truck","Rare","A cluster at one hub"],["On-time delivery","The promise kept","High and steady","Falling in a region"]],
+  fail:"Devices keep scans while offline and send them later, possibly twice. Intake accepts repeats and drops duplicates by device and event ID.",
+  parts:{
+    in:{name:"Scan intake",h:196,label:"Handling one scan",summary:"Quick checks, then onto the log. Nothing slow happens here.",
+      nodes:[
+        dbN("rec",0,0,"Receive","batch of scans","A device may send many at once."),
+        dbN("chk",1,0,"Check","valid number?","Rejects nonsense."),
+        dbN("dup",2,0,"De-duplicate","event ID","Drops repeats.","acc"),
+        dbN("app",3,0,"Append","by tracking no.","Same parcel, same partition, so its events stay together.","acc"),
+        dbN("ack",3,1,"Confirm","to device","Only then does the device forget the scan.")
+      ],
+      edges:dbEdges("rec-chk chk-dup dup-app app-ack"),
+      steps:dbSteps([["rec chk","Scans arrive."],["chk dup","Seen before?"],["dup app","Store it."],["app ack","Tell the device."]])
+    }
+  }
+};
+LABS.xship=function(el){lxDrill(el,DRILL.xship)};
 LABS.rate=function(el){lxDrill(el,DRILL.rate)};
 LABS.ratelab=function(el){
   var AL=[["tb","Token bucket"],["lb","Leaky bucket"],["fw","Fixed window"],["sl","Sliding log"],["sc","Two windows"],["cc","Concurrency cap"]];
