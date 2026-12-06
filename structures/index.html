@@ -6176,6 +6176,91 @@ VIS.caeval=function(){
   ],3.6,162,"How a cloud request is allowed or denied");
 };
 
+/* ---- Video calls ---- */
+VIS.zmtopo=function(){
+  var P=[[210,20],[430,20],[210,150],[430,150]];
+  function people(){return P.map(function(p,i){return B(p[0],p[1],80,36,"P"+(i+1))}).join("")}
+  var mesh="";[[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]].forEach(function(e){var a=P[e[0]],c=P[e[1]];mesh+=L("M"+(a[0]+40)+" "+(a[1]+18)+" L"+(c[0]+40)+" "+(c[1]+18),"acc")});
+  function star(name,sub,out){
+    var s="";P.forEach(function(p,i){var x=p[0]<320?p[0]+80:p[0],y=p[1]+18,hx=p[0]<320?310:410,hy=p[1]<80?92:114;s+=out?AR(hx,hy,x,y,i?"acc":"ok"):AR(x,y,hx,hy,"acc")});
+    return s+B(310,80,100,46,name,sub,"ok");
+  }
+  return FR([
+    [mesh+people()+T(20,108,"mesh","b"),"Everyone sends to everyone. Uploads grow with each person, so it only suits tiny calls."],
+    [star("Mixer","decodes all")+people()+T(20,108,"mixing server","b"),"A mixing server combines all video into one picture. Easy for phones, costly for servers."],
+    [star("Forwarder","")+people()+T(20,108,"forwarding server","b"),"A forwarding server takes each stream once. Each person uploads only once."],
+    [star("Forwarder","no re-encoding",true)+people()+T(20,108,"forwarding server","b"),"It passes on only the streams each person needs, without re-encoding. Zoom does this."]
+  ],3.8,214,"Mesh, mixing server and forwarding server");
+};
+VIS.zmjoin=function(){
+  function scene(o){
+    var b=B(20,70,110,50,"Your app","",o.app)+B(210,16,150,46,"Web servers","sign in, join",o.web)+B(210,128,150,46,"Zone controller","picks a server",o.zc)+B(470,70,150,50,"Media server","nearby (MMR)",o.mmr);
+    if(o.s===1) b+=AR(132,84,208,44,"acc")+T(100,40,"meeting ID","s");
+    if(o.s===2) b+=AR(132,106,208,148,"acc")+AR(362,148,468,112,"d")+T(100,150,"which server?","s");
+    if(o.s===3) b+=AR(132,95,468,95,"ok")+T(300,88,"audio and video over UDP","s","middle");
+    if(o.s===4) b+=AR(132,95,468,95,"bad")+T(300,88,"✕ UDP blocked","s bad","middle")+L("M75 120 L75 196 L545 196","ok")+AR(545,196,545,122,"ok")+T(310,190,"TCP or TLS on port 443","s","middle");
+    return b;
+  }
+  return FR([
+    [scene({s:1,app:"acc",web:"acc"}),"Joining is an ordinary secure web request: who you are and which meeting."],
+    [scene({s:2,zc:"acc"}),"You are steered to the nearest data center and its least busy media server."],
+    [scene({s:3,mmr:"ok",app:"ok"}),"Media then flows over UDP, where a late packet is skipped rather than waited for."],
+    [scene({s:4,mmr:"acc"}),"A strict office network? It falls back to TCP, even looking like web traffic."]
+  ],3.6,232,"Joining a meeting and choosing how media travels");
+};
+VIS.zmlayers=function(){
+  function scene(o){
+    var b=B(20,70,90,52,"Speaker","",o.s)+B(230,70,130,52,"Media server","chooses","acc");
+    [["large","3"],["medium","2"],["small","1"]].forEach(function(l,i){
+      var y=76+i*20;
+      b+=L("M112 "+y+" L228 "+y,o.up?"acc":"")+T(170,y-4,l[0],"s","middle");
+    });
+    var v=[["Big screen","wants large",20],["Phone, gallery","wants small",76],["Weak Wi-Fi",o.weak||"wants medium",132]];
+    v.forEach(function(q,i){
+      b+=B(480,q[2],140,44,q[0],q[1],o.hi===i?"acc":(o.down?"ok":""));
+      if(o.down) b+=AR(362,96,478,q[2]+22,o.hi===i?"acc":"ok");
+    });
+    return b;
+  }
+  return FR([
+    [scene({up:true,s:"acc"}),"The sender encodes the same video at several sizes and sends them up."],
+    [scene({down:true,hi:0}),"A viewer with the speaker full screen gets the large one."],
+    [scene({down:true,hi:1}),"A small tile in a gallery only needs the small one."],
+    [scene({down:true,hi:2,weak:"gets small"}),"Wi-Fi gets worse: that viewer is switched down. Nobody else is affected."]
+  ],3.6,210,"Several video sizes from the sender, one chosen for each viewer");
+};
+VIS.zmloss=function(){
+  function row(y,label,cells){
+    var s=T(20,y+20,label,"s");
+    cells.forEach(function(c,i){if(c) s+=CL(150+i*60,y,52,30,c[0],c[1]||"")});
+    return s;
+  }
+  var sent=[["1"],["2"],["3"],["4"],["5"]];
+  return FR([
+    [row(20,"sent",sent)+row(80,"arrives",[["1"],["3","acc"],["2","acc"],["4"],["5"]]),"Packets arrive unevenly and out of order. That unevenness is jitter."],
+    [row(20,"sent",sent)+row(80,"arrives",[["1"],["3"],["2"],["4"],["5"]])+row(140,"jitter buffer",[["1","ok"],["2","ok"],["3","ok"],["4","ok"],["5","ok"]]),"A small buffer waits a moment, puts them in order and plays them evenly."],
+    [row(20,"sent",sent)+row(80,"arrives",[["1"],["2"],["✕","bad"],["4"],["5"]])+row(140,"repair",[null,null,["3","ok"]])+T(340,160,"from spare data sent in advance (FEC)","s"),"A packet is lost. Extra repair data can rebuild it without asking again."],
+    [row(20,"sent",sent)+row(80,"arrives",[["1"],["2"],["✕","bad"],["4"],["5"]])+row(140,"repair",[null,null,["3","acc"]])+T(340,160,"asked for again, if there is time","s"),"Or it is requested again, if the answer can still arrive in time."],
+    [row(20,"sent",sent)+row(80,"arrives",[["1"],["2"],["✕","bad"],["4"],["5"]])+row(140,"played",[["1"],["2"],["≈","acc"],["4"],["5"]])+T(470,160,"guessed","s"),"Otherwise the gap is filled with a guess, and the call carries on."]
+  ],3.8,196,"Jitter buffer and recovery from lost packets");
+};
+VIS.zmzones=function(){
+  function scene(o){
+    var b='<rect class="nd" x="12" y="20" width="270" height="170" rx="8"/>'+T(28,40,"zone near Asia","s")+'<rect class="nd" x="358" y="20" width="270" height="170" rx="8"/>'+T(374,40,"zone near Europe","s");
+    b+=B(150,80,110,46,"Media server","",o.a)+B(380,80,110,46,"Media server",o.dead?"✕ failed":"",o.dead?"bad":o.b);
+    ["Asha","Ben"].forEach(function(n,i){var y=56+i*80;b+=B(30,y,70,36,n)+AR(102,y+18,148,103,"ok")});
+    ["Carl","Dora"].forEach(function(n,i){var y=56+i*80;b+=B(540,y,70,36,n)+AR(538,y+18,492,o.dead?150+i*10:103,"ok")});
+    if(o.link) b+=AR(262,103,378,103,"acc")+T(320,94,"one copy","s","middle");
+    if(o.dead) b+=B(380,136,110,40,"New server","","ok")+AR(262,112,378,154,"acc");
+    return b;
+  }
+  return FR([
+    [scene({a:"acc",b:"acc"}),"Each person connects to a media server near them."],
+    [scene({a:"acc",b:"acc",link:true}),"Servers pass streams between regions once, instead of once per person."],
+    [scene({a:"acc",dead:true}),"A server fails: its people reconnect to another, and the meeting goes on."]
+  ],4,220,"Media servers in different regions linked together");
+};
+
 function vis(n){return '<div class="vis" data-vis="'+n+'"></div>'}
 function expandVis(h){return h.replace(/<div class="vis" data-vis="(\w+)"><\/div>/g,function(m,n){return '<div class="vis">'+VIS[n]()+'</div><div class="vctl"></div>'})}
 
@@ -6731,7 +6816,7 @@ var DGROUPS=[
   ["Building blocks",["sd-v-lb","sd-v-cache","sd-v-rate","sd-data","sd-consistency","sd-v-queue","sd-kafka","sd-api","sd-http","sd-security","sd-reliability","sd-arch","sd-micro"]],
   ["Cloud and infrastructure",["sd-datacenter","sd-docker","sd-eks","sd-cloudauth"]],
   ["Databases",["sd-db-index","sd-db-sql","sd-db-dynamo","sd-db-mongo","sd-db-cassandra","sd-db-redis","sd-db-memcached"]],
-  ["Designs",["sd-w-url","sd-w-feed","sd-w-chat","sd-slack","sd-notify","sd-ride","sd-geo","sd-search","sd-video","sd-upload","sd-docs","sd-photos","sd-comments","sd-reviews","sd-ads","sd-w-crawler","sd-w-pay","sd-w-ticket","sd-w-kv"]]
+  ["Designs",["sd-w-url","sd-w-feed","sd-w-chat","sd-slack","sd-zoom","sd-notify","sd-ride","sd-geo","sd-search","sd-video","sd-upload","sd-docs","sd-photos","sd-comments","sd-reviews","sd-ads","sd-w-crawler","sd-w-pay","sd-w-ticket","sd-w-kv"]]
 ];
 var LGROUPS=[
   ["Start here",["sd-l-approach","sd-l-solid"]],
@@ -6771,6 +6856,7 @@ var GIST={
   "sd-w-url":["Base 62 codes","Cache the redirects","302, and count clicks"],
   "sd-w-feed":["Push, pull or hybrid","Store post IDs","Rank at read time"],
   "sd-w-chat":["Ticks and offline sync","Save, then forward","Groups and encryption"],
+  "sd-zoom":["Forwarding, not mixing","Several video sizes","UDP and lost packets"],
   "sd-slack":["Channel and gateway servers","Send by HTTP, receive by socket","Job queue and sharding"],
   "sd-kafka":["Partitions and offsets","Consumer groups","Copies and delivery"],
   "sd-cloudauth":["Sign-in and roles","Allow and deny rules","No stored keys"],
@@ -9060,6 +9146,33 @@ sp("sd-slack","How Slack works","channels for a whole company","slsend",
   sayIt("HTTP to send, WebSockets to receive, channel servers placed by consistent hashing, gateway servers near users, messages sharded by channel, and slow work on a Kafka-backed queue.")
 ]),
 
+sp("sd-zoom","How Zoom works","video calls that survive bad networks","zmtopo",
+  "A meeting is many live streams that must arrive within a fraction of a second. The trick is to send each stream once, give every viewer only what they can use, and never wait for what is late.",[
+  ["Animation: three ways to connect",vis("zmtopo")],
+  ["Animation: joining",vis("zmjoin")],
+  ["Animation: several sizes",vis("zmlayers")],
+  ["Animation: lost and late packets",vis("zmloss")],
+  ["Animation: across the world",vis("zmzones")],
+  ["The optimizations",
+    table(["Optimization","What it saves"],[
+      ["Forward streams, do not mix or re-encode them","server work, and delay"],
+      ["Several sizes from each sender","each viewer gets what fits their screen and network"],
+      ["Send only what is on screen","download, however big the meeting"],
+      ["UDP first, TCP only if blocked","no stalls waiting for a resend"],
+      ["Watch bandwidth, loss, jitter and your CPU","quality is lowered before it breaks"],
+      ["Protect audio first","people can keep talking"],
+      ["Nearest data center, least busy server","delay"],
+      ["Direct connection for two people","a trip through a server"]
+    ])],
+  ["Why not TCP?",
+    '<p>TCP delivers everything in order, so one lost packet holds back all the ones behind it. In a live call, old sound is useless: skip it and move on. See <a href="#sd-api">APIs and networking</a>.</p>'],
+  ["Encryption",
+    ul(["By default media is encrypted with AES-256-GCM between the apps and Zoom’s service.",
+        "<b>End-to-end</b> encryption is an option: keys are made on participants’ devices, and some features (such as cloud recording) are then unavailable."])],
+  ["About these facts",
+    '<p>From Zoom’s published architecture and support pages: forwarding without transcoding, multiple streams, UDP with fallback, zones and controllers, and a stated tolerance of about 45% packet loss with audio first. Jitter buffers and repair methods are standard in video calling; Zoom does not publish their details.</p>'],
+  sayIt("Signaling over HTTPS, media over UDP to a nearby forwarding server, several video sizes per sender, subscriptions per viewer, jitter buffers and repair for loss, audio first, and servers cascaded across regions.")
+]),
 sp("sd-notify","Notifications","iPhone and Android push, at scale","push",
   "Your server cannot reach a phone directly. It hands the message to Apple (APNs) or Google (FCM), which use the one connection each phone keeps open.",[
   ["Animation: from your server to the phone",vis("push")],
@@ -11271,6 +11384,11 @@ api:[
 ["Long polling","The server holds the request open until there is something to say.",{p:"sd-api"}],
 ["Server-sent events","The server pushes a one-way stream to the browser over HTTP.",{aka:"SSE",p:"sd-api"}],
 ["WebSocket","A connection that stays open so both sides can send at any time.",{p:"sd-w-chat",v:"chat"}],
+["SFU","Selective forwarding unit: a server that passes each viewer the video streams it needs, without re-encoding.",{p:"sd-zoom",v:"zmtopo"}],
+["MCU","Multipoint control unit: a server that mixes all video into one stream.",{p:"sd-zoom",v:"zmtopo"}],
+["Simulcast and SVC","Sending video at several qualities, as separate streams or as layers.",{p:"sd-zoom",v:"zmlayers"}],
+["Jitter buffer","A short wait that reorders packets and plays them evenly.",{p:"sd-zoom",v:"zmloss"}],
+["Forward error correction","Extra data sent in advance so a lost packet can be rebuilt.",{aka:"FEC",p:"sd-zoom",v:"zmloss"}],
 ["Presence","Who is online or typing now. Short-lived, so it is not stored for good.",{p:"sd-w-chat",v:"chpresence"}],
 ["Read receipt","A signal sent back when the message has been opened.",{p:"sd-w-chat",v:"chticks"}],
 ["End-to-end encryption","Only the people talking hold the keys, so the server cannot read the messages.",{aka:"E2EE",p:"sd-w-chat",v:"chgroup"}],
@@ -11737,6 +11855,8 @@ var LABINFO={
   xdocker:["Inside Docker","The daemon, the runtime and what makes up a container."],
   cadecide:["Allow or deny?","Change each policy and see whether the call gets through, and why."],
   xcauth:["From sign-in to API call","Follow the path, then open the policy check."],
+  zmbw:["Bandwidth per person","Change how many people join and compare the three designs."],
+  xzoom:["Inside a meeting service","Open your app and the media server."],
   rate:["Inside a rate limiter","Start with the whole path, then open the gateway, the rules, the algorithms, the counter store or the 429 reply. Each level steps through what happens and lists the metrics to watch."],
   ratelab:["Rate limiter lab: six algorithms","Send single requests, a burst of 10 or a burst that straddles a window edge, and watch six algorithms decide on the same traffic. Compare what each accepts, refuses and lets through in any second."],
   lru:["LRU cache","Click keys to access them and watch what gets evicted. The table runs the same sequence through FIFO and LFU."],
@@ -11789,13 +11909,13 @@ var LABINFO={
   dct:["Compress a block","An 8 by 8 block goes through a real DCT and quantization. Pick a pattern, move the quality slider, and watch how many numbers survive and how close the result is."],
   queens:["N-Queens backtracking","Place queens row by row; when a row has no safe column, undo the last choice. Raise N to see how fast the work grows."]
 };
-var LAB_AT={"sd-cloudauth":["cadecide","xcauth"],"sd-datacenter":["dcpow","xdc"],"sd-docker":["dkbuild","xdocker"],"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
+var LAB_AT={"sd-zoom":["zmbw","xzoom"],"sd-cloudauth":["cadecide","xcauth"],"sd-datacenter":["dcpow","xdc"],"sd-docker":["dkbuild","xdocker"],"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
   "sd-consistency":["quorum","raft"],"sd-v-queue":["pc"],"sd-reliability":["breaker","retry"],"sd-w-crawler":["bloom"],"sd-w-kv":["ring","quorum"],
   "sd-video":["stream","abrsim","codec","gop","dct"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"],"sd-ride":["ride","dispatch"],"sd-notify":["push","pushlab"],"sd-comments":["comments","ranklab","pagelab"],"sd-reviews":["reviews","ratinglab","fakelab"],"sd-ads":["ads","auction","pacing"],
   "sd-l-lru":["lru","lfu"],"sd-l-concurrency":["race","deadlock"],"sd-conpar":["race","deadlock"],"sd-ds-heap":["heap","topk"],"sd-ds-graph":["grid","topo"],"sd-ds-hash":["hashmap","bloom"],
   "sd-al-sort":["sort"],"sd-al-bsearch":["bsearch"],"sd-al-twoptr":["window"],"sd-al-dp":["dp"],"sd-al-dijkstra":["dijkstra"],"sd-al-backtrack":["queens"],
   "sd-al-mono":["mono"],"sd-al-mst":["mst"]};
-var DRL={xcauth:1,xdc:1,xdocker:1,xchat:1,xslack:1,xkafka:1,xeks:1,xdrive:1,xdocs:1,xphotos:1,xmysql:1,xoracle:1,xdynamo:1,xmongo:1,xcass:1,xredis:1,xmemc:1,codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
+var DRL={xzoom:1,xcauth:1,xdc:1,xdocker:1,xchat:1,xslack:1,xkafka:1,xeks:1,xdrive:1,xdocs:1,xphotos:1,xmysql:1,xoracle:1,xdynamo:1,xmongo:1,xcass:1,xredis:1,xmemc:1,codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
 function labBlock(n,pre){return [(DRL[n]?"Explore: ":(pre||""))+LABINFO[n][0],'<p>'+LABINFO[n][1]+'</p>'+lab(n)]}
 /* The same lab used to sit on several pages. Each lab lives on one page; the others point to it. */
 var LAB_ALSO={"sd-w-kv":{ring:"sd-data",quorum:"sd-consistency"},"sd-l-lru":{lru:"sd-v-cache",lfu:"sd-v-cache"},"sd-w-crawler":{bloom:"sd-ds-hash"},
@@ -18877,6 +18997,66 @@ LABS.cadecide=function(el){
     el.querySelector(".lsay").innerHTML="<b>"+(d[0]?"✓ Allowed.":"✕ Denied.")+"</b> "+d[1];
   }
   el.addEventListener("click",function(e){var b=e.target.closest("button[data-g]");if(!b) return;st[b.getAttribute("data-g")]=b.getAttribute("data-v");draw()});
+  draw();
+};
+DRILL.xzoom={crumb:"Meeting",h:196,label:"Inside a video meeting service",summary:"The names follow Zoom’s published architecture. Click Your app or Media server to open it.",
+  nodes:[
+    dbN("app",0,0,"Your app","encode, play","Captures, compresses and plays audio and video.","acc","client"),
+    dbN("web",1,0,"Web servers","join, auth","Meeting setup, sign-in, scheduling. Ordinary web traffic."),
+    dbN("zc",2,0,"Zone ctrl","load, health","Watches the media servers in a zone and picks one for you."),
+    dbN("gcc",3,0,"Global ctrl","all zones","Balances between locations."),
+    dbN("mmr",1,1,"Media server","forwards","Receives each stream once and forwards what others subscribe to.","acc","mmr"),
+    dbN("other",2,1,"Other zones","cascade","Streams cross regions once."),
+    dbN("rec",0,1,"Recording","separate","Recording and transcription are extra consumers of the streams. They are off under end-to-end encryption in the cloud.")
+  ],
+  edges:dbEdges("app-web web-zc zc-gcc app-mmr mmr-other zc-mmr mmr-rec"),
+  steps:dbSteps([["app web","Join the meeting."],["web zc","A zone is asked for a server."],["zc mmr","It picks the least busy one."],["app mmr","Media starts flowing."],["mmr other","Other regions are linked."]]),
+  metrics:[["Join time","Click to hearing","A few seconds","Slower"],["Mouth to ear delay","Can people interrupt naturally","Under about 150 ms","Over 400 ms"],["Packet loss","Network quality","Near zero","Several percent"],["Video freezes","What users notice","Rare","Frequent"],["Server load","Room for more meetings","Spare capacity","Near full"]],
+  fail:"If a media server dies, clients reconnect to another. Audio is protected first: under a bad network, video is reduced or dropped before sound.",
+  parts:{
+    client:{name:"Your app",h:196,label:"Inside the meeting app",summary:"Much of the work happens on your device, which is why a busy laptop makes a bad call.",
+      nodes:[
+        dbN("cam",0,0,"Capture","mic, camera","Raw sound and pictures."),
+        dbN("clean",1,0,"Clean up","echo, noise","Removes echo and background noise, and can blur the background."),
+        dbN("enc",2,0,"Encode","several sizes","Compresses into layers.","acc"),
+        dbN("send",3,0,"Send","encrypt, UDP","Small packets with repair data."),
+        dbN("play",0,1,"Play","speaker","What you hear and see."),
+        dbN("dec",1,1,"Decode","each stream","One decoder per video on screen."),
+        dbN("buf",2,1,"Jitter buffer","reorder","Smooths uneven arrival.","acc"),
+        dbN("recv",3,1,"Receive","packets","From the media server.")
+      ],
+      edges:dbEdges("cam-clean clean-enc enc-send recv-buf buf-dec dec-play"),
+      steps:dbSteps([["cam clean","Capture and clean."],["clean enc","Compress."],["enc send","Packetize and send."],["recv buf","Packets arrive and are reordered."],["buf dec","Decode."],["dec play","Play."]])
+    },
+    mmr:{name:"Media server",h:196,label:"Inside the forwarding server",summary:"It switches streams without decoding and re-encoding them, so one server can carry many meetings.",
+      nodes:[
+        dbN("in",0,0,"Incoming","each layer","Streams from every sender."),
+        dbN("sub",1,0,"Subscriptions","who sees what","Which people are on each screen, and at what size.","acc"),
+        dbN("fwd",2,0,"Switch","forward","Copies the chosen packets onward.","acc"),
+        dbN("out",3,0,"Viewers","their apps","Each gets its own selection."),
+        dbN("bw",1,1,"Bandwidth","per viewer","Estimates what each connection can take.")
+      ],
+      edges:dbEdges("in-sub sub-fwd fwd-out bw-sub"),
+      steps:dbSteps([["in sub","Streams arrive."],["bw sub","What can each viewer receive?"],["sub fwd","Pick the layer for each."],["fwd out","Send it on."]])
+    }
+  }
+};
+LABS.xzoom=function(el){lxDrill(el,DRILL.xzoom)};
+LABS.zmbw=function(el){
+  var st={n:5},MAX=25;
+  el.innerHTML=lxRange("n","People in the call",2,200,1,5)+'<div class="lview"></div><p class="lmsg" aria-live="polite"></p><p class="lk lnote"></p>';
+  var HI=1.5,LO=0.15;
+  function f(x){return x>=100?Math.round(x)+"":(Math.round(x*100)/100)+""}
+  function draw(){
+    var n=st.n,others=n-1,tiles=Math.min(others,MAX);
+    var rows=[["Mesh",others*HI,others*HI,"none"],["Mixer",HI,HI,"decodes "+n+", encodes "+n],["Forwarder",HI+LO,HI+(tiles-1)*LO,"copies packets"]];
+    el.querySelector(".lview").innerHTML='<div class="lscroll"><table class="ltab"><thead><tr><th>Design</th><th>You upload</th><th>You download</th><th>Server work</th></tr></thead><tbody>'
+      +rows.map(function(r){return '<tr><th>'+r[0]+'</th><td>'+f(r[1])+' Mbps</td><td>'+f(r[2])+' Mbps</td><td>'+r[3]+'</td></tr>'}).join("")+'</tbody></table></div>';
+    var up=others*HI;
+    el.querySelector(".lmsg").textContent=n===2?"With two people, a direct connection is simplest and Zoom can use one.":up>10?"Mesh would need "+f(up)+" Mbps of upload: far more than many homes have.":"Small enough that even mesh could work.";
+    el.querySelector(".lnote").innerHTML="Made-up round numbers: a large video is "+HI+" Mbps, a small one "+LO+" Mbps. The forwarder shows one large video plus small tiles, at most "+MAX+" on screen."+(others>MAX?" The other "+(others-MAX)+" are not sent to you at all.":"");
+  }
+  lxBind(el,st,draw);
   draw();
 };
 LABS.rate=function(el){lxDrill(el,DRILL.rate)};
