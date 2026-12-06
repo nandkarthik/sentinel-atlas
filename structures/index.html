@@ -5574,6 +5574,91 @@ VIS.haystack=function(){
   ],3,234,"Photo storage: many photos packed in large volume files with an in-memory index, older ones erasure coded");
 };
 
+/* ---- HTTP requests and status codes ---- */
+VIS.httpreq=function(){
+  function scene(o){
+    var s=B(20,24,130,52,"Client","app or browser",o.c)+B(490,24,130,52,"Server","api.shop.com",o.s);
+    s+=L("M150 50 L490 50","d")+(o.a||"");
+    (o.lines||[]).forEach(function(t,i){s+=T(170,108+i*21,t,"s"+(o.k===i?" "+(o.kc||"acc"):""))});
+    return s;
+  }
+  var req=["PATCH /orders/42 HTTP/1.1","Host: api.shop.com","Authorization: Bearer eyJh…","Content-Type: application/json",'{"qty": 3}'];
+  var res=["HTTP/1.1 200 OK","Content-Type: application/json",'ETag: "v4"',"",'{"id": 42, "qty": 3}'];
+  return FR([
+    [scene({c:"acc",lines:[req[0]],k:0}),"The request line: a method, a path and the HTTP version."],
+    [scene({c:"acc",lines:req.slice(0,4),k:2}),"Headers say who you are and what you are sending."],
+    [scene({c:"acc",lines:req,k:4}),"The body carries the data. GET and DELETE usually have none."],
+    [scene({s:"acc",lines:req,a:AR(150,50,488,50,"acc")}),"The server checks who you are, what you may do and whether the data is valid."],
+    [scene({s:"ok",lines:res,k:0,kc:"ok",a:AR(490,50,152,50,"ok")}),"The reply starts with a status code: here 200, it worked."],
+    [scene({c:"ok",lines:res,k:4,kc:"ok",a:AR(490,50,152,50,"ok")}),"Then come headers and, often, a body."]
+  ],3,244,"An HTTP request and response: method, path, headers and body go out; status code, headers and body come back");
+};
+VIS.httpcrud=function(){
+  function scene(req,sub,code,what,cc,o){
+    var s=B(20,30,250,52,req,sub,"acc")+B(20,120,250,52,code,what,cc)+AR(272,56,396,56,"acc")+AR(396,146,272,146,cc);
+    s+=T(510,22,"orders on the server","s","middle");
+    [["order 41",34],["order 42",90]].forEach(function(r){s+=B(410,r[1],200,42,r[0],"","")});
+    if(o==="gone") s+=DASH(410,146,200,42,"order 43 deleted");
+    else if(o) s+=B(410,146,200,42,"order 43",o[0],o[1]);
+    return s;
+  }
+  return FR([
+    [scene("GET /orders","read the list","200 OK","here is the list","ok"),"GET reads. Nothing on the server changes."],
+    [scene("POST /orders",'{"item":"pen","qty":1}',"201 Created","Location: /orders/43","ok",["pen × 1","ok"]),"POST creates. The server picks the ID and says where the new item is."],
+    [scene("PUT /orders/43",'{"item":"ink","qty":5}',"200 OK","replaced","ok",["ink × 5","acc"]),"PUT replaces the whole item with what you send."],
+    [scene("PATCH /orders/43",'{"qty":3}',"200 OK","changed","ok",["ink × 3","acc"]),"PATCH changes only the fields you send."],
+    [scene("DELETE /orders/43","","204 No Content","done, empty body","ok","gone"),"DELETE removes. 204 means it worked and there is nothing to send back."],
+    [scene("GET /orders/43","","404 Not Found","no such order","bad","gone"),"Asking for it again gives 404."]
+  ],3,236,"The five common methods on one resource, with the status code each one returns");
+};
+VIS.httpidem=function(){
+  function scene(o){
+    var s=B(20,40,200,56,"Client",o.c,o.cc)+B(420,40,200,56,"Server",o.s,o.sc);
+    s+=o.back?AR(418,68,224,68,o.k):AR(222,68,416,68,o.k);
+    return s+T(320,56,o.m,"s","middle");
+  }
+  return FR([
+    [scene({c:"waiting…",cc:"acc",s:"made 1 order",sc:"acc",m:"POST /orders",k:"acc"}),"You send a POST. The server makes the order, but the reply is lost."],
+    [scene({c:"retries",cc:"bad",s:"now 2 orders",sc:"bad",m:"POST again",k:"bad"}),"You retry. The server cannot tell it is the same request: two orders."],
+    [scene({c:"sends a key",cc:"acc",s:"1 order, key saved",sc:"acc",m:"POST + key 7f3a",k:"acc"}),"So send an Idempotency-Key. The server remembers the key and its answer."],
+    [scene({c:"got 201",cc:"ok",s:"still 1 order",sc:"ok",m:"same answer",k:"ok",back:1}),"A retry with the same key gets the saved answer. Nothing new is made."],
+    [scene({c:"sends twice",cc:"ok",s:"qty is 5",sc:"ok",m:"PUT qty=5 × 2",k:"ok"}),"PUT is safe to repeat by nature: the result is the same however often."],
+    [scene({c:"sends twice",cc:"ok",s:"order is gone",sc:"ok",m:"DELETE × 2",k:"ok"}),"So is DELETE. The second reply may be 404, but the state is the same."]
+  ],3,184,"Retries: a repeated POST creates duplicates unless it carries an idempotency key; PUT and DELETE are safe to repeat");
+};
+VIS.httpetag=function(){
+  function scene(o){
+    var s=B(20,40,170,56,"Client",o.c,o.cc)+B(450,40,170,56,"Server",o.s,o.sc);
+    if(o.other) return s+T(535,122,"another user edits","s acc","middle");
+    s+=AR(194,56,446,56,"acc")+AR(446,86,194,86,o.k);
+    return s+T(320,46,o.q,"s","middle")+T(320,106,o.r,"s "+(o.k||""),"middle");
+  }
+  return FR([
+    [scene({c:"has nothing",s:"order is v3",q:"GET /orders/42",r:'200 OK, ETag: "v3"',k:"ok",c2:1}),"The server sends a version tag, the ETag, with the data."],
+    [scene({c:"has v3",s:"order is v3",q:'GET, If-None-Match: "v3"',r:"304 Not Modified, no body",k:"ok"}),"Next time you ask “only if changed”. 304 saves sending it again."],
+    [scene({c:"has v3",s:"now v4",sc:"acc",other:1}),"Meanwhile another person changes the order."],
+    [scene({c:"has v3",cc:"bad",s:"v4",q:'PATCH, If-Match: "v3"',r:"412 Precondition Failed",k:"bad"}),"Your change says “only if still v3”. It is not, so nothing is overwritten."],
+    [scene({c:"has v4",cc:"acc",s:"v4",q:"GET /orders/42",r:'200 OK, ETag: "v4"',k:"ok"}),"Read the new version and decide again."],
+    [scene({c:"has v5",cc:"ok",s:"now v5",sc:"ok",q:'PATCH, If-Match: "v4"',r:'200 OK, ETag: "v5"',k:"ok"}),"This time the tag matches, so the change is saved."]
+  ],3,200,"ETags: 304 avoids resending unchanged data and If-Match with 412 stops a lost update");
+};
+VIS.httpcors=function(){
+  function scene(o){
+    var s=B(20,40,190,56,"Page on shop.com",o.c||"in the browser",o.cc)+B(430,40,190,56,"api.pay.com",o.s||"another origin",o.sc);
+    if(o.q) s+=AR(214,56,426,56,o.qk||"acc")+T(320,46,o.q,"s","middle");
+    if(o.r) s+=AR(426,86,214,86,o.rk||"ok")+T(320,106,o.r,"s "+(o.rk||"ok"),"middle");
+    return s;
+  }
+  return FR([
+    [scene({cc:"acc",c:"wants to PATCH"}),"A page wants to call an API on a different origin."],
+    [scene({q:"OPTIONS (preflight)"}),"The browser first asks: may shop.com send a PATCH here?"],
+    [scene({q:"OPTIONS (preflight)",r:"204 + Allow-Origin",sc:"ok"}),"The server answers with Access-Control-Allow-Origin and the allowed methods."],
+    [scene({q:"PATCH (the real one)",cc:"acc"}),"Only then does the browser send the real request."],
+    [scene({q:"PATCH (the real one)",r:"200 + Allow-Origin",cc:"ok",c:"may read it"}),"The reply carries the header too, so the page may read it."],
+    [scene({q:"OPTIONS (preflight)",r:"no Allow-Origin",rk:"bad",cc:"bad",c:"blocked"}),"No permission: the browser blocks it. CORS protects users; it is not API security."]
+  ],3,200,"CORS: the browser sends a preflight OPTIONS request and only continues if the server allows that origin");
+};
+
 function vis(n){return '<div class="vis" data-vis="'+n+'"></div>'}
 function expandVis(h){return h.replace(/<div class="vis" data-vis="(\w+)"><\/div>/g,function(m,n){return '<div class="vis">'+VIS[n]()+'</div><div class="vctl"></div>'})}
 
@@ -6126,7 +6211,7 @@ var AGROUPS=[
 ];
 var DGROUPS=[
   ["Start here",["sd-approach","sd-pick","sd-terms"]],
-  ["Building blocks",["sd-v-lb","sd-v-cache","sd-v-rate","sd-data","sd-consistency","sd-v-queue","sd-api","sd-security","sd-reliability","sd-arch","sd-micro"]],
+  ["Building blocks",["sd-v-lb","sd-v-cache","sd-v-rate","sd-data","sd-consistency","sd-v-queue","sd-api","sd-http","sd-security","sd-reliability","sd-arch","sd-micro"]],
   ["Databases",["sd-db-index","sd-db-sql","sd-db-dynamo","sd-db-mongo","sd-db-cassandra","sd-db-redis","sd-db-memcached"]],
   ["Designs",["sd-w-url","sd-w-feed","sd-w-chat","sd-notify","sd-ride","sd-geo","sd-search","sd-video","sd-upload","sd-docs","sd-photos","sd-comments","sd-reviews","sd-ads","sd-w-crawler","sd-w-pay","sd-w-ticket","sd-w-kv"]]
 ];
@@ -6159,7 +6244,8 @@ var GIST={
   "sd-data":["SQL first","Indexes, replicas, shards","Design keys around queries"],
   "sd-consistency":["CP or AP when the network splits","Quorum: W + R > N","Saga, outbox, idempotency"],
   "sd-v-queue":["Queue or log","At least once, so be idempotent","Dead letters and lag"],
-  "sd-api":["REST, gRPC or GraphQL","Status codes and cursors","WebSocket, SSE or polling"],
+  "sd-api":["REST, gRPC or GraphQL","HTTP/2 and HTTP/3","WebSocket, SSE or polling"],
+  "sd-http":["GET, POST, PUT, PATCH, DELETE","Status codes","ETags, retries and CORS"],
   "sd-security":["Session or JWT","Check access on every request","XSS, CSRF, injection, TLS"],
   "sd-reliability":["Timeouts and retries with jitter","Zones and regions","RTO and RPO"],
   "sd-arch":["Rolling, blue-green, canary","Metrics, logs, traces","SLOs and error budgets"],
@@ -7919,11 +8005,7 @@ sp("sd-api","APIs and networking","REST, gRPC, live updates and HTTP","mux",
       ["Many screens that need different fields","<b>GraphQL</b>"]
     ])],
   ["HTTP basics",
-    ul(["GET reads, POST creates, PUT replaces, DELETE removes.",
-        "Safe to repeat: GET, PUT, DELETE. For POST, send an <code>Idempotency-Key</code>.",
-        "<b>2xx</b> worked: 200, 201, 202 accepted, 204 nothing to return.",
-        "<b>3xx</b> moved: 301, 304 not changed. <b>4xx</b> your fault: 400, 401, 403, 404, 409, 429.",
-        "<b>5xx</b> our fault: 500, 502, 503, 504.",
+    ul(["Methods, headers and codes: see <a href='#sd-http'>HTTP requests and status codes</a>.",
         "Long lists: page with a <b>cursor</b>, not an offset."])],
   ["Live updates",
     table(["If","Use"],[
@@ -7940,6 +8022,84 @@ sp("sd-api","APIs and networking","REST, gRPC, live updates and HTTP","mux",
         "Keep the server’s idle timeout longer than the balancer’s, or you get random 502s.",
         "Only the load balancer faces the internet. Apps and databases stay private."])],
   sayIt("REST outside, gRPC inside, cursors for lists, idempotency keys for writes, and WebSocket only where both sides must talk.")
+]),
+
+sp("sd-http","HTTP requests and status codes","GET, POST, PUT, PATCH, DELETE and what comes back","httpcrud",
+  "A client sends a method and a path; the server answers with a status code. There is no UPDATE method: use PUT to replace, PATCH to change.",[
+  ["Animation: a request and a response",vis("httpreq")],
+  ["Animation: the methods",vis("httpcrud")],
+  ["Animation: safe to repeat",vis("httpidem")],
+  ["Animation: version tags",vis("httpetag")],
+  ["Animation: CORS preflight",vis("httpcors")],
+  ["Methods",
+    table(["Method","Does","Changes data","Same result if repeated"],[
+      ["<code>GET</code>","read","no","yes"],
+      ["<code>HEAD</code>","headers only","no","yes"],
+      ["<code>OPTIONS</code>","what is allowed","no","yes"],
+      ["<code>POST</code>","create, or run an action","yes","no"],
+      ["<code>PUT</code>","replace the whole item","yes","yes"],
+      ["<code>PATCH</code>","change part of it","yes","not guaranteed"],
+      ["<code>DELETE</code>","remove","yes","yes"]
+    ])],
+  ["Success and redirects",
+    table(["Code","Means"],[
+      ["<b>200</b> OK","worked, here is the result"],
+      ["<b>201</b> Created","a new item; <code>Location</code> says where"],
+      ["<b>202</b> Accepted","queued; not done yet"],
+      ["<b>204</b> No Content","worked, nothing to send back"],
+      ["<b>206</b> Partial Content","the part you asked for (video, resumed download)"],
+      ["<b>301</b> / <b>308</b>","moved for good; 308 keeps the method"],
+      ["<b>302</b> / <b>307</b>","moved for now; 307 keeps the method"],
+      ["<b>304</b> Not Modified","your cached copy is still good"]
+    ])],
+  ["Your mistake (4xx)",
+    table(["Code","Means"],[
+      ["<b>400</b> Bad Request","cannot be read or is malformed"],
+      ["<b>401</b> Unauthorized","not signed in, or a bad token"],
+      ["<b>403</b> Forbidden","signed in, but not allowed"],
+      ["<b>404</b> Not Found","no such thing"],
+      ["<b>405</b> Method Not Allowed","wrong method for this path"],
+      ["<b>409</b> Conflict","clashes with the current state"],
+      ["<b>412</b> Precondition Failed","your version tag is out of date"],
+      ["<b>413</b> / <b>415</b>","body too large / wrong content type"],
+      ["<b>422</b> Unprocessable Content","readable, but the values are wrong"],
+      ["<b>429</b> Too Many Requests","slow down; see <code>Retry-After</code>"]
+    ])],
+  ["Server’s fault (5xx)",
+    table(["Code","Means"],[
+      ["<b>500</b> Internal Server Error","the server hit a bug"],
+      ["<b>502</b> Bad Gateway","the server behind sent a broken reply or none"],
+      ["<b>503</b> Service Unavailable","overloaded or down for now"],
+      ["<b>504</b> Gateway Timeout","the server behind was too slow"]
+    ])+'<p>Retry 429, 502, 503 and 504 with growing waits. For 504 the work may already be done, so retry writes only if repeating is safe. See <a href="#sd-reliability">Reliability</a>.</p>'],
+  ["Headers to know",
+    table(["Header","For"],[
+      ["<code>Authorization</code>","who you are"],
+      ["<code>Content-Type, Accept</code>","what you send; what you want back"],
+      ["<code>Cache-Control</code>","who may cache, and for how long"],
+      ["<code>ETag, If-Match, If-None-Match</code>","versions: skip resending, stop overwrites"],
+      ["<code>Idempotency-Key</code>","make a repeated POST harmless (a common convention)"],
+      ["<code>Location, Retry-After</code>","where the new item is; when to try again"]
+    ])],
+  ["Try it with curl",
+    codeBlk(["# read",
+      "curl -i $API/orders/42",
+      "",
+      "# create",
+      "curl -i -X POST $API/orders \\",
+      "  -H 'Content-Type: application/json' \\",
+      "  -H 'Idempotency-Key: 7f3a' \\",
+      "  -d '{\"item\":\"pen\",\"qty\":1}'",
+      "",
+      "# change one field, if still v3",
+      "curl -i -X PATCH $API/orders/42 \\",
+      "  -H 'Content-Type: application/json' \\",
+      "  -H 'If-Match: \"v3\"' \\",
+      "  -d '{\"qty\":3}'",
+      "",
+      "# remove",
+      "curl -i -X DELETE $API/orders/42"])],
+  sayIt("GET reads, POST creates, PUT replaces, PATCH changes, DELETE removes. 4xx means fix the request, 5xx means the server failed, and I retry writes only when repeating is safe.")
 ]),
 
 sp("sd-security","Security and auth","who you are, what you may do, and safe transport","auth",
@@ -10367,7 +10527,10 @@ sec:[
 ["XSS","An attacker's script runs inside your page. Escape user text before showing it.",{aka:"cross-site scripting",p:"sd-security"}],
 ["CSRF","Another site makes your browser send a request while you are signed in.",{aka:"cross-site request forgery",p:"sd-security"}],
 ["SQL injection","Input that is run as part of a query. Use parameters.",{p:"sd-security"}],
-["CORS","The browser rule by which a server says which other sites may read its responses.",{aka:"cross-origin resource sharing"}],
+["ETag","A version tag on a response. It lets a client skip unchanged data or refuse to overwrite a newer version.",{p:"sd-http",v:"httpetag"}],
+["Status code","The three digit result of an HTTP request: 2xx worked, 4xx fix the request, 5xx the server failed.",{p:"sd-http",v:"httpcrud"}],
+["Safe method","A method that only reads, such as GET, so it changes nothing on the server.",{p:"sd-http",see:"Idempotency"}],
+["CORS","The browser rule by which a server says which other sites may read its responses.",{aka:"cross-origin resource sharing",p:"sd-http",v:"httpcors"}],
 ["DDoS","Flooding a service from many machines so real users cannot get in.",{}],
 ["Presigned URL","A temporary link that lets a client upload or download one file directly.",{p:"sd-upload",v:"upload"}]
 ],
@@ -10747,6 +10910,7 @@ var LABINFO={
   xdrive:["Inside a file sync service","The client, the metadata, the blocks and the change log. Click the sync client to open it. Each level steps through what happens."],
   xdocs:["Inside a collaborative editor","Browser, document server and revision log. Click the browser or the server to open it. Each level steps through what happens."],
   xphotos:["Inside a photo service","Upload, storage, queue and workers. Click the workers to open them. Each level steps through what happens."],
+  httplab:["Send a request","Choose the method, path, token and body, send it, and see which status code comes back and why."],
   rate:["Inside a rate limiter","Start with the whole path, then open the gateway, the rules, the algorithms, the counter store or the 429 reply. Each level steps through what happens and lists the metrics to watch."],
   ratelab:["Rate limiter lab: six algorithms","Send single requests, a burst of 10 or a burst that straddles a window edge, and watch six algorithms decide on the same traffic. Compare what each accepts, refuses and lets through in any second."],
   lru:["LRU cache","Click keys to access them and watch what gets evicted. The table runs the same sequence through FIFO and LFU."],
@@ -10799,7 +10963,7 @@ var LABINFO={
   dct:["Compress a block","An 8 by 8 block goes through a real DCT and quantization. Pick a pattern, move the quality slider, and watch how many numbers survive and how close the result is."],
   queens:["N-Queens backtracking","Place queens row by row; when a row has no safe column, undo the last choice. Raise N to see how fast the work grows."]
 };
-var LAB_AT={"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
+var LAB_AT={"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
   "sd-consistency":["quorum","raft"],"sd-v-queue":["pc"],"sd-reliability":["breaker","retry"],"sd-w-crawler":["bloom"],"sd-w-kv":["ring","quorum"],
   "sd-video":["stream","abrsim","codec","gop","dct"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"],"sd-ride":["ride","dispatch"],"sd-notify":["push","pushlab"],"sd-comments":["comments","ranklab","pagelab"],"sd-reviews":["reviews","ratinglab","fakelab"],"sd-ads":["ads","auction","pacing"],
   "sd-l-lru":["lru","lfu"],"sd-l-concurrency":["race","deadlock"],"sd-conpar":["race","deadlock"],"sd-ds-heap":["heap","topk"],"sd-ds-graph":["grid","topo"],"sd-ds-hash":["hashmap","bloom"],
@@ -17250,6 +17414,106 @@ DRILL.xphotos={crumb:"Photos",h:196,label:"Inside a photo service",summary:"A ty
 LABS.xdrive=function(el){lxDrill(el,DRILL.xdrive)};
 LABS.xdocs=function(el){lxDrill(el,DRILL.xdocs)};
 LABS.xphotos=function(el){lxDrill(el,DRILL.xphotos)};
+LABS.httplab=function(el){
+  var G={
+    m:["Method",[["GET","GET"],["HEAD","HEAD"],["POST","POST"],["PUT","PUT"],["PATCH","PATCH"],["DELETE","DELETE"]]],
+    p:["Path",[["/orders","/orders"],["/orders/1","/orders/1 (yours)"],["/orders/2","/orders/2 (not yours)"],["/orders/99","/orders/99"]]],
+    who:["Token",[["yes","signed in"],["no","none"]]],
+    body:["Body",[["ok","valid"],["broken","broken JSON"],["neg","qty: -1"]]],
+    tag:["Version tag",[["none","none"],["now","current"],["old","old"]]],
+    key:["Idempotency-Key",[["no","none"],["yes","send 7f3a"]]],
+    srv:["Server",[["ok","healthy"],["429","too busy for you"],["500","has a bug"],["503","down"],["504","too slow"]]]
+  };
+  var NAME={200:"OK",201:"Created",204:"No Content",304:"Not Modified",400:"Bad Request",401:"Unauthorized",403:"Forbidden",404:"Not Found",405:"Method Not Allowed",412:"Precondition Failed",422:"Unprocessable Content",429:"Too Many Requests",500:"Internal Server Error",503:"Service Unavailable",504:"Gateway Timeout"};
+  var st,db;
+  function reset(){
+    st={m:"GET",p:"/orders/1",who:"yes",body:"ok",tag:"none",key:"no",srv:"ok"};
+    db={o:{1:{item:"pen",qty:2,v:3,mine:true},2:{item:"book",qty:1,v:4,mine:false}},next:3,saved:null};
+  }
+  el.innerHTML=Object.keys(G).map(function(k){
+    return '<div class="lbtns" role="group" aria-label="'+G[k][0]+'"><span class="lk">'+G[k][0]+'</span>'+G[k][1].map(function(o){return '<button type="button" data-g="'+k+'" data-v="'+o[0]+'">'+o[1]+'</button>'}).join("")+'</div>';
+  }).join("")
+    +'<div class="lbtns"><button type="button" data-a="send">Send request</button><button type="button" data-a="reset">Reset</button></div>'
+    +'<pre style="white-space:pre-wrap;margin:0"><code class="hreq"></code></pre><pre style="white-space:pre-wrap;margin:0"><code class="hres"></code></pre>'
+    +'<p class="lmsg" aria-live="polite"></p><p class="lk lnote"></p>';
+  function writes(){return st.m==="POST"||st.m==="PUT"||st.m==="PATCH"||st.m==="DELETE"}
+  function hasBody(){return st.m==="POST"||st.m==="PUT"||st.m==="PATCH"}
+  function idOf(){var x=st.p.split("/")[2];return x?+x:0}
+  function body(){
+    if(st.body==="broken") return '{"qty": 3,';
+    var q=st.body==="neg"?-1:(st.m==="PATCH"?3:5);
+    return st.m==="PATCH"?'{"qty": '+q+'}':'{"item": "ink", "qty": '+q+'}';
+  }
+  function tagFor(){
+    var o=db.o[idOf()];if(st.tag==="none"||!o) return "";
+    var v=st.tag==="now"?o.v:o.v-1;
+    return (writes()?"If-Match":"If-None-Match")+': "v'+v+'"';
+  }
+  function request(){
+    var a=[st.m+" "+st.p+" HTTP/1.1"];
+    if(st.who==="yes") a.push("Authorization: Bearer eyJh…");
+    if(st.key==="yes"&&st.m==="POST") a.push("Idempotency-Key: 7f3a");
+    if(tagFor()&&st.m!=="POST") a.push(tagFor());
+    if(hasBody()) a.push("Content-Type: application/json","",body());
+    return a.join("\n");
+  }
+  function r(code,why,head,bodyText){return {code:code,why:why,head:head||[],body:bodyText||""}}
+  function show(id){var o=db.o[id];return '{"id": '+id+', "item": "'+o.item+'", "qty": '+o.qty+'}'}
+  function handle(){
+    var id=idOf(),o=db.o[id],m=st.m;
+    if(st.srv==="503") return r(503,"The service cannot take requests now. Wait as long as Retry-After says.",["Retry-After: 30"]);
+    if(st.srv==="429") return r(429,"You sent too many requests. Slow down and retry later.",["Retry-After: 12"]);
+    if(st.who==="no") return r(401,"The server does not know who you are. Sign in and send a token.",["WWW-Authenticate: Bearer"]);
+    var allow=id?["GET","HEAD","PUT","PATCH","DELETE"]:["GET","HEAD","POST"];
+    if(allow.indexOf(m)<0) return r(405,"That method does not make sense on this path.",["Allow: "+allow.join(", ")]);
+    if(id&&!o) return r(404,m==="DELETE"?"Nothing to delete. Deleting twice leaves the same state, so it is still idempotent.":"There is no such order.");
+    if(o&&!o.mine) return r(403,"You are signed in, but this order is not yours. Some APIs answer 404 so as not to reveal it exists.");
+    if(writes()&&m!=="POST"&&st.tag==="old") return r(412,"The order changed since you read it, so nothing was overwritten.",['ETag: "v'+o.v+'"']);
+    if(hasBody()&&st.body==="broken") return r(400,"The body cannot even be read.");
+    if(hasBody()&&st.body==="neg") return r(422,"The JSON is fine, but the value is not allowed.",[],'{"error": "qty must be 1 or more"}');
+    if(st.srv==="500") return r(500,"The server failed. Your request may be fine; report it.");
+    if(m==="GET"||m==="HEAD"){
+      if(o&&st.tag==="now") return r(304,"Your copy is still current, so no body is sent.",['ETag: "v'+o.v+'"']);
+      var list="["+Object.keys(db.o).filter(function(k){return db.o[k].mine}).map(function(k){return show(+k)}).join(", ")+"]";
+      return r(200,m==="HEAD"?"HEAD gives the same headers as GET, with no body.":"Read it. Nothing changed.",o?['ETag: "v'+o.v+'"']:[],m==="HEAD"?"":(o?show(id):list));
+    }
+    if(m==="POST"){
+      if(st.key==="yes"&&db.saved) return r(201,"Same key as before: the saved answer is returned and nothing new is made.",["Location: /orders/"+db.saved],show(db.saved));
+      var n=db.next++;db.o[n]={item:"ink",qty:5,v:1,mine:true};
+      if(st.key==="yes") db.saved=n;
+      return r(201,"Created order "+n+(st.key==="yes"?". The key is remembered.":". Send it again and you get another one."),["Location: /orders/"+n],show(n));
+    }
+    if(m==="DELETE"){delete db.o[id];if(db.saved===id) db.saved=null;return r(204,"Deleted. There is nothing to send back.")}
+    var was=o.qty,item=o.item;
+    if(m==="PUT"){o.item="ink";o.qty=5} else o.qty=3;
+    if(o.qty!==was||o.item!==item) o.v++;
+    return r(200,m==="PUT"?"The whole order was replaced.":"Only the quantity changed.",['ETag: "v'+o.v+'"'],show(id));
+  }
+  function state(){
+    return "Orders on the server: "+(Object.keys(db.o).map(function(k){var o=db.o[k];return "#"+k+" "+o.item+" × "+o.qty+(o.mine?"":" (someone else’s)")}).join(" · ")||"none");
+  }
+  function draw(res){
+    var bs=el.querySelectorAll("button[data-g]");
+    for(var i=0;i<bs.length;i++) bs[i].setAttribute("aria-pressed",String(st[bs[i].getAttribute("data-g")]===bs[i].getAttribute("data-v")));
+    el.querySelector(".hreq").textContent=request();
+    el.querySelector(".hres").textContent=res?["HTTP/1.1 "+res.code+" "+NAME[res.code]].concat(res.head,res.body?["",res.body]:[]).join("\n"):"(press Send request)";
+    el.querySelector(".lmsg").textContent=res?res.why:"Pick the parts of a request, then send it.";
+    el.querySelector(".lnote").textContent=state();
+  }
+  el.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b) return;
+    if(b.getAttribute("data-g")){st[b.getAttribute("data-g")]=b.getAttribute("data-v");draw();return}
+    if(b.getAttribute("data-a")==="reset"){reset();draw();return}
+    if(b.getAttribute("data-a")!=="send") return;
+    var keep=request(),res;
+    if(st.srv==="504"){
+      var s=st.srv;st.srv="ok";var done=handle();st.srv=s;
+      res=done.code>=400?done:r(504,writes()?"The gateway gave up waiting, but the server did the work. Check the orders below. This is why retries need to be safe.":"The gateway gave up waiting for the server.");
+    } else res=handle();
+    draw(res);el.querySelector(".hreq").textContent=keep;
+  });
+  reset();draw();
+};
 LABS.rate=function(el){lxDrill(el,DRILL.rate)};
 LABS.ratelab=function(el){
   var AL=[["tb","Token bucket"],["lb","Leaky bucket"],["fw","Fixed window"],["sl","Sliding log"],["sc","Two windows"],["cc","Concurrency cap"]];
@@ -17965,7 +18229,7 @@ LABS.pacing=function(el){
 LABS.maps=function(el){lxDrill(el,DRILL.maps)};
 
 /* Pages that were merged: keep old bookmarks working. */
-var SD_MOVED={"sd-numbers":"sd-approach","sd-v-qps":"sd-approach","sd-blocks":"sd-pick","sd-classics":"sd-pick","sd-v-scale":"sd-v-lb","sd-v-auto":"sd-v-lb","sd-algos":"sd-v-lb","sd-traffic":"sd-v-cache","sd-v-cdn":"sd-v-cache","sd-v-dynamo":"sd-data","sd-structures":"sd-data","sd-pipeline":"sd-data","sd-count":"sd-data","sd-cap":"sd-consistency","sd-async":"sd-v-queue","sd-http":"sd-api","sd-net":"sd-api","sd-proto":"sd-api","sd-netdesign":"sd-api","sd-auth":"sd-security","sd-tls":"sd-security","sd-web":"sd-security","sd-retry":"sd-reliability","sd-v-fault":"sd-reliability","sd-v-region":"sd-reliability","sd-v-bg":"sd-arch","sd-v-eks":"sd-arch","sd-modular":"sd-micro","sd-split":"sd-micro","sd-w-notify":"sd-notify","sd-w-ride":"sd-ride","sd-v-codec":"sd-video","sd-w-drive":"sd-upload",
+var SD_MOVED={"sd-numbers":"sd-approach","sd-v-qps":"sd-approach","sd-blocks":"sd-pick","sd-classics":"sd-pick","sd-v-scale":"sd-v-lb","sd-v-auto":"sd-v-lb","sd-algos":"sd-v-lb","sd-traffic":"sd-v-cache","sd-v-cdn":"sd-v-cache","sd-v-dynamo":"sd-data","sd-structures":"sd-data","sd-pipeline":"sd-data","sd-count":"sd-data","sd-cap":"sd-consistency","sd-async":"sd-v-queue","sd-net":"sd-api","sd-proto":"sd-api","sd-netdesign":"sd-api","sd-auth":"sd-security","sd-tls":"sd-security","sd-web":"sd-security","sd-retry":"sd-reliability","sd-v-fault":"sd-reliability","sd-v-region":"sd-reliability","sd-v-bg":"sd-arch","sd-v-eks":"sd-arch","sd-modular":"sd-micro","sd-split":"sd-micro","sd-w-notify":"sd-notify","sd-w-ride":"sd-ride","sd-v-codec":"sd-video","sd-w-drive":"sd-upload",
   "sd-labs":"tab-design","tab-labs":"tab-design","sd-al-heap":"sd-ds-heap","sd-al-topo":"sd-ds-graph","sd-al-grid":"sd-ds-graph",
   "lambdas":"functions","closures":"functions","conpar":"concurrency"};
 var pendingScroll=null;
