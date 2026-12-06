@@ -7063,6 +7063,87 @@ VIS.awss3=function(){
   ],4.2,220,"S3: a bucket of objects found by key, strong consistency, and storage classes");
 };
 
+/* ---- AWS analytics ---- */
+VIS.awathena=function(){
+  function scene(o){
+    var b=B(20,92,100,44,"SQL query","")+B(190,92,110,44,"Athena","no servers",o.ac||"acc");
+    b+=B(190,22,110,40,"Catalog","tables, files");
+    b+=L("M360 60 H620 V196 H360 Z","d")+T(490,78,"S3: sales/ (a folder per day)","s","middle");
+    ["Dec 1","Dec 2","Dec 3","Dec 4"].forEach(function(d,i){
+      b+=CL(372+i*58,96,52,36,d,o.pick?(i===2?"ok":""):"");
+    });
+    if(o.q) b+=AR(122,114,188,114,"acc");
+    if(o.cat) b+=AR(245,90,245,64,"acc")+AR(255,64,255,90,"ok");
+    if(o.scan) b+=AR(302,114,370,114,"acc");
+    if(o.res) b+=AR(188,128,122,128,"ok")+T(150,152,"answer","s","middle");
+    if(o.bill) b+=T(490,176,"billed by data scanned: $5 per TB","s ok","middle");
+    return b;
+  }
+  return FR([
+    [scene({q:1}),"You send SQL. There is no server to start or size: Athena runs the query for you."],
+    [scene({q:1,cat:1}),"It looks up the table in the catalog: where the files are and what the columns are."],
+    [scene({q:1,cat:1,scan:1,pick:1}),"The date filter means only Dec 3 is read. Skipped files cost nothing."],
+    [scene({q:1,cat:1,scan:1,pick:1,res:1,bill:1}),"The answer returns. You pay for the data scanned, so read less by partitioning."]
+  ],4.4,240,"Athena: SQL, a catalog lookup, reading only the needed S3 folder, and paying by data scanned");
+};
+VIS.awglue=function(){
+  function scene(o){
+    var b=B(20,80,120,50,"Raw files","CSV in S3");
+    b+=B(200,20,110,44,"Crawler","finds columns",o.cr||"")+B(370,20,130,44,"Data Catalog","table list",o.cat||"");
+    b+=B(200,140,130,50,"ETL job","Spark, run for you",o.job||"")+B(400,140,130,50,"Curated","Parquet, by day",o.cu||"");
+    if(o.c1) b+=AR(142,90,198,52,"acc");
+    if(o.c2) b+=AR(312,42,368,42,"acc");
+    if(o.j1) b+=AR(142,120,198,160,"acc");
+    if(o.j2) b+=AR(332,165,398,165,"acc");
+    if(o.j3) b+=AR(465,138,465,66,"ok");
+    return b;
+  }
+  return FR([
+    [scene({}),"Raw files land in S3, for example CSV exported from another system."],
+    [scene({c1:1,c2:1,cr:"acc",cat:"acc"}),"A crawler samples the files, works out the columns and types, and records a table."],
+    [scene({j1:1,job:"acc"}),"An ETL job reads the raw files. Glue runs it as Spark on workers it provides."],
+    [scene({j1:1,j2:1,job:"acc",cu:"ok"}),"It cleans them and writes Parquet files split by day. You pay for the workers while it runs."],
+    [scene({j1:1,j2:1,j3:1,cu:"ok",cat:"ok"}),"The curated table is added to the catalog, so Athena, Redshift and EMR can all find it."]
+  ],4.4,246,"Glue: a crawler fills the catalog, and an ETL job turns raw files into Parquet");
+};
+VIS.awrs=function(){
+  var NY=[16,92,168];
+  function scene(o){
+    var b=B(20,98,90,44,"Query","")+B(170,98,110,44,"Leader","plans, merges",o.lc||"acc");
+    NY.forEach(function(y,i){
+      b+=B(360,y,230,52,"Compute node "+(i+1),o.sub?o.sub[i]:"two slices",o.nc||"");
+    });
+    if(o.q) b+=AR(112,120,168,120,"acc");
+    if(o.send) NY.forEach(function(y){b+=AR(282,120,358,y+26,"acc")});
+    if(o.back) NY.forEach(function(y){b+=AR(358,y+30,282,124,"ok")});
+    return b;
+  }
+  return FR([
+    [scene({q:1}),"A query goes to the leader node, which builds the plan."],
+    [scene({q:1,send:1}),"The leader sends the plan to every compute node."],
+    [scene({q:1,send:1,nc:"acc"}),"Each node scans its own share of the columns at the same time. This is parallel processing."],
+    [scene({q:1,back:1,nc:"ok"}),"The leader combines the partial answers and returns one result."],
+    [scene({sub:["customers 1-3 and their orders","customers 4-6 and their orders","customers 7-9 and their orders"]}),"Rows that join are stored together by a distribution key, so a join needs no network transfer."]
+  ],4.4,256,"Redshift: a leader plans, compute nodes scan their share in parallel, results are merged");
+};
+VIS.awemr=function(){
+  function scene(o){
+    var b=B(30,30,130,48,"Primary",o.gone?"stopped":"coordinates",o.gone?"":"acc");
+    b+=B(30,170,200,40,"S3","input and results",o.s||"");
+    if(!o.gone) b+=AR(95,168,95,80,"acc");
+    if(o.core) b+=B(230,30,130,48,"Core","runs and stores",o.cc||"")+B(230,98,130,48,"Core","runs and stores",o.cc||"")+AR(162,54,228,54,"acc")+AR(162,72,228,112,"acc");
+    if(o.task) b+=B(430,30,130,48,"Task","compute only","acc")+B(430,98,130,48,"Task","compute only","acc")+AR(362,54,428,54,"acc")+AR(362,122,428,122,"acc");
+    if(o.gone) b+=T(300,118,"cluster shut down","s","middle");
+    return b;
+  }
+  return FR([
+    [scene({}),"An EMR cluster starts with a primary node that coordinates the work."],
+    [scene({core:1}),"Core nodes run the tasks and keep HDFS data for the job."],
+    [scene({core:1,task:1}),"At a peak, task nodes add compute only. They are often cheaper Spot instances."],
+    [scene({gone:1,s:"ok"}),"When the job is done the cluster is shut down. The results stay in S3."]
+  ],4.4,250,"EMR: a primary, core nodes, task nodes added for peaks, and shutdown when done");
+};
+
 function vis(n){return '<div class="vis" data-vis="'+n+'"></div>'}
 function expandVis(h){return h.replace(/<div class="vis" data-vis="(\w+)"><\/div>/g,function(m,n){return '<div class="vis">'+VIS[n]()+'</div><div class="vctl"></div>'})}
 
@@ -7617,7 +7698,7 @@ var DGROUPS=[
   ["Start here",["sd-approach","sd-pick","sd-latency","sd-terms"]],
   ["Building blocks",["sd-v-lb","sd-v-cache","sd-v-rate","sd-data","sd-consistency","sd-saga","sd-v-queue","sd-kafka","sd-api","sd-http","sd-security","sd-reliability","sd-arch","sd-micro"]],
   ["Data and analytics",["sd-bigdata","sd-bigfast","sd-spark","sd-flink"]],
-  ["AWS services",["sd-aws-msg","sd-aws-lambda","sd-aws-data"]],
+  ["AWS services",["sd-aws-msg","sd-aws-lambda","sd-aws-data","sd-aws-analytics"]],
   ["Cloud and infrastructure",["sd-datacenter","sd-docker","sd-eks","sd-cloudauth"]],
   ["Databases",["sd-db-index","sd-db-sql","sd-db-dynamo","sd-db-mongo","sd-db-cassandra","sd-db-redis","sd-db-memcached"]],
   ["Designs",["sd-w-url","sd-w-feed","sd-w-chat","sd-slack","sd-zoom","sd-notify","sd-ride","sd-delivery","sd-ship","sd-geo","sd-search","sd-video","sd-upload","sd-docs","sd-photos","sd-comments","sd-reviews","sd-ads","sd-w-crawler","sd-w-pay","sd-w-ticket","sd-w-kv"]]
@@ -7645,6 +7726,7 @@ var GIST={
   "sd-aws-msg":["SQS: one consumer each","SNS: a copy for everyone","EventBridge routes, Kinesis replays"],
   "sd-aws-lambda":["Cold start, then warm","Three ways it is called","Idempotent, with a dead-letter queue"],
   "sd-aws-data":["Pick the store by how you read","Multi-AZ for failover, replicas for reads","Pool connections, read primary after a write"],
+  "sd-aws-analytics":["Athena asks, Glue prepares","Redshift is the warehouse","EMR for your own code"],
   "sd-latency":["Cache under 1 ms","Database a few ms","Across the world 200 ms"],
   "sd-approach":["Clarify, estimate, define, draw, go deep","Questions to ask first","Numbers worth knowing"],
   "sd-pick":["Which database, queue and compute","L7, L4, DNS, CDN or gateway","Add a box only when needed"],
@@ -9984,6 +10066,55 @@ sp("sd-aws-data","Data stores on AWS","RDS, Aurora, DynamoDB, ElastiCache, S3","
       "    Params={\"Bucket\": \"my-uploads\", \"Key\": \"u42/photo.jpg\"},",
       "    ExpiresIn=300)"])],
   sayIt("I match each need to a store: RDS or Aurora for related data, DynamoDB for key access at scale, ElastiCache in front, S3 for files. I use Multi-AZ for failover and replicas for reads, keep connections pooled, and read from the primary right after a write.")
+]),
+sp("sd-aws-analytics","Analytics on AWS","Athena, Glue, Redshift, EMR","awathena",
+  "Four services with confusing names. Athena asks questions of files, Glue cleans and catalogs them, Redshift is a warehouse, EMR runs your own big data code.",[
+  ["Animation: Athena",vis("awathena")],
+  ["Animation: Glue",vis("awglue")],
+  ["Animation: Redshift",vis("awrs")],
+  ["Animation: EMR",vis("awemr")],
+  ["Which one",
+    table(["You want to","Use"],[
+      ["Query files in S3 with SQL, now and then","<b>Athena</b>"],
+      ["Find out what columns a pile of files has","<b>Glue crawler</b> and <b>Data Catalog</b>"],
+      ["Clean and convert data on a schedule","<b>Glue ETL job</b>"],
+      ["Fast SQL for many people all day","<b>Redshift</b>"],
+      ["Run your own Spark, Hive or Hadoop code","<b>EMR</b>"]
+    ])+'<p>Try the chooser in the lab. The ideas behind them are in <a href="#sd-bigdata">big data words</a>, <a href="#sd-bigfast">reading less</a> and <a href="#sd-spark">Spark</a>.</p>'],
+  ["Side by side",
+    table(["","You pay for","Best at","Not for"],[
+      ["<b>Athena</b>","data scanned","ad hoc SQL on S3","heavy all-day use by many people"],
+      ["<b>Glue</b>","worker time while jobs run","ETL without a cluster","interactive queries"],
+      ["<b>Redshift</b>","nodes (or use) of a warehouse","fast repeated SQL","tiny or rare workloads"],
+      ["<b>EMR</b>","cluster time","custom big data code","simple SQL questions"]
+    ])],
+  ["Facts worth knowing",
+    table(["","Value"],[
+      ["Athena price","$5 per TB scanned, at least 10 MB per query; failed queries and table definitions are free"],
+      ["Athena savings","AWS says 30% to 90% from compressing, partitioning and using Parquet"],
+      ["Glue worker","one DPU is 4 vCPU and 16 GB; a job needs at least 2"],
+      ["Glue catalog","holds table definitions, not the data"],
+      ["Redshift RA3","compute and storage separate; data kept in S3-backed managed storage"],
+      ["EMR primary node","can run as 3 for high availability"]
+    ])+'<p>From AWS documentation, which can change.</p>'],
+  ["Rules that save you",
+    ul(["Store the curated data as <b>Parquet</b>, split by a date folder, and always filter on that date.",
+        "Avoid millions of tiny files: they slow every engine. Combine them in the ETL job.",
+        "One <b>Data Catalog</b> can serve Athena, Redshift Spectrum and EMR: do not define tables three times.",
+        "In Redshift choose the <b>distribution key</b> from the column you join on most.",
+        "Shut EMR clusters down when idle, and use Spot for task nodes only."])],
+  ["Code",
+    codeBlk(["-- Athena: turn raw CSV into partitioned Parquet once",
+      "CREATE TABLE sales_parquet",
+      "WITH (format = 'PARQUET',",
+      "      partitioned_by = ARRAY['sale_date'],",
+      "      external_location = 's3://my-lake/curated/sales/') AS",
+      "SELECT item, amount, sale_date FROM sales_csv;",
+      "",
+      "-- then query one day only: scans one folder",
+      "SELECT item, SUM(amount) FROM sales_parquet",
+      "WHERE sale_date = DATE '2026-12-01' GROUP BY item;"])],
+  sayIt("Athena queries files in S3 and bills by data scanned, Glue catalogs and converts the data, Redshift is the always-ready warehouse, and EMR runs custom Spark. I store Parquet partitioned by date and share one catalog.")
 ]),
 sp("sd-datacenter","How data centers work","power, cooling, network and racks","dcnet",
   "A data center is a building made to keep computers powered, cool, connected and secure, all the time. The cloud is other people’s data centers.",[
@@ -12592,6 +12723,13 @@ api:[
 ["Long polling","The server holds the request open until there is something to say.",{p:"sd-api"}],
 ["Server-sent events","The server pushes a one-way stream to the browser over HTTP.",{aka:"SSE",p:"sd-api"}],
 ["WebSocket","A connection that stays open so both sides can send at any time.",{p:"sd-w-chat",v:"chat"}],
+["Amazon Athena","A serverless service that runs SQL on files in S3 and bills by data scanned.",{p:"sd-aws-analytics",v:"awathena",aka:"Athena"}],
+["AWS Glue","A serverless service that catalogs data and runs Spark ETL jobs.",{p:"sd-aws-analytics",v:"awglue",aka:"Glue"}],
+["Glue Data Catalog","The AWS list of tables and columns that Athena, Redshift Spectrum and EMR share.",{p:"sd-aws-analytics",v:"awglue"}],
+["Amazon Redshift","A managed data warehouse: a leader plans, compute nodes scan in parallel.",{p:"sd-aws-analytics",v:"awrs",aka:"Redshift"}],
+["Amazon EMR","Managed clusters for running Spark, Hive and Hadoop jobs.",{p:"sd-aws-analytics",v:"awemr",aka:"EMR"}],
+["Distribution key","The Redshift column that decides which node stores a row, ideally the one you join on.",{p:"sd-aws-analytics",v:"awrs"}],
+["Redshift Spectrum","Lets Redshift query files in S3 without loading them.",{p:"sd-aws-analytics",v:"awrs"}],
 ["Amazon RDS","A managed relational database on AWS: AWS runs the servers, backups and failover.",{p:"sd-aws-data",v:"awrds",aka:"RDS"}],
 ["Amazon Aurora","A managed MySQL- and PostgreSQL-compatible database whose readers and writer share one six-copy storage volume.",{p:"sd-aws-data",v:"awaur",aka:"Aurora"}],
 ["Multi-AZ","A synchronous standby in another zone that takes over if the primary fails.",{p:"sd-aws-data",v:"awrds"}],
@@ -13174,6 +13312,8 @@ var LABINFO={
   xlambda:["Inside Lambda","Open the execution environment."],
   awcap:["DynamoDB units","Item size and traffic give read units, write units and partitions."],
   xawdata:["Inside a data tier","Cache, proxy, writer, readers and Aurora storage."],
+  awpick:["Which analytics service","Pick the job, the use and where the data is."],
+  xawan:["Inside an analytics setup","Raw files, Glue, curated Parquet and the engines on top."],
   rate:["Inside a rate limiter","Start with the whole path, then open the gateway, the rules, the algorithms, the counter store or the 429 reply. Each level steps through what happens and lists the metrics to watch."],
   ratelab:["Rate limiter lab: six algorithms","Send single requests, a burst of 10 or a burst that straddles a window edge, and watch six algorithms decide on the same traffic. Compare what each accepts, refuses and lets through in any second."],
   lru:["LRU cache","Click keys to access them and watch what gets evicted. The table runs the same sequence through FIFO and LFU."],
@@ -13226,13 +13366,13 @@ var LABINFO={
   dct:["Compress a block","An 8 by 8 block goes through a real DCT and quantization. Pick a pattern, move the quality slider, and watch how many numbers survive and how close the result is."],
   queens:["N-Queens backtracking","Place queens row by row; when a row has no safe column, undo the last choice. Raise N to see how fast the work grows."]
 };
-var LAB_AT={"sd-aws-data":["awcap","xawdata"],"sd-aws-lambda":["lmconc","xlambda"],"sd-aws-msg":["awvis","xawsq"],"sd-ship":["shtrack","xship"],"sd-delivery":["dvsend","xdeliv"],"sd-spark":["sptask","xspark"],"sd-flink":["flwmk","xflink"],"sd-saga":["sarun","xsaga"],"sd-bigfast":["bdscan"],"sd-latency":["ltsum"],"sd-zoom":["zmbw","xzoom"],"sd-cloudauth":["cadecide","xcauth"],"sd-datacenter":["dcpow","xdc"],"sd-docker":["dkbuild","xdocker"],"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
+var LAB_AT={"sd-aws-analytics":["awpick","xawan"],"sd-aws-data":["awcap","xawdata"],"sd-aws-lambda":["lmconc","xlambda"],"sd-aws-msg":["awvis","xawsq"],"sd-ship":["shtrack","xship"],"sd-delivery":["dvsend","xdeliv"],"sd-spark":["sptask","xspark"],"sd-flink":["flwmk","xflink"],"sd-saga":["sarun","xsaga"],"sd-bigfast":["bdscan"],"sd-latency":["ltsum"],"sd-zoom":["zmbw","xzoom"],"sd-cloudauth":["cadecide","xcauth"],"sd-datacenter":["dcpow","xdc"],"sd-docker":["dkbuild","xdocker"],"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
   "sd-consistency":["quorum","raft"],"sd-v-queue":["pc"],"sd-reliability":["breaker","retry"],"sd-w-crawler":["bloom"],"sd-w-kv":["ring","quorum"],
   "sd-video":["stream","abrsim","codec","gop","dct"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"],"sd-ride":["ride","dispatch"],"sd-notify":["push","pushlab"],"sd-comments":["comments","ranklab","pagelab"],"sd-reviews":["reviews","ratinglab","fakelab"],"sd-ads":["ads","auction","pacing"],
   "sd-l-lru":["lru","lfu"],"sd-l-concurrency":["race","deadlock"],"sd-conpar":["race","deadlock"],"sd-ds-heap":["heap","topk"],"sd-ds-graph":["grid","topo"],"sd-ds-hash":["hashmap","bloom"],
   "sd-al-sort":["sort"],"sd-al-bsearch":["bsearch"],"sd-al-twoptr":["window"],"sd-al-dp":["dp"],"sd-al-dijkstra":["dijkstra"],"sd-al-backtrack":["queens"],
   "sd-al-mono":["mono"],"sd-al-mst":["mst"]};
-var DRL={xawdata:1,xlambda:1,xawsq:1,xship:1,xdeliv:1,xspark:1,xflink:1,xsaga:1,xzoom:1,xcauth:1,xdc:1,xdocker:1,xchat:1,xslack:1,xkafka:1,xeks:1,xdrive:1,xdocs:1,xphotos:1,xmysql:1,xoracle:1,xdynamo:1,xmongo:1,xcass:1,xredis:1,xmemc:1,codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
+var DRL={xawan:1,xawdata:1,xlambda:1,xawsq:1,xship:1,xdeliv:1,xspark:1,xflink:1,xsaga:1,xzoom:1,xcauth:1,xdc:1,xdocker:1,xchat:1,xslack:1,xkafka:1,xeks:1,xdrive:1,xdocs:1,xphotos:1,xmysql:1,xoracle:1,xdynamo:1,xmongo:1,xcass:1,xredis:1,xmemc:1,codec:1,stream:1,cdn:1,search:1,maps:1,ride:1,push:1,comments:1,reviews:1,rate:1,ads:1};
 function labBlock(n,pre){return [(DRL[n]?"Explore: ":(pre||""))+LABINFO[n][0],'<p>'+LABINFO[n][1]+'</p>'+lab(n)]}
 /* The same lab used to sit on several pages. Each lab lives on one page; the others point to it. */
 var LAB_ALSO={"sd-w-kv":{ring:"sd-data",quorum:"sd-consistency"},"sd-l-lru":{lru:"sd-v-cache",lfu:"sd-v-cache"},"sd-w-crawler":{bloom:"sd-ds-hash"},
@@ -21007,6 +21147,70 @@ DRILL.xawdata={crumb:"Data tier",h:196,label:"Inside a typical AWS data tier",su
   }
 };
 LABS.xawdata=function(el){lxDrill(el,DRILL.xawdata)};
+
+LABS.awpick=function(el){
+  var st={job:"sql",load:"rare",where:"s3"};
+  function grp(k,label,opts){return '<div class="lbtns" role="group" aria-label="'+label+'"><span class="lk">'+label+'</span>'+opts.map(function(o){return '<button type="button" data-g="'+k+'" data-v="'+o[0]+'">'+o[1]+'</button>'}).join("")+'</div>'}
+  el.innerHTML=grp("job","The job is to",[["sql","ask SQL questions"],["clean","clean and reshape"],["code","run my own Spark code"]])
+    +grp("load","Use is",[["rare","now and then"],["steady","all day, many people"]])
+    +grp("where","The data is",[["s3","files in S3"],["wh","already in warehouse tables"]])
+    +'<div class="lview"></div><p class="lmsg" aria-live="polite"></p><p class="lk lnote"></p>';
+  var NAMES=["Athena","Glue","Redshift","EMR"];
+  function rec(){
+    if(st.job==="sql"){
+      if(st.where==="wh") return ["Redshift","The tables are already there, and Redshift is built for fast SQL on them."];
+      if(st.load==="rare") return ["Athena","Query the files where they are and pay only when you ask. Nothing sits idle."];
+      return ["Redshift","Many people all day suit a warehouse that is always ready. Load the data, or query S3 through Spectrum."];
+    }
+    if(st.job==="clean"){
+      if(st.where==="wh") return ["Redshift","Transform inside the warehouse with SQL, instead of moving the data out."];
+      return ["Glue","A Spark job Glue runs for you, on a schedule, writing clean Parquet. No cluster to manage."];
+    }
+    return ["EMR",st.load==="rare"?"Start a cluster for the job and shut it down after. Results stay in S3.":"A cluster you keep running, with task nodes added at peaks."];
+  }
+  function draw(){
+    var r=rec(),s="";
+    NAMES.forEach(function(n,i){
+      s+='<rect class="nd '+(n===r[0]?"ok":"")+'" x="'+(4+i*98)+'" y="8" width="92" height="38" rx="6"/>'+T(50+i*98,31,n,"b","middle");
+    });
+    el.querySelector(".lview").innerHTML='<svg viewBox="0 0 400 54" style="max-width:520px" role="img" aria-label="The recommended AWS analytics service is highlighted">'+s+'</svg>';
+    el.querySelector(".lmsg").textContent=r[0]+": "+r[1];
+    el.querySelector(".lnote").innerHTML="Files in S3 need table definitions: the Glue Data Catalog supplies them to Athena, Redshift Spectrum and EMR."
+      +"<br>A starting point, not a rule: real choices also weigh cost, skills and existing tools.";
+    el.querySelectorAll("[data-g]").forEach(function(b){b.setAttribute("aria-pressed",String(st[b.getAttribute("data-g")]===b.getAttribute("data-v")))});
+  }
+  el.addEventListener("click",function(e){var b=e.target.closest("button");if(!b||!b.hasAttribute("data-g")) return;st[b.getAttribute("data-g")]=b.getAttribute("data-v");draw()});
+  draw();
+};
+DRILL.xawan={crumb:"Data platform",h:196,label:"Inside an analytics setup on AWS",summary:"Raw files in S3, cleaned by Glue, then queried by Athena, Redshift or EMR. Click Redshift to open it.",
+  nodes:[
+    dbN("raw",0,0,"S3 raw","CSV, JSON, logs","Files exactly as they arrived."),
+    dbN("glue",1,0,"Glue job","clean, convert","Reads raw files and writes clean Parquet.","acc"),
+    dbN("cur",2,0,"S3 curated","Parquet, by day","Columnar files, split into folders for pruning.","acc"),
+    dbN("cat",1,1,"Data Catalog","table list","Names the tables, columns and where the files are."),
+    dbN("ath",3,0,"Athena","SQL on files","Queries S3 directly, billed by data scanned."),
+    dbN("red",3,1,"Redshift","warehouse","Fast SQL for many users, on loaded data.","acc","red"),
+    dbN("emr",2,1,"EMR","your own Spark","A cluster for custom big data code.")
+  ],
+  edges:dbEdges("raw-glue glue-cur glue-cat cur-ath cur-red cur-emr"),
+  steps:dbSteps([["raw glue","Raw files go in."],["glue cur","Clean Parquet comes out."],["glue cat","The new table is registered."],["cur ath","Athena queries the files in place."],["cur red","Redshift loads them, or reads them through Spectrum."],["cur emr","EMR runs your own jobs on them."]]),
+  metrics:[["Data scanned per query (Athena)","Cost driver","Small, partition-pruned","Whole table every time"],["Query runtime","Speed users feel","Steady","Rising"],["Glue job run time and failures","Pipeline health","Steady, no failures","Longer or failing"],["CPUUtilization (Redshift)","Warehouse load","Headroom","Steady high"],["PercentageDiskSpaceUsed (Redshift)","Space left","Well below full","Near full"],["IsIdle, HDFSUtilization (EMR)","Paying for nothing","Idle clusters shut down","Idle for hours"]],
+  fail:"If a Glue job fails, the curated data is stale and queries still run on old files, so alert on job failures. Never let a cluster idle unnoticed.",
+  parts:{
+    red:{name:"Redshift",h:196,label:"Inside Redshift",summary:"A leader plans; compute nodes work on their own share in parallel.",
+      nodes:[
+        dbN("cl",0,0,"Client","BI tool or SQL","Sends a query."),
+        dbN("lead",1,0,"Leader","plans, merges","Builds the plan and combines the answers.","acc"),
+        dbN("n1",0,1,"Node 1","slices","Each slice scans its own share of the data."),
+        dbN("n2",1,1,"Node 2","slices","Each slice scans its own share of the data."),
+        dbN("n3",2,1,"Node 3","slices","Each slice scans its own share of the data.")
+      ],
+      edges:dbEdges("cl-lead lead-n1 lead-n2 lead-n3"),
+      steps:dbSteps([["cl lead","A query arrives."],["lead n1","The plan goes to node 1."],["lead n2","And to node 2."],["lead n3","And to node 3, all at once."]])
+    }
+  }
+};
+LABS.xawan=function(el){lxDrill(el,DRILL.xawan)};
 LABS.rate=function(el){lxDrill(el,DRILL.rate)};
 LABS.ratelab=function(el){
   var AL=[["tb","Token bucket"],["lb","Leaky bucket"],["fw","Fixed window"],["sl","Sliding log"],["sc","Two windows"],["cc","Concurrency cap"]];
