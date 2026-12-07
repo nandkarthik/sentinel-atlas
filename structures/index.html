@@ -7415,6 +7415,85 @@ VIS.apmvvm=function(){
   ],4.4,190,"MVVM: a bound command reaches the ViewModel, the model changes, and a binding refreshes the view");
 };
 
+/* ---- DDD: contexts and language ---- */
+VIS.ddword=function(){
+  var ids=function(on){return on?T(300,38,"P-42","s acc","end")+T(610,38,"P-42","s acc","end")+T(300,128,"P-42","s acc","end")+T(610,128,"P-42","s acc","end"):""};
+  function grid(on){
+    return B(20,20,290,64,"Catalog: Product","name, photos, description")+B(330,20,290,64,"Inventory: Product","SKU, stock count, bin")
+      +B(20,110,290,64,"Billing: Product","price, tax code")+B(330,110,290,64,"Shipping: Product","weight, size")+ids(on);
+  }
+  var lines=["name, photos, description","SKU, stock count, bin","price, tax code, discounts","weight, size, packaging","reviews, ratings"],big=B(190,10,260,150,"","","bad")+T(320,32,"Product","b","middle");
+  lines.forEach(function(l,i){big+=T(320,56+i*20,l,"s","middle")});
+  return FR([
+    [big,"One Product model for the whole company grows huge, and every team fights over it."],
+    [grid(false),"Each context keeps its own small model of Product, in its own language."],
+    [grid(true),"They share only the product id. Everything else belongs to one context."]
+  ],4.2,214,"One shared Product model split into four contexts that share only an id");
+};
+VIS.ddmap=function(){
+  return FR([
+    [B(40,50,170,60,"Payments","upstream")+AR(212,80,428,80,"acc")+T(320,70,"supplies an API","s","middle")+B(430,50,170,60,"Orders","downstream")+T(320,102,"customer needs shape it","s","middle"),
+     "Customer and supplier: the downstream team’s needs shape what the upstream builds."],
+    [B(30,70,160,60,"Orders","open host service")+B(450,10,170,36,"Shipping","")+B(450,76,170,36,"Billing","")+B(450,142,170,36,"Reports","")
+      +AR(192,92,448,28,"acc")+AR(192,100,448,94,"acc")+AR(192,108,448,160,"acc")+T(110,154,"one stable, documented API","s","middle"),
+     "Open host with a published language: one stable API serves many consumers."],
+    [B(10,60,140,60,"Legacy ERP","old model")+AR(152,90,218,90,"bad")+B(220,60,150,60,"Anti-corruption","layer: translates","acc")+AR(372,90,438,90,"ok")+B(440,60,170,60,"Orders","own clean model","ok"),
+     "An anti-corruption layer translates the old model so it never leaks into the new one."],
+    [B(40,50,190,60,"Payment provider","big, will not change")+AR(232,80,398,80,"acc")+T(315,70,"their model","s","middle")+B(400,50,200,60,"Orders","adopts it as it is")+T(315,102,"conformist","s acc","middle"),
+     "Conformist: when the upstream will not change, adopt its model as it stands."]
+  ],4.4,204,"Context map relationships: customer and supplier, open host, anti-corruption layer, conformist");
+};
+
+/* ---- DDD: aggregates and entities ---- */
+VIS.ddent=function(){
+  return FR([
+    [CL(60,50,130,60,"$5 USD","")+CL(450,50,130,60,"$5 USD","")+T(320,84,"equal","b","middle")+T(320,104,"same values","s","middle"),
+     "A value object is defined by its values. Two $5 bills are interchangeable."],
+    [B(60,50,170,60,"Customer id 1","name: Asha")+B(410,50,170,60,"Customer id 2","name: Asha")+T(320,84,"not equal","b","middle")+T(320,104,"different ids","s","middle"),
+     "An entity has an identity. Two customers named Asha are still two people."],
+    [B(20,30,130,50,"Address","12 Oak St")+AR(152,55,208,55,"acc")+B(210,30,130,50,"Address","9 Elm St","ok")+T(360,58,"a value is replaced","s")
+      +B(20,110,130,50,"Customer 1","Asha")+AR(152,135,208,135,"acc")+B(210,110,130,50,"Customer 1","Asha K.","ok")+T(360,138,"an entity changes, id stays","s"),
+     "A value is replaced by a new one. An entity changes in place and keeps its id."]
+  ],4.2,200,"A value object compared by value, an entity compared by id, and how each changes");
+};
+VIS.ddaggr=function(){
+  function scene(o){
+    var b=L("M20 14 H410 V196 H20 Z","d")+T(215,189,"one unit, one transaction","s","middle");
+    b+=B(150,40,140,44,"Order","aggregate root",o.root||"acc");
+    [40,160,280].forEach(function(x,i){b+=CL(x,120,100,36,"Line "+(i+1),o.line===i?"bad":"")});
+    b+=AR(190,86,90,118,"acc")+AR(220,86,210,118,"acc")+AR(250,86,330,118,"acc");
+    b+=B(470,40,140,44,"Customer","another aggregate")+AR(292,62,468,62,"acc d")+T(345,52,"customer_id","s","middle");
+    if(o.call) b+=B(470,100,140,44,"Caller","outside code")+AR(468,122,292,76,"ok");
+    if(o.bypass) b+=B(470,100,140,44,"Caller","outside code")+AR(468,134,382,134,"bad");
+    return b;
+  }
+  return FR([
+    [scene({}),"An aggregate is a small cluster treated as one unit. Its root is the only door."],
+    [scene({call:1,root:"ok"}),"Outside code goes through the root, which checks the rules before changing anything."],
+    [scene({bypass:1,line:2}),"Changing a line directly would skip the root’s rules, so it is not allowed."],
+    [B(40,60,170,50,"Order","transaction 1","ok")+AR(212,85,438,85,"ok")+T(325,75,"OrderPlaced event","s ok","middle")+B(440,60,170,50,"Stock","transaction 2","ok")+T(325,112,"later, in its own transaction","s","middle"),
+     "One transaction changes one aggregate. Other aggregates follow through events."]
+  ],4.2,236,"An aggregate with its root as the only door, and events between aggregates");
+};
+VIS.ddevent=function(){
+  function scene(o){
+    var b=B(20,90,120,50,"Order","place()",o.oc||"")+B(250,90,110,50,"Event bus","",o.bc||"");
+    if(o.rec) b+=T(80,78,"records OrderPlaced","s acc","middle");
+    if(o.pub) b+=AR(142,115,248,115,"acc")+T(195,105,"after commit","s","middle");
+    if(o.fan){
+      [["Reserve stock",30],["Send email",95],["Update read model",160]].forEach(function(h){
+        b+=B(470,h[1],150,36,h[0],"","ok")+AR(362,115,468,h[1]+18,"ok");
+      });
+    }
+    return b;
+  }
+  return FR([
+    [scene({rec:1,oc:"acc"}),"The order does its work and records a fact: OrderPlaced."],
+    [scene({rec:1,pub:1,oc:"acc",bc:"acc"}),"After the transaction commits, the event is published."],
+    [scene({pub:1,fan:1,bc:"acc"}),"Other parts react in their own time. The order does not know who is listening."]
+  ],4.2,238,"A domain event recorded by an aggregate, published after commit, and handled by listeners");
+};
+
 function vis(n){return '<div class="vis" data-vis="'+n+'"></div>'}
 function expandVis(h){return h.replace(/<div class="vis" data-vis="(\w+)"><\/div>/g,function(m,n){return '<div class="vis">'+VIS[n]()+'</div><div class="vctl"></div>'})}
 
@@ -7978,6 +8057,7 @@ var LGROUPS=[
   ["Start here",["sd-l-approach","sd-l-solid"]],
   ["Design patterns",["sd-l-creational","sd-l-structural","sd-l-behavioral"]],
   ["Application patterns",["sd-l-layers","sd-l-data","sd-l-ui"]],
+  ["Domain-driven design",["sd-l-ddd","sd-l-aggr"]],
   ["Concurrency",["sd-conpar","sd-l-concurrency"]],
   ["Problems",["sd-l-parking","sd-l-elevator","sd-l-vending","sd-l-lru","sd-l-atm","sd-l-tictactoe","sd-l-splitwise","sd-l-logger"]]
 ];
@@ -8005,6 +8085,8 @@ var GIST={
   "sd-l-layers":["Layers: each calls only the one below","Inject through the constructor","Fakes make tests fast"],
   "sd-l-data":["Repository: get, add, named finds","Unit of work commits once","Repositories do not commit"],
   "sd-l-ui":["Controller, presenter or ViewModel","The view never holds the data","Binding refreshes the screen"],
+  "sd-l-ddd":["One word, one model per context","Context map relationships","Anti-corruption layer translates"],
+  "sd-l-aggr":["Entities by id, values by value","Small aggregates, one transaction each","Events carry changes onward"],
   "sd-latency":["Cache under 1 ms","Database a few ms","Across the world 200 ms"],
   "sd-approach":["Clarify, estimate, define, draw, go deep","Questions to ask first","Numbers worth knowing"],
   "sd-pick":["Which database, queue and compute","L7, L4, DNS, CDN or gateway","Add a box only when needed"],
@@ -10557,6 +10639,93 @@ sp("sd-l-ui","MVC, MVP and MVVM","keep the screen apart from the data and the ru
         for fn in self._listeners:         # the view refreshes itself
             fn(self.count)`)],
   sayIt("MVC, MVP and MVVM all separate the screen from the data. The controller handles input in MVC, the presenter drives the view in MVP, and in MVVM a binding connects the view to a ViewModel that never holds it.")
+]),
+sp("sd-l-ddd","DDD: contexts and language","draw a boundary wherever a word changes meaning","ddword",
+  "Domain-driven design starts with words. Model the business in the language its people use, and draw a boundary wherever a word changes meaning.",[
+  ["Animation: one word, many models",vis("ddword")],
+  ["Animation: how contexts relate",vis("ddmap")],
+  ["The strategic words",
+    table(["Word","Meaning"],[
+      ["<b>Ubiquitous language</b>","one set of terms shared by developers and business people, used in the code too"],
+      ["<b>Bounded context</b>","the boundary inside which one model and one language hold"],
+      ["<b>Context map</b>","a drawing of the contexts and how they relate"],
+      ["<b>Core domain</b>","what makes the business different: build it best"],
+      ["<b>Supporting and generic</b>","needed but ordinary: keep simple, or buy (sign-in, payments)"]
+    ])],
+  ["How contexts relate",
+    table(["Relationship","Means"],[
+      ["<b>Shared kernel</b>","two teams own one small model together"],
+      ["<b>Customer / supplier</b>","the downstream team’s needs shape the upstream’s API"],
+      ["<b>Conformist</b>","downstream adopts the upstream model as it is"],
+      ["<b>Anti-corruption layer</b>","a translator that keeps the other model out"],
+      ["<b>Open host + published language</b>","one stable, documented API for many"],
+      ["<b>Separate ways</b>","no link: each goes alone"],
+      ["<b>Partnership</b>","two teams succeed or fail together"]
+    ])],
+  ["In practice",
+    ul(["A context often becomes a service, but a <b>modular monolith</b> with clear contexts works too: see <a href='#sd-micro'>microservices</a>.",
+        "Each context owns its data. Others get it through an API or <a href='#sd-saga'>events</a>, never the same tables.",
+        "Teams tend to match contexts: one language needs one group of people.",
+        "Keep an anti-corruption layer to translation only: no business rules."])],
+  ["Code",
+    py(`class LegacyCustomerTranslator:            # the anti-corruption layer
+    STATUS = {"A": Status.ACTIVE, "I": Status.INACTIVE}
+
+    def to_domain(self, row):                 # old record in, clean object out
+        return Customer(id=row["cust_id"],
+                        name=row["cust_nm"],
+                        status=self.STATUS[row["st_cd"]])`)],
+  sayIt("I model each part of the business in its own language and draw a bounded context where a word changes meaning. Contexts share ids and APIs, not models, and an anti-corruption layer keeps an awkward legacy model out of the new one.")
+]),
+sp("sd-l-aggr","DDD: aggregates and entities","the building blocks inside one context","ddaggr",
+  "Inside one bounded context, the rules need a shape: entities with an identity, values without, aggregates that guard the rules, and events that announce what happened.",[
+  ["Animation: entity and value object",vis("ddent")],
+  ["Animation: the aggregate",vis("ddaggr")],
+  ["Animation: the domain event",vis("ddevent")],
+  ["The building blocks",
+    table(["Block","What it is"],[
+      ["<b>Entity</b>","has an identity that outlives changes: a customer, an order"],
+      ["<b>Value object</b>","defined by its values, immutable: money, an address, a date range"],
+      ["<b>Aggregate</b>","a small cluster treated as one unit for rules and for saving"],
+      ["<b>Aggregate root</b>","the one entity outsiders may talk to"],
+      ["<b>Domain event</b>","a fact that happened: OrderPlaced"],
+      ["<b>Domain service</b>","a rule that fits no single object, such as transferring between accounts"],
+      ["<b>Repository</b>","loads and saves whole aggregates: <a href='#sd-l-data'>repository</a>"]
+    ])],
+  ["Aggregate rules",
+    ul(["Keep aggregates <b>small</b>. Big ones lock and collide more: try the lab.",
+        "Change one aggregate per transaction. Use events for the rest: <a href='#sd-saga'>sagas</a>.",
+        "Refer to other aggregates by <b>id</b>, not by holding the object.",
+        "Outside code calls the root. It never reaches in to change a line."])],
+  ["Rich or anemic",
+    table(["","Anemic","Rich"],[
+      ["<b>Objects hold</b>","only data","data and the rules"],
+      ["<b>Rules live in</b>","services, scattered","the aggregate"],
+      ["<b>Risk</b>","any code can break a rule","more design up front"]
+    ])+'<p>Fowler calls the anemic style an anti-pattern: a model that looks right but holds no behavior.</p>'],
+  ["Code",
+    py(`@dataclass(frozen=True)
+class Money:                              # value object: equal by value
+    amount: int
+    currency: str
+
+class Order:                              # entity and aggregate root
+    def __init__(self, order_id, customer_id, limit):
+        self.id = order_id
+        self.customer_id = customer_id    # another aggregate: by id only
+        self._lines, self._limit, self.events = [], limit, []
+
+    def total(self):
+        return sum(l.price.amount * l.qty for l in self._lines)
+
+    def add_line(self, sku, price, qty):
+        if self.total() + price.amount * qty > self._limit.amount:
+            raise ValueError("over the credit limit")   # the root guards the rule
+        self._lines.append(Line(sku, price, qty))
+
+    def place(self):
+        self.events.append(OrderPlaced(self.id))        # published after commit`)],
+  sayIt("An aggregate is a small cluster guarded by its root, saved in one transaction and referred to by id. Values are compared by value, entities by id, and events carry changes to other aggregates.")
 ]),
 sp("sd-datacenter","How data centers work","power, cooling, network and racks","dcnet",
   "A data center is a building made to keep computers powered, cool, connected and secure, all the time. The cloud is other people’s data centers.",[
@@ -13256,6 +13425,20 @@ api:[
 ["Long polling","The server holds the request open until there is something to say.",{p:"sd-api"}],
 ["Server-sent events","The server pushes a one-way stream to the browser over HTTP.",{aka:"SSE",p:"sd-api"}],
 ["WebSocket","A connection that stays open so both sides can send at any time.",{p:"sd-w-chat",v:"chat"}],
+["Entity","An object with an identity that stays the same while its data changes.",{p:"sd-l-aggr",v:"ddent"}],
+["Value object","An immutable object defined by its values, such as money or an address.",{p:"sd-l-aggr",v:"ddent"}],
+["Aggregate","A small cluster of objects treated as one unit for rules and for saving.",{p:"sd-l-aggr",v:"ddaggr",lab:"ddsize"}],
+["Aggregate root","The one entity in an aggregate that outside code may call.",{p:"sd-l-aggr",v:"ddaggr"}],
+["Domain event","A fact that happened in the domain, such as OrderPlaced, announced to other parts.",{p:"sd-l-aggr",v:"ddevent"}],
+["Domain service","A rule that belongs to no single object, kept in its own stateless class.",{p:"sd-l-aggr"}],
+["Anemic domain model","Objects that only hold data, with all the rules in separate services. Usually a smell.",{p:"sd-l-aggr"}],
+["Domain-driven design","Modelling software on the business domain, in its own language, with explicit boundaries.",{p:"sd-l-ddd",v:"ddword",aka:"DDD"}],
+["Ubiquitous language","One set of terms shared by developers and business people, used in the code as well.",{p:"sd-l-ddd",v:"ddword"}],
+["Bounded context","The boundary inside which one model and one language hold.",{p:"sd-l-ddd",v:"ddword"}],
+["Context map","A drawing of the bounded contexts and how they relate.",{p:"sd-l-ddd",v:"ddmap"}],
+["Anti-corruption layer","A translator between two models that keeps the other system’s model out of yours.",{p:"sd-l-ddd",v:"ddmap",lab:"ddacl",aka:"ACL"}],
+["Core domain","The part of the business that sets it apart and deserves the best effort.",{p:"sd-l-ddd"}],
+["Conformist","Downstream adopts the upstream model as it is, because upstream will not change.",{p:"sd-l-ddd",v:"ddmap"}],
 ["MVC","Model-View-Controller: the controller handles input and changes the model, and the view shows the model.",{p:"sd-l-ui",v:"apmvc",lab:"apui"}],
 ["MVP","Model-View-Presenter: the presenter handles input and tells the view what to show.",{p:"sd-l-ui",lab:"apui"}],
 ["MVVM","Model-View-ViewModel: a data binding connects the view to a ViewModel that holds the screen state.",{p:"sd-l-ui",v:"apmvvm",lab:"apui"}],
@@ -13890,6 +14073,8 @@ var LABINFO={
   apwire:["Wire it up","Swap the store and the notifier and see what is real."],
   apuow:["Crash in the middle","Move money with and without a unit of work."],
   apui:["Follow one tap","Step through one tap in MVC, MVP and MVVM."],
+  ddacl:["Edits per year","Count the edits when a legacy model leaks, and with a translator."],
+  ddsize:["Keep aggregates small","Count expected conflicts for one big aggregate and for one per order."],
   rate:["Inside a rate limiter","Start with the whole path, then open the gateway, the rules, the algorithms, the counter store or the 429 reply. Each level steps through what happens and lists the metrics to watch."],
   ratelab:["Rate limiter lab: six algorithms","Send single requests, a burst of 10 or a burst that straddles a window edge, and watch six algorithms decide on the same traffic. Compare what each accepts, refuses and lets through in any second."],
   lru:["LRU cache","Click keys to access them and watch what gets evicted. The table runs the same sequence through FIFO and LFU."],
@@ -13942,7 +14127,7 @@ var LABINFO={
   dct:["Compress a block","An 8 by 8 block goes through a real DCT and quantization. Pick a pattern, move the quality slider, and watch how many numbers survive and how close the result is."],
   queens:["N-Queens backtracking","Place queens row by row; when a row has no safe column, undo the last choice. Raise N to see how fast the work grows."]
 };
-var LAB_AT={"sd-l-ui":["apui"],"sd-l-data":["apuow"],"sd-l-layers":["apwire"],"sd-w-shop":["ectime","xshop"],"sd-w-ticket":["tkbook","xtick"],"sd-aws-map":["awcomp","xawmap"],"sd-aws-analytics":["awpick","xawan"],"sd-aws-data":["awcap","xawdata"],"sd-aws-lambda":["lmconc","xlambda"],"sd-aws-msg":["awvis","xawsq"],"sd-ship":["shtrack","xship"],"sd-delivery":["dvsend","xdeliv"],"sd-spark":["sptask","xspark"],"sd-flink":["flwmk","xflink"],"sd-saga":["sarun","xsaga"],"sd-bigfast":["bdscan"],"sd-latency":["ltsum"],"sd-zoom":["zmbw","xzoom"],"sd-cloudauth":["cadecide","xcauth"],"sd-datacenter":["dcpow","xdc"],"sd-docker":["dkbuild","xdocker"],"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
+var LAB_AT={"sd-l-aggr":["ddsize"],"sd-l-ddd":["ddacl"],"sd-l-ui":["apui"],"sd-l-data":["apuow"],"sd-l-layers":["apwire"],"sd-w-shop":["ectime","xshop"],"sd-w-ticket":["tkbook","xtick"],"sd-aws-map":["awcomp","xawmap"],"sd-aws-analytics":["awpick","xawan"],"sd-aws-data":["awcap","xawdata"],"sd-aws-lambda":["lmconc","xlambda"],"sd-aws-msg":["awvis","xawsq"],"sd-ship":["shtrack","xship"],"sd-delivery":["dvsend","xdeliv"],"sd-spark":["sptask","xspark"],"sd-flink":["flwmk","xflink"],"sd-saga":["sarun","xsaga"],"sd-bigfast":["bdscan"],"sd-latency":["ltsum"],"sd-zoom":["zmbw","xzoom"],"sd-cloudauth":["cadecide","xcauth"],"sd-datacenter":["dcpow","xdc"],"sd-docker":["dkbuild","xdocker"],"sd-w-chat":["xchat"],"sd-slack":["xslack"],"sd-kafka":["kfk","xkafka"],"sd-eks":["xeks"],"sd-http":["httplab"],"sd-upload":["xdrive"],"sd-docs":["xdocs"],"sd-photos":["xphotos"],"sd-db-sql":["xmysql","xoracle"],"sd-db-dynamo":["xdynamo"],"sd-db-mongo":["xmongo"],"sd-db-cassandra":["xcass"],"sd-db-redis":["xredis"],"sd-db-memcached":["xmemc"],"sd-approach":["estimate"],"sd-v-lb":["lb"],"sd-v-cache":["lru","lfu","cdn"],"sd-v-rate":["rate","ratelab"],"sd-data":["ring"],
   "sd-consistency":["quorum","raft"],"sd-v-queue":["pc"],"sd-reliability":["breaker","retry"],"sd-w-crawler":["bloom"],"sd-w-kv":["ring","quorum"],
   "sd-video":["stream","abrsim","codec","gop","dct"],"sd-search":["search","invidx","shardtail"],"sd-geo":["maps","routelab","tilemath","zoomlab"],"sd-ride":["ride","dispatch"],"sd-notify":["push","pushlab"],"sd-comments":["comments","ranklab","pagelab"],"sd-reviews":["reviews","ratinglab","fakelab"],"sd-ads":["ads","auction","pacing"],
   "sd-l-lru":["lru","lfu"],"sd-l-concurrency":["race","deadlock"],"sd-conpar":["race","deadlock"],"sd-ds-heap":["heap","topk"],"sd-ds-graph":["grid","topo"],"sd-ds-hash":["hashmap","bloom"],
@@ -22071,6 +22256,43 @@ LABS.apui=function(el){
   }
   lxBind(el,st,draw);
   el.addEventListener("click",function(e){var b=e.target.closest("button");if(!b||!b.hasAttribute("data-g")) return;st[b.getAttribute("data-g")]=b.getAttribute("data-v");draw()});
+  draw();
+};
+
+LABS.ddacl=function(el){
+  var st={uses:12,chg:3};
+  el.innerHTML=lxRange("uses","Places that use the customer status",1,40,1,12)+lxRange("chg","Times the legacy system changes it per year",1,12,1,3)
+    +'<div class="lview"></div><p class="lmsg" aria-live="polite"></p><p class="lk lnote"></p>';
+  function draw(){
+    var direct=st.uses*st.chg,acl=st.chg,max=Math.max(direct,1);
+    function W(v){return Math.max(2,v/max*300)}
+    var s=T(4,12,"legacy model used directly","s")+'<rect class="nd bad" x="4" y="16" width="'+W(direct).toFixed(1)+'" height="16" rx="3"/>'+T(W(direct)+10,29,String(direct),"s")
+      +T(4,56,"behind an anti-corruption layer","s")+'<rect class="nd ok" x="4" y="60" width="'+W(acl).toFixed(1)+'" height="16" rx="3"/>'+T(W(acl)+10,73,String(acl),"s");
+    el.querySelector(".lview").innerHTML='<svg viewBox="0 0 400 84" style="max-width:520px" role="img" aria-label="Code edits per year with and without an anti-corruption layer">'+s+'</svg>';
+    el.querySelector(".lmsg").textContent="Edits per year: "+direct+" if the legacy codes leak everywhere, "+acl+" with one translator ("+(direct/acl)+" times fewer).";
+    el.querySelector(".lnote").innerHTML="Each change of the legacy format touches every place that reads it, or only the translator. A simple count, not a measurement."
+      +"<br>The layer is one more thing to keep running, so it pays when the other model is awkward or changes.";
+  }
+  lxBind(el,st,draw);
+  draw();
+};
+
+LABS.ddsize=function(el){
+  var st={k:10,n:100};
+  el.innerHTML=lxRange("k","Changes at the same moment",2,50,1,10)+lxRange("n","Orders the customer has",1,500,1,100)
+    +'<div class="lview"></div><p class="lmsg" aria-live="polite"></p><p class="lk lnote"></p>';
+  function r1(v){return Math.round(v*10)/10}
+  function draw(){
+    var big=st.k-1,small=Math.min(st.k-1,st.k*(st.k-1)/(2*st.n)),max=Math.max(big,0.1);
+    function W(v){return Math.max(2,v/max*300)}
+    var s=T(4,12,"customer holds all its orders","s")+'<rect class="nd bad" x="4" y="16" width="'+W(big).toFixed(1)+'" height="16" rx="3"/>'+T(W(big)+10,29,String(r1(big)),"s")
+      +T(4,56,"each order is its own aggregate","s")+'<rect class="nd ok" x="4" y="60" width="'+W(small).toFixed(1)+'" height="16" rx="3"/>'+T(W(small)+10,73,String(r1(small)),"s");
+    el.querySelector(".lview").innerHTML='<svg viewBox="0 0 400 84" style="max-width:520px" role="img" aria-label="Expected conflicting changes with one big aggregate and with one aggregate per order">'+s+'</svg>';
+    el.querySelector(".lmsg").textContent="Expected conflicts to retry: about "+r1(big)+" with one big aggregate, about "+r1(small)+" with one per order"+(small>0&&big/small>1.05?" ("+r1(big/small)+" times fewer).":".");
+    el.querySelector(".lnote").innerHTML="Each aggregate is saved with a version check. Two changes to the same aggregate collide, and the loser retries."
+      +"<br>An estimate: with one aggregate per order, changes only collide when they hit the same order.";
+  }
+  lxBind(el,st,draw);
   draw();
 };
 LABS.rate=function(el){lxDrill(el,DRILL.rate)};
