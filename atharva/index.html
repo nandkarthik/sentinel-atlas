@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Atharva's Jupiter Quiz</title>
+<style>
+  :root{--sky:#0d1033;--card:#1b2055;--ink:#fff;--soft:#c9ceff;--gold:#ffc93c;--orange:#ff8a3d;--good:#37c978;--bad:#ff6b7a}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:var(--sky);color:var(--ink);font:18px/1.5 "Chalkboard SE","Comic Sans MS",ui-rounded,system-ui,sans-serif;text-align:center;overflow-x:hidden}
+  #stars{position:fixed;inset:0;pointer-events:none;z-index:0}
+  #stars i{position:absolute;border-radius:50%;background:#fff;animation:twinkle 3s ease-in-out infinite}
+  @keyframes twinkle{50%{opacity:.2}}
+  main{position:relative;z-index:1;max-width:600px;margin:0 auto;padding:20px 16px 48px}
+  h1{margin:8px 0 0;font-size:clamp(28px,8vw,44px);color:var(--gold);line-height:1.15}
+  .by{margin:4px 0 0;color:var(--soft)}
+  .hero{width:240px;max-width:80%;animation:float 5s ease-in-out infinite}
+  @keyframes float{50%{transform:translateY(-10px)}}
+  .flow{animation:flow 14s linear infinite}
+  .flow.back{animation-direction:reverse;animation-duration:20s}
+  @keyframes flow{to{transform:translateX(-80px)}}
+  .card{background:var(--card);border:3px solid #3a418f;border-radius:22px;padding:18px;margin:16px 0}
+  h2{margin:0 0 12px;font-size:24px}
+  button{font:inherit;cursor:pointer;border:0;border-radius:16px}
+  .ans{display:block;width:100%;margin:10px 0;padding:14px;background:#fff;color:#17194a;font-weight:bold;font-size:20px}
+  .ans:hover:not(:disabled){background:#ffeeb8}
+  .ans.right{background:var(--good);color:#06301a}
+  .ans.wrong{background:var(--bad);color:#3d060d;animation:shake .4s}
+  .ans:disabled{cursor:default}
+  .ans:disabled:not(.right):not(.wrong){opacity:.55}
+  @keyframes shake{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+  button:focus-visible{outline:4px solid var(--gold);outline-offset:2px}
+  .go{background:var(--orange);color:#2b0f00;font-weight:bold;padding:14px 28px;font-size:21px;margin-top:12px}
+  .dots{display:flex;gap:10px;justify-content:center;margin-bottom:12px}
+  .dots b{width:16px;height:16px;border-radius:50%;background:#444b9b}
+  .dots b.now{background:var(--gold)}
+  .dots b.done{background:var(--good)}
+  #say{min-height:28px;margin:8px 0 0;font-weight:bold;color:var(--gold)}
+  #why svg{width:100%;max-width:420px;height:auto}
+  #why p{margin:6px 0 0;color:var(--soft)}
+  .pop{animation:pop .5s ease-out}
+  @keyframes pop{from{transform:scale(.6);opacity:0}}
+  .fly{position:fixed;z-index:2;font-size:30px;pointer-events:none;bottom:-50px;animation:fly 2.6s ease-out forwards}
+  @keyframes fly{to{transform:translateY(-110vh) rotate(360deg)}}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important}.fly{display:none}}
+</style>
+</head>
+<body>
+<div id="stars" aria-hidden="true"></div>
+<main>
+  <h1>Atharva's Jupiter Quiz</h1>
+  <p class="by">Made by Atharva 🚀</p>
+  <svg class="hero" viewBox="0 0 200 200" role="img" aria-label="Jupiter with swirling stripes and its Great Red Spot">
+    <defs><clipPath id="ball"><circle cx="100" cy="100" r="90"/></clipPath></defs>
+    <g clip-path="url(#ball)">
+      <rect width="200" height="200" fill="#e8c9a0"/>
+      <g class="flow" fill="#b9744b"><path d="M0 42q20-9 40 0t40 0t40 0t40 0t40 0t40 0t40 0v14q-20 9-40 0t-40 0t-40 0t-40 0t-40 0t-40 0t-40 0z"/><path d="M0 118q20-9 40 0t40 0t40 0t40 0t40 0t40 0t40 0v18q-20 9-40 0t-40 0t-40 0t-40 0t-40 0t-40 0t-40 0z"/></g>
+      <g class="flow back" fill="#d99a63"><path d="M0 74q20 8 40 0t40 0t40 0t40 0t40 0t40 0t40 0v13q-20-8-40 0t-40 0t-40 0t-40 0t-40 0t-40 0t-40 0z"/><path d="M0 156q20 8 40 0t40 0t40 0t40 0t40 0t40 0t40 0v12q-20-8-40 0t-40 0t-40 0t-40 0t-40 0t-40 0t-40 0z"/></g>
+      <ellipse cx="132" cy="128" rx="24" ry="15" fill="#c4452f"/>
+      <ellipse cx="132" cy="128" rx="13" ry="7" fill="none" stroke="#f2a07c" stroke-width="3"/>
+      <circle cx="145" cy="72" r="112" fill="none" stroke="#000" stroke-opacity=".22" stroke-width="36"/>
+    </g>
+  </svg>
+  <section class="card" id="box"></section>
+</main>
+<script>
+var Q=[
+ {q:"What is the biggest planet?",right:"Jupiter",wrong:["Saturn","The Sun"],hint:{"Saturn":"Saturn is big, but it is second place!","The Sun":"Sneaky! The Sun is huge, but it is a star, not a planet."},
+  why:"More than 1,300 Earths could fit inside Jupiter!",
+  pic:'<svg viewBox="0 0 400 170" role="img" aria-label="Jupiter is bigger than Saturn and much bigger than Earth"><circle cx="90" cy="72" r="66" fill="#d99a63"/><path d="M28 50h124M26 84h128" stroke="#b9744b" stroke-width="11"/><ellipse cx="112" cy="100" rx="13" ry="8" fill="#c4452f"/><circle cx="252" cy="83" r="55" fill="#e7cf8f"/><ellipse cx="252" cy="83" rx="88" ry="16" fill="none" stroke="#f5e6bd" stroke-width="6"/><circle cx="370" cy="132" r="6" fill="#4aa3ff"/><g fill="#fff" font-size="15" text-anchor="middle"><text x="90" y="162">Jupiter</text><text x="252" y="162">Saturn</text><text x="370" y="162">Earth</text></g></svg>'},
+ {q:"What is Jupiter made of?",right:"Hydrogen and helium gas",wrong:["Water","Rocks and dirt"],hint:{"Water":"Jupiter has a little water in its clouds, but it is mostly something else.","Rocks and dirt":"You could not stand on Jupiter!"},
+  why:"Jupiter is a gas giant. There is no ground to stand on. Helium also makes party balloons float!",
+  pic:'<svg viewBox="0 0 400 160" role="img" aria-label="A hydrogen atom, a helium atom and a balloon"><g fill="none" stroke="#8d96e8" stroke-width="2"><circle cx="70" cy="68" r="42"/><circle cx="210" cy="68" r="42"/></g><circle cx="70" cy="68" r="12" fill="#ff8a3d"/><circle cx="112" cy="68" r="7" fill="#7fe0ff"/><circle cx="204" cy="65" r="11" fill="#ff8a3d"/><circle cx="217" cy="72" r="11" fill="#ffc93c"/><circle cx="168" cy="68" r="7" fill="#7fe0ff"/><circle cx="252" cy="68" r="7" fill="#7fe0ff"/><ellipse cx="335" cy="56" rx="34" ry="42" fill="#ff6b9d"/><path d="M335 98l-5 8h10zM335 106q-14 14 0 28" stroke="#fff" stroke-width="2" fill="#ff6b9d"/><g fill="#fff" font-size="15" text-anchor="middle"><text x="70" y="150">Hydrogen</text><text x="210" y="150">Helium</text></g></svg>'},
+ {q:"Is Jupiter hot or cold?",right:"Both!",wrong:["Only hot","Only cold"],hint:{"Only hot":"Think about the tops of the clouds...","Only cold":"Think about deep, deep inside..."},
+  why:"The cloud tops are freezing, about -230°F. Deep inside, scientists think it is about 43,000°F!",
+  pic:'<svg viewBox="0 0 400 170" role="img" aria-label="Jupiter cut open: cold outside, hot in the middle"><circle cx="100" cy="85" r="78" fill="#6db8ff"/><circle cx="100" cy="85" r="56" fill="#ffc93c"/><circle cx="100" cy="85" r="32" fill="#ff5a36"/><path d="M160 36h60M108 85h112" stroke="#fff" stroke-width="2"/><g fill="#fff" font-size="17"><text x="228" y="42">Outside: freezing 🥶</text><text x="228" y="91">Inside: super hot 🔥</text></g></svg>'}
+];
+var box=document.getElementById("box"),n=0,score=0,missed=false;
+var still=matchMedia("(prefers-reduced-motion:reduce)").matches;
+for(var s=0;s<70;s++){var d=document.createElement("i"),z=1+Math.random()*2.5;d.style.cssText="left:"+Math.random()*100+"%;top:"+Math.random()*100+"%;width:"+z+"px;height:"+z+"px;animation-delay:"+Math.random()*3+"s";document.getElementById("stars").appendChild(d)}
+function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
+function party(e){if(still) return;for(var i=0;i<14;i++){var f=document.createElement("span");f.className="fly";f.textContent=e[i%e.length];f.style.left=Math.random()*92+"%";f.style.animationDelay=Math.random()*.6+"s";document.body.appendChild(f);setTimeout(function(x){x.remove()},3500,f)}}
+function dots(){return '<div class="dots" aria-hidden="true">'+Q.map(function(_,i){return '<b class="'+(i<n?"done":i===n?"now":"")+'"></b>'}).join("")+'</div>'}
+function show(){
+  var c=Q[n];missed=false;
+  box.innerHTML=dots()+'<h2 tabindex="-1">Question '+(n+1)+': '+c.q+'</h2><div id="answers"></div><p id="say" aria-live="polite"></p><div id="why"></div>';
+  shuffle([c.right].concat(c.wrong)).forEach(function(a){
+    var b=document.createElement("button");b.type="button";b.className="ans";b.textContent=a;
+    b.onclick=function(){pick(b,a,c)};
+    document.getElementById("answers").appendChild(b);
+  });
+}
+function pick(b,a,c){
+  var say=document.getElementById("say");
+  if(a!==c.right){missed=true;b.classList.add("wrong");b.disabled=true;say.textContent=c.hint[a]+" Try again!";return}
+  b.classList.add("right");
+  if(!missed) score++;
+  Array.prototype.forEach.call(box.querySelectorAll(".ans"),function(x){x.disabled=true});
+  say.textContent="🎉 You got it!";
+  party(["⭐","🚀","✨","🪐"]);
+  var last=n===Q.length-1;
+  document.getElementById("why").innerHTML='<div class="pop">'+c.pic+'<p>'+c.why+'</p></div><button type="button" class="go" id="next">'+(last?"See my score 🏆":"Next question ➡️")+'</button>';
+  document.getElementById("next").onclick=function(){if(last){end()}else{n++;show();box.querySelector("h2").focus()}};
+}
+function end(){
+  var msg=score===Q.length?"You are a Jupiter expert! 🏆":score>0?"Great job, space explorer! 🚀":"Now you know all about Jupiter! 🪐";
+  box.innerHTML='<h2 tabindex="-1">'+msg+'</h2><p>You got <b>'+score+' out of '+Q.length+'</b> on the first try.</p><button type="button" class="go" id="again">Play again 🔁</button>';
+  box.querySelector("h2").focus();
+  party(["🏆","⭐","🎉","🪐"]);
+  document.getElementById("again").onclick=function(){n=0;score=0;show()};
+}
+show();
+</script>
+</body>
+</html>

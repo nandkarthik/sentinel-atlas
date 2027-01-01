@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>HighTechnology</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#0b1220;color:#eaf2ff;font:18px/1.5 ui-rounded,"Chalkboard SE",system-ui,sans-serif}
+  main{max-width:640px;margin:0 auto;padding:20px 16px 48px}
+  h1{margin:0;text-align:center;font-size:clamp(32px,9vw,48px);color:#5ce1e6}
+  .by{margin:0 0 16px;text-align:center;color:#a9bbd8}
+  .card{background:#152038;border:2px solid #2b3c63;border-radius:18px;padding:16px;margin:14px 0}
+  h2{margin:0 0 8px;font-size:22px}
+  textarea,pre{width:100%;margin:0;border-radius:12px;padding:14px;font:19px/1.6 ui-monospace,Menlo,monospace}
+  textarea{min-height:120px;background:#050a14;color:#b8ffb0;border:2px solid #3b5288;resize:vertical}
+  textarea:focus,button:focus-visible{outline:3px solid #ffd54a;outline-offset:2px}
+  pre{min-height:62px;background:#000;color:#fff;white-space:pre-wrap;overflow-wrap:anywhere}
+  button{font:inherit;font-weight:bold;cursor:pointer;border:0;border-radius:14px;padding:12px 30px;margin:10px 0;background:#37c978;color:#06301a}
+  #say{margin:8px 0 0;min-height:28px;font-weight:bold}
+  #say.bug{color:#ffb35c}
+  #say.ok{color:#6ff0a6}
+  li{margin:8px 0;list-style:none}
+  ul{padding:0;margin:0}
+  li.done{color:#6ff0a6}
+  table{border-collapse:collapse;width:100%}
+  td{border-top:1px solid #2b3c63;padding:6px 4px}
+  code,kbd{font-family:ui-monospace,Menlo,monospace}
+  kbd{border:1px solid #6b81b5;border-radius:6px;padding:0 7px}
+</style>
+</head>
+<body>
+<main>
+  <h1>💻 HighTechnology</h1>
+  <p class="by">System created by Atharva and Claude</p>
+
+  <section class="card">
+    <h2>🐍 Python Lesson 1: print</h2>
+    <p><code>print('Hello')</code> tells the computer to show <b>Hello</b> on the screen.</p>
+    <label for="code">Your code. Hunt the bugs, then press Run.</label>
+    <textarea id="code" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">print['system created by atharva claude</textarea>
+    <button type="button" id="run">▶ Run</button>
+    <pre id="out" aria-label="Output"></pre>
+    <p id="say" aria-live="polite"></p>
+  </section>
+
+  <section class="card">
+    <h2>⭐ Missions</h2>
+    <ul>
+      <li id="m0">⬜ Make your first line run</li>
+      <li id="m1">⬜ Print something about Jupiter</li>
+      <li id="m2">⬜ Print two lines at once (press Enter for a new line)</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>⌨️ Secret keys</h2>
+    <table>
+      <tr><td><code>(</code></td><td>hold <kbd>Shift</kbd> and press <kbd>9</kbd></td></tr>
+      <tr><td><code>)</code></td><td>hold <kbd>Shift</kbd> and press <kbd>0</kbd></td></tr>
+      <tr><td><code>'</code></td><td>the key next to <kbd>Enter</kbd>, no Shift</td></tr>
+    </table>
+  </section>
+</main>
+<script>
+// Understands simple Python print lines only. Returns {text} or {bug}.
+function runLine(line){
+  var s=line.replace(/[‘’]/g,"'").replace(/[“”]/g,'"').trim();
+  if(s.indexOf("print")!==0){
+    return {bug:/^print/i.test(s)?"Python cares about small letters. Type print with a small p.":"Start the line with print"};
+  }
+  s=s.slice(5).trim();
+  if(s[0]!=="(") return {bug:"After print comes a round bracket ( . Hold Shift and press 9."};
+  s=s.slice(1).trim();
+  var q=s[0];
+  if(q!=="'"&&q!=='"') return {bug:"Put a quote ' before your words."};
+  if(s[1]===q&&s.length>2&&s[2]!==")") return {bug:"Use only one quote before your words."};
+  var end=s.indexOf(q,1);
+  if(end<0) return {bug:"Close your words with another quote "+q};
+  var text=s.slice(1,end),rest=s.slice(end+1).trim();
+  if(rest==="") return {bug:"Almost! Finish with ) . Hold Shift and press 0."};
+  if(rest!==")") return {bug:"There is something extra after your closing quote. It should end with just )"};
+  return {text:text};
+}
+var done=[false,false,false];
+function mission(i){
+  if(done[i]) return;
+  done[i]=true;
+  var li=document.getElementById("m"+i);
+  li.className="done";li.textContent="✅ "+li.textContent.slice(2);
+}
+document.getElementById("run").onclick=function(){
+  var lines=document.getElementById("code").value.split("\n"),out=[],bug="";
+  for(var i=0;i<lines.length&&!bug;i++){
+    if(!lines[i].trim()) continue;
+    var r=runLine(lines[i]);
+    if(r.bug) bug="🐛 Bug on line "+(i+1)+": "+r.bug;
+    else out.push(r.text);
+  }
+  var say=document.getElementById("say");
+  if(bug){document.getElementById("out").textContent="";say.className="bug";say.textContent=bug;return}
+  if(!out.length){document.getElementById("out").textContent="";say.className="bug";say.textContent="Type some code first.";return}
+  document.getElementById("out").textContent=out.join("\n");
+  say.className="ok";say.textContent="🎉 Your code ran! You are a coder!";
+  mission(0);
+  if(/jupiter/i.test(out.join(" "))) mission(1);
+  if(out.length>1) mission(2);
+};
+</script>
+</body>
+</html>

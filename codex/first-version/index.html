@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Atharva's Codex</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:#0d1033;color:#fff;font:19px/1.5 ui-rounded,"Chalkboard SE",system-ui,sans-serif;text-align:center}
+  main{max-width:720px;margin:0 auto;padding:32px 16px 48px}
+  .logo{width:200px;max-width:60%;animation:float 5s ease-in-out infinite}
+  @keyframes float{50%{transform:translateY(-10px)}}
+  h1{margin:14px 0 0;font-size:clamp(34px,10vw,58px);color:#ffc93c;line-height:1.1}
+  .tag{margin:10px 0 24px;font-size:22px;color:#c9ceff}
+  .demo{display:inline-block;max-width:100%;text-align:left;background:#050721;border:2px solid #3a418f;border-radius:16px;padding:16px 22px;font:19px/1.8 ui-monospace,Menlo,monospace}
+  .demo span{color:#8d96e8}
+  .demo b{color:#8cffa8;font-weight:normal}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin-top:28px}
+  .card{background:#1b2055;border:2px solid #3a418f;border-radius:18px;padding:18px 14px}
+  .card i{font-style:normal;font-size:40px}
+  .card h2{margin:6px 0;font-size:21px}
+  .card p{margin:0;color:#c9ceff;font-size:17px}
+  .soon{display:inline-block;margin-top:28px;background:#ff8a3d;color:#2b0f00;font-weight:bold;border-radius:30px;padding:10px 24px}
+  @media (prefers-reduced-motion:reduce){.logo{animation:none}}
+</style>
+</head>
+<body>
+<main>
+  <img class="logo" src="logo.svg" alt="Atharva's Codex logo: an open code book with Jupiter rising from it">
+  <h1>Atharva's Codex</h1>
+  <p class="tag">Type words. Get code. ✨</p>
+  <div class="demo"><span>You type:</span> say hello<br><span>Codex writes:</span> <b>print('hello')</b></div>
+  <div class="cards">
+    <div class="card"><i aria-hidden="true">👋</i><h2>Say things</h2><p>Turn your words into a print line.</p></div>
+    <div class="card"><i aria-hidden="true">🧮</i><h2>Do math</h2><p>Ask for adding and get the code.</p></div>
+    <div class="card"><i aria-hidden="true">🔁</i><h2>Repeat</h2><p>Make the computer do it again and again.</p></div>
+  </div>
+  <p class="soon">🚀 Coming soon</p>
+</main>
+</body>
+</html>

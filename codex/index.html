@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Atharva's Codex</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<style>
+  :root{--bg:#14121c;--panel:#1c1927;--line:#34304a;--ink:#fbf7f0;--soft:#b3abc4;--mint:#ffb347;--blue:#ff5e7e}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(900px 500px at 50% -10%,#3a1f3d 0,transparent 70%),var(--bg);min-height:100vh;color:var(--ink);font:17px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif}
+  .wrap{max-width:960px;margin:0 auto;padding:0 20px}
+  header{display:flex;align-items:center;gap:12px;padding:18px 0;border-bottom:1px solid var(--line)}
+  header img{width:36px;height:36px}
+  header b{font-size:18px;letter-spacing:-.01em}
+  header span{margin-left:auto;font-size:13px;color:var(--soft);border:1px solid var(--line);border-radius:30px;padding:3px 12px;white-space:nowrap}
+  .hero{text-align:center;padding:64px 0 36px}
+  .hero img{width:104px;height:104px;filter:drop-shadow(0 0 34px rgba(255,94,126,.45))}
+  h1{margin:24px 0 12px;font-size:clamp(38px,8vw,68px);line-height:1.08;letter-spacing:-.035em;text-wrap:balance}
+  h1 em{font-style:normal;background:linear-gradient(90deg,var(--mint),var(--blue));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hero p{margin:0 auto;max-width:520px;color:var(--soft);font-size:19px}
+  .window{max-width:640px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+  .bar{display:flex;gap:7px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)}
+  .bar i{width:11px;height:11px;border-radius:50%;background:#343a4c}
+  .bar small{margin-left:8px;color:var(--soft);font-size:13px}
+  pre{margin:0;padding:22px;min-height:164px;font:16px/1.8 ui-monospace,"SF Mono",Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+  pre .c{color:var(--soft)}
+  pre .k{color:var(--mint)}
+  .ask{display:flex;gap:8px;padding:14px;border-bottom:1px solid var(--line)}
+  .ask input{flex:1;min-width:0;background:#14121c;border:1px solid var(--line);border-radius:10px;color:var(--ink);font:17px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:12px 14px;outline:none}
+  .ask input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(255,94,126,.25)}
+  .ask button{background:linear-gradient(90deg,var(--mint),var(--blue));border:0;border-radius:10px;color:#14121c;font:600 16px -apple-system,sans-serif;padding:0 20px;cursor:pointer}
+  .tries{display:flex;flex-wrap:wrap;gap:8px;padding:12px 14px 0}
+  .tries button{background:none;border:1px solid var(--line);border-radius:30px;color:var(--soft);font:14px -apple-system,sans-serif;padding:4px 12px;cursor:pointer}
+  .tries button:hover{color:var(--ink);border-color:var(--blue)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin:64px 0 0}
+  .grid div{background:var(--panel);padding:24px}
+  .grid code{color:var(--mint);font:14px ui-monospace,Menlo,monospace}
+  .grid h2{margin:10px 0 6px;font-size:19px}
+  .grid p{margin:0;color:var(--soft);font-size:15px}
+  footer{margin-top:64px;padding:24px 0 36px;border-top:1px solid var(--line);color:var(--soft);font-size:14px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><img src="logo.svg" alt=""><b>Atharva's Codex</b><span>Open the book</span></header>
+  <section class="hero">
+    <img src="logo.svg" alt="Atharva's Codex logo: an open book with a code prompt">
+    <h1>Your words.<br><em>Real Python.</em></h1>
+    <p>Atharva's Codex is a book of code spells. Say what you want in plain words and the page writes the Python.</p>
+  </section>
+  <section class="window" aria-label="Type what you want and Codex writes the Python">
+    <div class="bar"><i></i><i></i><i></i><small>try it</small></div>
+    <div class="tries"><button type="button">say hello</button><button type="button">add 2 and 3</button><button type="button">say Jupiter 3 times</button><button type="button">count to 5</button></div>
+    <form class="ask" id="form"><input id="q" type="text" autocomplete="off" placeholder="Type what you want, like: say hello" aria-label="Describe what you want"><button type="submit">Write it</button></form>
+    <pre id="demo"><span class="c"># Type something above and press Enter</span></pre>
+  </section>
+  <section class="grid">
+    <div><code>print()</code><h2>Page 1: Say it</h2><p>Ask for words on the screen and get the line that prints them.</p></div>
+    <div><code>2 + 3</code><h2>Page 2: Do the math</h2><p>Describe a sum in plain words and see it as code.</p></div>
+    <div><code>for i in range()</code><h2>Page 3: Again and again</h2><p>Say how many times, and Codex writes the loop.</p></div>
+  </section>
+  <footer>Atharva's Codex · Designed by Atharva, built with Claude</footer>
+</div>
+<script>
+var demo=document.getElementById("demo"),q=document.getElementById("q");
+var W={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10};
+function num(t){t=t.toLowerCase();return W[t]!==undefined?W[t]:(/^-?\d+(\.\d+)?$/.test(t)?+t:null)}
+function str(t){return "'"+t.replace(/\\/g,"").replace(/'/g,"\\'")+"'"}
+function write(text){
+  var s=text.trim().replace(/[.!?]+$/,""),m,code=null;
+  var N="(-?\\d+(?:\\.\\d+)?|one|two|three|four|five|six|seven|eight|nine|ten)";
+  if(m=s.match(new RegExp("^(?:say|print|show|write)\\s+(.+?)\\s+"+N+"\\s+times?$","i"))){
+    var n=num(m[2]);if(n!==null&&n>=1&&n<=100&&n%1===0) code="for i in range("+n+"):\n    print("+str(m[1])+")";
+  }else if(m=s.match(new RegExp("^count\\s+(?:up\\s+)?to\\s+"+N+"$","i"))){
+    var n2=num(m[1]);if(n2!==null&&n2>=1&&n2<=1000&&n2%1===0) code="for i in range(1, "+(n2+1)+"):\n    print(i)";
+  }else if(m=s.match(new RegExp("^(?:add\\s+)?"+N+"\\s+(?:and|plus|\\+)\\s+"+N+"$","i"))){
+    code="print("+num(m[1])+" + "+num(m[2])+")";
+  }else if(m=s.match(new RegExp("^(?:subtract\\s+"+N+"\\s+from\\s+"+N+"|"+N+"\\s+(?:minus|-)\\s+"+N+")$","i"))){
+    code=m[1]?"print("+num(m[2])+" - "+num(m[1])+")":"print("+num(m[3])+" - "+num(m[4])+")";
+  }else if(m=s.match(new RegExp("^(?:multiply\\s+)?"+N+"\\s+(?:times|x|\\*|and)\\s+"+N+"$","i"))){
+    code="print("+num(m[1])+" * "+num(m[2])+")";
+  }else if(m=s.match(new RegExp("^(?:divide\\s+)?"+N+"\\s+(?:divided by|by|/)\\s+"+N+"$","i"))){
+    code=num(m[2])===0?null:"print("+num(m[1])+" / "+num(m[2])+")";
+  }else if(m=s.match(/^(?:say|print|show|write)\s+(.+)$/i)){
+    code="print("+str(m[1])+")";
+  }
+  return code;
+}
+function show(text){
+  demo.textContent="";
+  var c=document.createElement("span");c.className="c";c.textContent="# "+text;demo.appendChild(c);
+  var code=write(text),k=document.createElement("span");
+  if(code){k.className="k";k.textContent="\n"+code}
+  else{k.textContent="\nHmm, I don't know that one yet. Try: say hello, add 2 and 3, say Jupiter 3 times, or count to 5."}
+  demo.appendChild(k);
+}
+document.getElementById("form").addEventListener("submit",function(e){e.preventDefault();if(q.value.trim())show(q.value.trim())});
+Array.prototype.forEach.call(document.querySelectorAll(".tries button"),function(b){b.addEventListener("click",function(){q.value=b.textContent;show(b.textContent);q.focus()})});
+</script>
+</body>
+</html>

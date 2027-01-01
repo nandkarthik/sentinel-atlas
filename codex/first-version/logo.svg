@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Atharva's Codex logo: an open code book with Jupiter rising from it">
+  <rect width="200" height="200" rx="44" fill="#171a4a"/>
+  <g fill="#fff"><circle cx="38" cy="42" r="2.5"/><circle cx="164" cy="56" r="3"/><circle cx="150" cy="28" r="2"/><circle cx="46" cy="80" r="1.8"/></g>
+  <clipPath id="j"><circle cx="100" cy="72" r="40"/></clipPath>
+  <g clip-path="url(#j)"><rect x="60" y="32" width="80" height="80" fill="#e8c9a0"/><path d="M60 52h80v9H60zM60 82h80v10H60z" fill="#b9744b"/><path d="M60 68h80v6H60z" fill="#d99a63"/><ellipse cx="117" cy="87" rx="11" ry="7" fill="#c4452f"/></g>
+  <path d="M100 118Q70 98 26 108v62q44-10 74 12z" fill="#fff"/>
+  <path d="M100 118q30-20 74-10v62q-44-10-74 12z" fill="#e6ecff"/>
+  <path d="M100 118v64" stroke="#8d96e8" stroke-width="4"/>
+  <path d="M26 170q44-10 74 12q30-22 74-12" fill="none" stroke="#ffc93c" stroke-width="7" stroke-linecap="round"/>
+  <g fill="none" stroke="#3a41b0" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M62 128l-16 14l16 14"/><path d="M138 128l16 14l-16 14"/></g>
+</svg>

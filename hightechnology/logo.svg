@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 220" role="img" aria-label="HighTechnology logo">
+<rect width="640" height="220" rx="28" fill="#0b1220"/>
+<rect x="30" y="35" width="150" height="150" rx="28" fill="#152038" stroke="#5ce1e6" stroke-width="6"/>
+<text x="105" y="125" text-anchor="middle" font-family="ui-monospace,Menlo,monospace" font-size="64" font-weight="bold" fill="#5ce1e6">&lt;/&gt;</text>
+<rect x="55" y="140" width="50" height="10" rx="5" fill="#ffd54a"/>
+<rect x="115" y="140" width="35" height="10" rx="5" fill="#37c978"/>
+<text x="205" y="108" font-family="ui-rounded,'Chalkboard SE',system-ui,sans-serif" font-size="58" font-weight="bold" fill="#5ce1e6">High</text>
+<text x="205" y="162" font-family="ui-rounded,'Chalkboard SE',system-ui,sans-serif" font-size="46" font-weight="bold" fill="#eaf2ff">Technology</text>
+<text x="208" y="190" font-family="ui-monospace,Menlo,monospace" font-size="18" fill="#ffd54a">Java + Python</text>
+</svg>
